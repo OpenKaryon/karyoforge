@@ -286,16 +286,21 @@ def smoke(app: Path) -> None:
         run([app / "jbr/bin/java.exe", *arguments, "-classpath", classpath, "com.intellij.idea.Main",
              "traverseUI", profile / "search-options", "true"], stdout=log, stderr=subprocess.STDOUT,
             env=environment, cwd=app, timeout=180)
-    options = {}
-    for name in (PUBLIC_ID, "PythonCore"):
+    expected = {
+        PUBLIC_ID: {PUBLIC_ID + ".settings", PUBLIC_ID + ".settings.buildImports"},
+        "PythonCore": {"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable"},
+        "com.intellij.gradle": {"reference.settingsdialog.project.gradle"},
+        "org.jetbrains.idea.maven": {"MavenSettings", "reference.settings.project.maven.importing"},
+    }
+    for name, settings_ids in expected.items():
         file = profile / "search-options" / f"p-{name}-searchableOptions.json"
         if not file.is_file():
             raise ValueError(f"Missing settings index for {name}; see {profile}")
-        options[name] = {json.loads(line)["id"] for line in file.read_text(encoding="utf-8").splitlines() if line.strip()}
-    if (PUBLIC_ID + ".settings" not in options[PUBLIC_ID]
-            or "com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable" not in options["PythonCore"]):
-        raise ValueError(f"Standalone startup did not expose both KaryoForge and Python settings; see {profile}")
-    print(f"Standalone headless startup passed with bundled Java, PythonCore and KaryoForge; logs: {profile}", flush=True)
+        actual = {json.loads(line)["id"] for line in file.read_text(encoding="utf-8").splitlines() if line.strip()}
+        if missing := settings_ids - actual:
+            raise ValueError(f"Missing standalone settings for {name}: {', '.join(sorted(missing))}; see {profile}")
+    print(f"Standalone headless startup passed with bundled Java, PythonCore, Gradle, Maven and KaryoForge; logs: {profile}",
+          flush=True)
 
 
 def main() -> int:

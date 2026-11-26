@@ -115,7 +115,7 @@ Rebuilding replaces only `build/windows/app` with its public ownership marker.
 `make verify-dist-windows` uses fresh disposable config/cache/log and AppData
 directories, and the packaged
 Java executable to run the platform's headless settings-index command. Acceptance
-requires both public KaryoForge and native Python settings in its output. Logs
+requires KaryoForge, Python, Gradle and Maven settings in its output. Logs
 remain in ignored `build/windows/smoke-*` directories. It does not run Setup,
 change Windows installation registration or establish interactive GUI acceptance.
 The user performs the installer and editor smoke test separately.

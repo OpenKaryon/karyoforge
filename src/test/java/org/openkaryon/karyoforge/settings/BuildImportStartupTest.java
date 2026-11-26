@@ -1,0 +1,123 @@
+package org.openkaryon.karyoforge.settings;
+
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings;
+import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType;
+import com.intellij.openapi.externalSystem.autolink.ExternalSystemUnlinkedProjectSettings;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ex.ProjectManagerEx;
+import com.intellij.openapi.startup.StartupActivity;
+import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.testFramework.ExtensionTestUtil;
+import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.util.xmlb.XmlSerializer;
+import org.jdom.Element;
+import org.jetbrains.idea.maven.project.MavenWorkspacePersistedSettings;
+import org.jetbrains.idea.maven.project.MavenWorkspaceSettingsComponent;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class BuildImportStartupTest extends HeavyPlatformTestCase {
+    private BuildImportPreferences.Snapshot previous;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        var preferences = BuildImportPreferences.getInstance();
+        previous = preferences.getState();
+        preferences.loadState(new BuildImportPreferences.Snapshot());
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            BuildImportPreferences.getInstance().loadState(previous);
+        } finally {
+            super.tearDown();
+        }
+    }
+
+    public void testOpeningGradleDirectoryAppliesDefaultsBeforeStartupActivities() throws Exception {
+        var directory = createTempDirectory().toPath();
+        Files.writeString(directory.resolve("settings.gradle"), "rootProject.name = 'fixture'\n");
+        Files.writeString(directory.resolve("build.gradle"), "plugins { id 'java' }\n");
+        var observation = checkAtStartup(directory);
+        var project = open(directory);
+        try {
+            assertPolicyBeforeStartup(observation);
+        } finally {
+            ProjectManagerEx.getInstanceEx().forceCloseProject(project);
+        }
+    }
+
+    public void testLegacyMavenReloadValueSurvivesDisablingAfterReopen() throws Exception {
+        var directory = createTempDirectory().toPath();
+        Files.writeString(directory.resolve("pom.xml"), """
+                <project xmlns="http://maven.apache.org/POM/4.0.0">
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>org.openkaryon</groupId><artifactId>fixture</artifactId><version>1</version>
+                </project>
+                """);
+        var state = new MavenWorkspacePersistedSettings();
+        state.getImportingSettings().setImportAutomatically(true);
+        var component = new Element("component").setAttribute("name", "MavenImportPreferences");
+        XmlSerializer.serializeInto(state, component);
+        Files.createDirectories(directory.resolve(".idea"));
+        var workspace = directory.resolve(".idea/workspace.xml");
+        Files.writeString(workspace, JDOMUtil.write(new Element("project").setAttribute("version", "4").addContent(component)));
+
+        var observation = checkAtStartup(directory);
+        var project = open(directory);
+        try {
+            assertPolicyBeforeStartup(observation);
+            assertFalse(MavenWorkspaceSettingsComponent.getInstance(project).getSettings()
+                    .getImportingSettings().isImportAutomatically());
+            assertEquals("ALL", project.getService(ProjectBuildImportDefaults.class).getState().previousAutoReload);
+            PlatformTestUtil.saveProject(project, true);
+            assertTrue(Files.readString(workspace).contains("KaryoForgeBuildImportDefaults"));
+        } finally {
+            ProjectManagerEx.getInstanceEx().forceCloseProject(project);
+        }
+
+        var disabled = new BuildImportPreferences.Snapshot();
+        disabled.requireExplicitImport = false;
+        BuildImportPreferences.getInstance().loadState(disabled);
+        var reopened = open(directory);
+        try {
+            assertEquals(AutoReloadType.ALL, ExternalSystemProjectTrackerSettings.getInstance(reopened).getAutoReloadType());
+            assertNull(reopened.getService(ProjectBuildImportDefaults.class).getState().previousAutoReload);
+        } finally {
+            ProjectManagerEx.getInstanceEx().forceCloseProject(reopened);
+        }
+    }
+
+    private AtomicReference<Boolean> checkAtStartup(Path directory) {
+        var observation = new AtomicReference<Boolean>();
+        var expectedPath = directory.toString().replace('\\', '/');
+        StartupActivity.DumbAware probe = project -> {
+            if (expectedPath.equals(project.getBasePath())) {
+                observation.set(!ExternalSystemUnlinkedProjectSettings.getInstance(project).isEnabledAutoLink()
+                        && ExternalSystemProjectTrackerSettings.getInstance(project).getAutoReloadType() == AutoReloadType.NONE);
+            }
+        };
+        ExtensionTestUtil.addExtensions(ExtensionPointName.<StartupActivity>create("com.intellij.postStartupActivity"),
+                List.of(probe), getTestRootDisposable());
+        return observation;
+    }
+
+    private static void assertPolicyBeforeStartup(AtomicReference<Boolean> observation) {
+        PlatformTestUtil.waitWithEventsDispatching("Post-startup probe must run", () -> observation.get() != null, 10);
+        assertEquals(Boolean.TRUE, observation.get());
+    }
+
+    private static Project open(Path directory) {
+        var project = ProjectManagerEx.getInstanceEx().openProject(directory, new OpenProjectTask(true, null, false, false));
+        assertNotNull(project);
+        return project;
+    }
+}

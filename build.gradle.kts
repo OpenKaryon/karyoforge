@@ -41,6 +41,7 @@ dependencies {
         bundledPlugin("org.toml.lang")
         bundledPlugin("com.intellij.modules.json")
         bundledPlugin("org.jetbrains.plugins.terminal")
+        bundledPlugin("org.jetbrains.idea.maven")
         testBundledPlugin("com.intellij.java")
         javaCompiler(providers.gradleProperty("platformBuild").get())
         testFramework(TestFrameworkType.Starter, providers.gradleProperty("platformBuild").get(), configurationName = "uiTestImplementation")

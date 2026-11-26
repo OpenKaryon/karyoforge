@@ -16,6 +16,12 @@
     <depends>com.intellij.modules.json</depends>
     <depends>org.toml.lang</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
+    <depends optional="true" config-file="karyoforge-maven.xml">org.jetbrains.idea.maven</depends>
+    <extensionPoints>
+        <extensionPoint name="buildImportInitializer"
+                        interface="org.openkaryon.karyoforge.settings.BuildImportInitializer"
+                        dynamic="true"/>
+    </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="KaryoForge Databases" anchor="bottom" factoryClass="org.openkaryon.karyoforge.database.ui.DatabasesToolWindowFactory"/>
         <fileType name="KaryoForge SQL" language="KaryoForgeSQL" extensions="sql"
@@ -41,6 +47,9 @@
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.runs"
                                  displayName="Run Configurations"
                                  instance="org.openkaryon.karyoforge.settings.RunSettingsConfigurable"/>
+        <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.buildImports"
+                                 displayName="Build Tool Imports"
+                                 instance="org.openkaryon.karyoforge.settings.BuildImportConfigurable"/>
         <postStartupActivity implementation="org.openkaryon.karyoforge.settings.RunDefaultsStartup"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.remote.hosts"
                                  displayName="Remote Hosts"
@@ -52,6 +61,10 @@
         <lang.inspectionSuppressor language="Python"
                                   implementationClass="org.openkaryon.karyoforge.languages.python.MissingPythonInterpreterSuppressor"/>
     </extensions>
+    <applicationListeners>
+        <listener class="org.openkaryon.karyoforge.settings.BuildImportProjectListener"
+                  topic="com.intellij.openapi.project.ProjectManagerListener"/>
+    </applicationListeners>
     <projectListeners>
         <listener class="org.openkaryon.karyoforge.database.ui.DatabaseEditorSelectionListener"
                   topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>

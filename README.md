@@ -27,6 +27,7 @@ when running its audit.
 - [Pipeline graphs](docs/PIPELINE_GRAPHS.md)
 - [Editing preferences](docs/EDITING.md)
 - [Run configuration preferences](docs/RUN_CONFIGURATIONS.md)
+- [Gradle and Maven imports](docs/BUILD_TOOL_IMPORTS.md)
 - [Build and validation commands](docs/DEVELOPMENT.md)
 - [Executed local validation](docs/VALIDATION.md)
 - [Reference interface and dependency audit](docs/REFERENCE_AUDIT.md)

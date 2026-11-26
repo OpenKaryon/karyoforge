@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="org.openkaryon.karyoforge">
+        <buildImportInitializer implementation="org.openkaryon.karyoforge.settings.MavenImportInitializer"/>
+    </extensions>
+</idea-plugin>
