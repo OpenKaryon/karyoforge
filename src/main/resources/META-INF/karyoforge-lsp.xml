@@ -4,6 +4,10 @@
                 factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Go"/>
         <fileNamePatternMapping patterns="*.go" languageId="go" serverId="org.openkaryon.karyoforge.pack.go"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Go"/>
+        <server id="org.openkaryon.karyoforge.pack.rust" name="KaryoForge Rust"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Rust"/>
+        <fileNamePatternMapping patterns="*.rs" languageId="rust" serverId="org.openkaryon.karyoforge.pack.rust"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Rust"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

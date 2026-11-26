@@ -5,7 +5,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import java.util.Locale;
 
 public enum LanguagePack {
-    GO("go", "Go", ".go", "Select the installed gopls executable.");
+    GO("go", "Go", ".go", "Select the installed gopls executable."),
+    RUST("rust", "Rust", ".rs", "Select rust-analyzer from your installed Rust toolchain.");
 
     private final String key;
     private final String label;

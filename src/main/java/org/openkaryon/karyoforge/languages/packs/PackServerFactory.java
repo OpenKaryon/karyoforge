@@ -74,6 +74,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         };
     }
 
+    public static final class Rust extends PackServerFactory {
+        public Rust() {
+            super(LanguagePack.RUST);
+        }
+    }
+
     public static final class Go extends PackServerFactory {
         public Go() {
             super(LanguagePack.GO);

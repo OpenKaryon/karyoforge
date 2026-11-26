@@ -119,6 +119,17 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Rust editor acceptance
+
+The Community suite passed 148 native tests, including the Go, Nextflow and
+Rust language servers. Rust editing exercised the platform TextMate grammar,
+comments, brackets, and separate Go and Rust settings drafts. The real case
+used rust-analyzer, Cargo, and rustc 1.97.0 on an offline Cargo project. It
+resolved a definition in another module, exposed the main symbol in Structure,
+reported and cleared a type-mismatch diagnostic after editing, and shut down
+its server process. The example crate passed `cargo check --offline` in a
+separate work directory. Strict plugin verification and `make check` passed.
+
 ## Go editor acceptance
 
 The Community regression suite passed 144 native tests, including Go editing

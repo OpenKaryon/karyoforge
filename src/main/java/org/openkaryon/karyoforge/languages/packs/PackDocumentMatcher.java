@@ -19,6 +19,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
                 && TrustedProjects.isProjectTrusted(project);
     }
 
+    public static final class Rust extends PackDocumentMatcher {
+        public Rust() {
+            super(LanguagePack.RUST);
+        }
+    }
+
     public static final class Go extends PackDocumentMatcher {
         public Go() {
             super(LanguagePack.GO);
