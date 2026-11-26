@@ -7,7 +7,7 @@ and machine-learning workbench based on IntelliJ IDEA Community.
 
 This source snapshot provides native Python editing, run/test/debug support,
 native R editing through an optional R Language plugin and Nextflow editing
-with an optional language server, optional Go, Rust, and C/C++ language servers,
+with an optional language server, optional Go, Rust, C/C++, and C# language servers,
 native Python project creation, existing/created local environments,
 requirements and standard project installation, module consoles and terminals,
 explicit module interpreter setup, notebook creation/cell editing with shared
@@ -26,7 +26,7 @@ when running its audit.
 - [Python development](docs/PYTHON.md)
 - [R editing](docs/R.md)
 - [Nextflow editing](docs/NEXTFLOW.md)
-- [Go, Rust, and C/C++ language servers](docs/LANGUAGE_SERVERS.md)
+- [Language servers](docs/LANGUAGE_SERVERS.md)
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)

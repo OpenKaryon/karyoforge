@@ -61,6 +61,16 @@ for C++ source, header, and module suffixes such as `.cpp`, `.hpp`, `.h`,
 same clangd process. The server supplies diagnostics, declaration navigation,
 and Structure using the project's compilation commands.
 
+## C#
+
+Select **C#** for `.cs`, `.csx`, and `.cake` files. The Community editor
+provides lexical highlighting and editing actions. Use an installed
+[csharp-ls](https://www.nuget.org/packages/csharp-ls/0.28.0) executable and
+an SDK compatible with the server and project. The verified server requires
+.NET 10. Choose the executable in the C# profile and leave its arguments
+empty for standard I/O. In an SDK-style project, the server loads the project
+model and supplies Structure, cross-file navigation, and diagnostics.
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -97,3 +107,15 @@ toolchain:
 The real-server tests generate a compilation database for their temporary
 C17 and C++20 sources. They also check that both languages bind to the
 same server process.
+
+To run the C# editor and real-server tests, provide the installed server
+and make the .NET 10 SDK available on the test environment's executable
+search path.
+
+```sh
+./gradlew test --tests '*CSharp*Test' -PcsharpLsExecutable="/absolute/path/to/csharp-ls"
+```
+
+The fixture restores an SDK-only project with NuGet sources disabled and
+uses owned .NET and NuGet caches. Set `-PdotnetExecutable` when the restore
+command needs an explicit executable path.

@@ -11,7 +11,8 @@ public enum LanguagePack {
     C_CPP("c-cpp", "C / C++", "Select clangd from your installed LLVM toolchain.",
             ".c", ".i", ".cpp", ".cc", ".cxx", ".c++", ".cppm", ".ccm", ".cxxm", ".c++m",
             ".hpp", ".hh", ".hxx", ".h++", ".h", ".ii", ".ino", ".inl", ".ipp", ".ixx",
-            ".tpp", ".txx", ".hpp.in", ".h.in");
+            ".tpp", ".txx", ".hpp.in", ".h.in"),
+    CSHARP("csharp", "C#", "Select the installed C# server and its matching .NET SDK.", ".cs", ".csx", ".cake");
 
     private final String key;
     private final String label;

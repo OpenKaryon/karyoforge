@@ -15,6 +15,10 @@
         <fileNamePatternMapping patterns="*.cpp;*.cc;*.cxx;*.c++;*.cppm;*.ccm;*.cxxm;*.c++m;*.hpp;*.hh;*.hxx;*.h++;*.h;*.ii;*.ino;*.inl;*.ipp;*.ixx;*.tpp;*.txx;*.hpp.in;*.h.in"
                                 languageId="cpp" serverId="org.openkaryon.karyoforge.pack.c-cpp"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$CCpp"/>
+        <server id="org.openkaryon.karyoforge.pack.csharp" name="KaryoForge C#"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$CSharp"/>
+        <fileNamePatternMapping patterns="*.cs;*.csx;*.cake" languageId="csharp" serverId="org.openkaryon.karyoforge.pack.csharp"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$CSharp"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

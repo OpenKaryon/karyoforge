@@ -119,6 +119,25 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## C# editor acceptance
+
+The Community suite passed 155 native tests. The C# editor retained the
+Community lexical association and matched `.cs`, `.csx`, and `.cake` to
+the same profile. With csharp-ls 0.28.0 and .NET SDK 10.0.301, a dependency-free
+project restored offline, resolved a declaration in a sibling file, exposed
+the nested method in Structure, cleared a compiler diagnostic after the save,
+and shut down the held server process. The native test uses LSP4IJ's public
+synchronizer after the actual edit to order the diagnostic pull in unit mode.
+Strict plugin verification and `make check` passed.
+
+Windows VM run `06af7a248501` used portable ZIP SHA-256
+`5bc1f2519821d80223ddc6441ee3b86ec92012e86f672142dd0c6380398ca4b4`.
+The ordinary editor reported the first compiler diagnostic, navigated to the
+sibling declaration, and replaced the first diagnostic with a new one after
+saving the edited file. Saving the repair cleared the second diagnostic.
+The GUI test waited for the editor`s automatic language-server updates.
+The distribution also passed the headless startup check.
+
 ## C and C++ editor acceptance
 
 The Community suite passed 152 native tests. C and C++ kept the platform

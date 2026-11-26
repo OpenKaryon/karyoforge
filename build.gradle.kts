@@ -127,6 +127,10 @@ tasks.test {
     if (clangdExecutable.isBlank()) exclude("**/ClangdIntegrationTest.class")
     systemProperty("karyoforge.clangd.executable", clangdExecutable)
     systemProperty("karyoforge.clang.executable", providers.gradleProperty("clangExecutable").orElse("").get())
+    val csharpLsExecutable = providers.gradleProperty("csharpLsExecutable").orElse("").get()
+    if (csharpLsExecutable.isBlank()) exclude("**/CSharpLanguageServerIntegrationTest.class")
+    systemProperty("karyoforge.csharpLs.executable", csharpLsExecutable)
+    systemProperty("karyoforge.dotnet.executable", providers.gradleProperty("dotnetExecutable").orElse("dotnet").get())
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orElse("").get()
     if (nextflowServerJar.isBlank()) exclude("**/NextflowServerIntegrationTest.class")
     systemProperty("karyoforge.nextflow.server.jar", nextflowServerJar)
@@ -344,7 +348,8 @@ tasks.register<Sync>("uiTestBundle") {
     }
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull
     val goToolchain = providers.gradleProperty("goGuiToolchainDirectory").orNull
-    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank()) {
+    val csharpDotnet = providers.gradleProperty("csharpGuiDotnetDirectory").orNull
+    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() || !csharpDotnet.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -370,6 +375,27 @@ tasks.register<Sync>("uiTestBundle") {
             into("fixtures/go")
             rename { "gopls.exe" }
         }
+    }
+    if (!csharpDotnet.isNullOrBlank()) {
+        val dotnet = file(csharpDotnet)
+        val server = providers.gradleProperty("csharpGuiToolDirectory").orNull?.let(::file)
+        val managedServer = server?.let {
+            fileTree(it) {
+                include(".store/csharp-ls/*/csharp-ls/*/tools/*/any/CSharpLanguageServer.dll")
+            }.files.singleOrNull()?.parentFile
+        }
+        require(dotnet.resolve("dotnet.exe").isFile && managedServer != null) {
+            "Provide the Windows .NET SDK and csharp-ls tool directories for the C# GUI test."
+        }
+        from(dotnet) {
+            include("dotnet.exe", "host/**", "sdk/**", "sdk-manifests/**", "templates/**",
+                "packs/Microsoft.*.App.Ref/**", "packs/Microsoft.NETCore.App.Host.win-x64/**",
+                "shared/Microsoft.NETCore.App/**", "LICENSE.txt", "ThirdPartyNotices.txt")
+            exclude("sdk/*/DotnetTools/**", "packs/Microsoft.AspNetCore.App.Ref/*/analyzers/**",
+                "packs/Microsoft.WindowsDesktop.App.Ref/*/analyzers/**")
+            into("fixtures/csharp/dotnet")
+        }
+        from(managedServer) { into("fixtures/csharp/server") }
     }
     from("uitest") { include("*.ps1") }
     from(layout.buildDirectory.dir("ui-test-fixtures")) { into("fixtures") }

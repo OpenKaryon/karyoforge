@@ -44,6 +44,17 @@ Select `org.openkaryon.karyoforge.uitest.GoEditorUiTest` with the VM runner.
 The fixture supplies its toolchain and server to the owned VM workspace,
 disables Go module downloads, and checks native diagnostics and navigation.
 
+For the C# GUI scenario, build the bundle with the test .NET SDK root and
+the directory containing the installed `csharp-ls.exe` and its `.store`.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PcsharpGuiDotnetDirectory=C:/Program Files/dotnet" "-PcsharpGuiToolDirectory=C:/path/to/csharp-ls-tool-directory"
+```
+
+Select `org.openkaryon.karyoforge.uitest.CSharpEditorUiTest` in the VM runner.
+The test restores a dependency-free project offline and observes automatic
+diagnostics before and after native editor saves.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

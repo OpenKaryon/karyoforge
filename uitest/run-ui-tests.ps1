@@ -152,6 +152,9 @@ public static class KaryoForgeUiPower {
         if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'test-plugins/r-plugin/lib') -PathType Container)) {
             $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.REditorUiTest$')
         }
+        if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/csharp/server/CSharpLanguageServer.dll') -PathType Leaf)) {
+            $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.CSharpEditorUiTest$')
+        }
         if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/go/gopls.exe') -PathType Leaf)) {
             $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.GoEditorUiTest$')
         }

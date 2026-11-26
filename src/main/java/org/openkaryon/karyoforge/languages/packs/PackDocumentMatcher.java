@@ -19,6 +19,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
                 && TrustedProjects.isProjectTrusted(project);
     }
 
+    public static final class CSharp extends PackDocumentMatcher {
+        public CSharp() {
+            super(LanguagePack.CSHARP);
+        }
+    }
+
     public static final class CCpp extends PackDocumentMatcher {
         public CCpp() {
             super(LanguagePack.C_CPP);

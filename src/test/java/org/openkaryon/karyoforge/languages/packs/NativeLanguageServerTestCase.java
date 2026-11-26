@@ -1,6 +1,7 @@
 package org.openkaryon.karyoforge.languages.packs;
 
 import com.intellij.ide.structureView.StructureViewBuilder;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -8,6 +9,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -16,12 +18,14 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
 import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl;
+import com.redhat.devtools.lsp4ij.DocumentContentSynchronizer;
 import com.redhat.devtools.lsp4ij.LSPFileSupport;
 import com.redhat.devtools.lsp4ij.LSPIJUtils;
 import com.redhat.devtools.lsp4ij.LanguageServerWrapper;
 import com.redhat.devtools.lsp4ij.LanguageServiceAccessor;
 import com.redhat.devtools.lsp4ij.features.diagnostics.LSPDiagnosticsCollector;
 import com.redhat.devtools.lsp4ij.features.navigation.LSPGotoDeclarationHandler;
+import org.eclipse.lsp4j.DocumentSymbol;
 import org.eclipse.lsp4j.DocumentSymbolParams;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 
@@ -107,9 +111,22 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
             var identifier = new TextDocumentIdentifier(LSPIJUtils.toUri(file).toString());
             var symbols = PlatformTestUtil.waitForFuture(LSPFileSupport.getSupport(psi).getDocumentSymbolSupport()
                     .getDocumentSymbols(new DocumentSymbolParams(identifier)), 30_000);
-            assertTrue(symbols.stream().anyMatch(symbol -> fixture.symbol().equals(symbol.getDocumentSymbol().getName())));
+            assertTrue(symbols.stream().anyMatch(symbol -> hasSymbol(symbol.getDocumentSymbol(), fixture.symbol())));
 
+            var opened = wrapper.getOpenedDocument(LSPIJUtils.toUri(file));
+            assertNotNull(opened);
+            var synchronizer = opened.getSynchronizer();
+            assertNotNull(synchronizer);
+            PlatformTestUtil.waitForFuture(synchronizer.getDidOpenFuture(), 30_000);
+            assertSame(document, synchronizer.getDocument());
             WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText(fixture.fixedSource()));
+            if (synchronizer.isPullDiagnosticsSupported() && ApplicationManager.getApplication().isUnitTestMode()) {
+                // LSP4IJ unit mode can pull against the prior document before its queued change.
+                PlatformTestUtil.waitForFuture(synchronizer.flushPendingChanges(), 30_000);
+                FileDocumentManager.getInstance().saveDocument(document);
+                PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+                synchronizer.refreshPullDiagnostic(DocumentContentSynchronizer.RefreshPullDiagnosticOrigin.ON_WORKSPACE_REFRESH);
+            }
             PlatformTestUtil.waitWithEventsDispatching("The server clears the diagnostic after editing",
                     () -> !reportsDiagnostic(psi, fixture.diagnostic()), 45);
         } finally {
@@ -130,6 +147,11 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
                 else System.setProperty(ASYNC_PROGRESS, oldProgress);
             }
         }
+    }
+
+    private static boolean hasSymbol(DocumentSymbol symbol, String name) {
+        return name.equals(symbol.getName()) || (symbol.getChildren() != null
+                && symbol.getChildren().stream().anyMatch(child -> hasSymbol(child, name)));
     }
 
     private static boolean reportsDiagnostic(PsiFile file, String name) {
