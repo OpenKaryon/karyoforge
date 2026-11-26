@@ -70,6 +70,14 @@ for the supported scopes and commands.
 
 ## Notebook acceptance
 
+The notebook suite passed 70 tests with the locked local Windows runtime and an
+isolated authenticated Jupyter Server over HTTPS. The local editor exercised
+slider, text, dropdown and button updates, callback output, binary metadata,
+passive reopening and Stop with a cell queued behind a callback. The server
+run recovered an existing kernel's widget state, ran a real callback and
+verified the shared kernel's value from another connection. The current wheel
+lock contains 31 verified packages, including ipywidgets 8.1.9.
+
 All 58 notebook native tests passed within the complete 121-test regression
 suite. The same notebook suite passed through `make test-notebook` against an
 environment created by `make notebook-runtime`. Its CPython 3.14.6 runtime uses

@@ -241,7 +241,7 @@ def execute(task: str, root: Path, reference: str = "", output: str = "",
             raise ValueError("PYTHON_EXECUTABLE must name an existing interpreter file")
         if task == "notebook-runtime":
             command = [sys.executable, "tools/notebook_fixtures.py", "--prepare", "--python-executable", str(selected),
-                       "--runtime", str(root / "build/notebook-runtime")]
+                       "--owned-runtime"]
         else:
             command = gradle_command(root, ["test", "--tests", "*Notebook*", "-PnotebookRuntimeTests=true",
                                             f"-PnotebookPythonExecutable={selected}"])

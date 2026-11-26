@@ -4,7 +4,8 @@
   "platform": "win_amd64",
   "roots": {
     "jupyter_client": "8.10.0",
-    "ipykernel": "7.4.0"
+    "ipykernel": "7.4.0",
+    "ipywidgets": "8.1.9"
   },
   "packages": [
     {
@@ -64,6 +65,13 @@
       "sha256": "a9462224a505ade19a605f71f8fa63c2048833ce50abc86768a0d81d876dc81c"
     },
     {
+      "name": "ipywidgets",
+      "version": "8.1.9",
+      "url": "https://files.pythonhosted.org/packages/c3/55/298e9b3b864a198234997e87a1471c1b17d7f3546ace6d18fb5cf1ce24b2/ipywidgets-8.1.9-py3-none-any.whl",
+      "filename": "ipywidgets-8.1.9-py3-none-any.whl",
+      "sha256": "f2b8cbcaae10252b809fbe4d7470db75c09b769a32cbf816d20e5ca6d3c5a79d"
+    },
+    {
       "name": "jedi",
       "version": "0.20.1",
       "url": "https://files.pythonhosted.org/packages/be/c7/71eb0d51cdcbb63b857c931aa4e9218b078b5d9f8ecd383b234f28fe7b0f/jedi-0.20.1-py2.py3-none-any.whl",
@@ -83,6 +91,13 @@
       "url": "https://files.pythonhosted.org/packages/e7/e7/80988e32bf6f73919a113473a604f5a8f09094de312b9d52b79c2df7612b/jupyter_core-5.9.1-py3-none-any.whl",
       "filename": "jupyter_core-5.9.1-py3-none-any.whl",
       "sha256": "ebf87fdc6073d142e114c72c9e29a9d7ca03fad818c5d300ce2adc1fb0743407"
+    },
+    {
+      "name": "jupyterlab_widgets",
+      "version": "3.0.17",
+      "url": "https://files.pythonhosted.org/packages/33/ef/6d27fc118f58cb24886da413545a7efb0853d405fddbfd8b2d9ac09fbed4/jupyterlab_widgets-3.0.17-py3-none-any.whl",
+      "filename": "jupyterlab_widgets-3.0.17-py3-none-any.whl",
+      "sha256": "40ac1e9955acf116c4d995d9bfa082d86ad9ec6d91c4f134827cf5e0a5eb75e0"
     },
     {
       "name": "matplotlib-inline",
@@ -202,6 +217,13 @@
       "url": "https://files.pythonhosted.org/packages/4c/f8/f192d5bb1ef6d373ab68e6797480bdc07f43650b8badecf61b96f046b598/wcwidth-0.9.5-cp310-abi3-win_amd64.whl",
       "filename": "wcwidth-0.9.5-cp310-abi3-win_amd64.whl",
       "sha256": "83392b339571c9f1161a360079229c65099c96801433fb71757ab183ce9742b0"
+    },
+    {
+      "name": "widgetsnbextension",
+      "version": "4.0.16",
+      "url": "https://files.pythonhosted.org/packages/34/95/40e17e20046b7bc820d29d09ae84ec157ec8dd6e6f6cd722626292c31b2e/widgetsnbextension-4.0.16-py3-none-any.whl",
+      "filename": "widgetsnbextension-4.0.16-py3-none-any.whl",
+      "sha256": "a31a8774885b96fe825462f5d6496166f0c7cae111195b6465c801d230eb5a4e"
     }
   ]
 }

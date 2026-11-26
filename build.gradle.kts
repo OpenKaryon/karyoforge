@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import java.security.MessageDigest
 import org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask
 
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
@@ -106,6 +107,10 @@ tasks.test {
     if (providers.environmentVariable("KARYOFORGE_JUPYTER_TEST_URL").orNull.isNullOrBlank()) {
         exclude("**/NotebookRemoteServerTest.class")
     }
+    if (providers.environmentVariable("KARYOFORGE_JUPYTER_TEST_URL").orNull.isNullOrBlank()
+        || !providers.gradleProperty("notebookWidgetServerTests").orElse("false").get().toBoolean()) {
+        exclude("**/NotebookRemoteWidgetTest.class")
+    }
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)
@@ -121,6 +126,7 @@ tasks.test {
         exclude("**/NotebookExecutionIntegrationTest.class")
         exclude("**/NotebookKernelspecIntegrationTest.class")
         exclude("**/NotebookInputIntegrationTest.class")
+        exclude("**/NotebookWidgetIntegrationTest.class")
     }
     systemProperty("karyoforge.notebook.python", providers.gradleProperty("notebookPythonExecutable").orElse("").get())
     systemProperty("karyoforge.python.executable", providers.gradleProperty("pythonExecutable").orElse("").get())
@@ -284,10 +290,16 @@ for ((taskName, mode) in listOf("packageLinux" to "package", "verifyLinuxPackage
     }
 }
 
+val notebookWheelLock = layout.projectDirectory.file("tools/notebook-test-wheels.json")
+val notebookFixtureDirectory = layout.buildDirectory.dir(providers.fileContents(notebookWheelLock).asBytes.map { bytes ->
+    val lockId = MessageDigest.getInstance("SHA-256").digest(bytes).take(8).joinToString("") { "%02x".format(it) }
+    "notebook-fixtures/$lockId"
+})
 val prepareNotebookFixtures = tasks.register<Exec>("prepareNotebookFixtures") {
-    inputs.files("tools/notebook_fixtures.py", "tools/notebook-test-wheels.json")
-    outputs.dir(layout.buildDirectory.dir("notebook-test-fixtures"))
-    doFirst { commandLine(providers.gradleProperty("pythonCommand").orElse("python").get(), "tools/notebook_fixtures.py", "--prepare") }
+    inputs.files("tools/notebook_fixtures.py", notebookWheelLock)
+    outputs.dir(notebookFixtureDirectory)
+    doFirst { commandLine(providers.gradleProperty("pythonCommand").orElse("python").get(), "tools/notebook_fixtures.py", "--prepare",
+            "--fixtures", notebookFixtureDirectory.get().asFile.absolutePath) }
 }
 
 val prepareUiFixtures = tasks.register<Exec>("prepareUiFixtures") {
@@ -311,5 +323,5 @@ tasks.register<Sync>("uiTestBundle") {
     if (!sqliteDriver.isNullOrBlank()) {
         from(file(sqliteDriver)) { into("fixtures/sqlite"); rename { "driver.jar" } }
     }
-    from(layout.buildDirectory.dir("notebook-test-fixtures")) { into("notebook-fixtures") }
+    from(notebookFixtureDirectory) { into("notebook-fixtures") }
 }

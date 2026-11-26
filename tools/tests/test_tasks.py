@@ -171,7 +171,7 @@ class TasksTest(unittest.TestCase):
             TASKS.execute("notebook-runtime", self.root, python_executable=str(python))
             command = run.call_args.args[0]
             self.assertIn(str(python.resolve()), command)
-            self.assertEqual(str(self.root / "build/notebook-runtime"), command[-1])
+            self.assertEqual("--owned-runtime", command[-1])
             TASKS.execute("test-notebook", self.root, python_executable=str(python))
             command = run.call_args.args[0]
             self.assertIn("*Notebook*", command)

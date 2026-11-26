@@ -24,7 +24,7 @@ class NotebookFixturesTest(unittest.TestCase):
         self.payload = b'owned wheel fixture'
         sha = hashlib.sha256(self.payload).hexdigest()
         self.lock = dict(schemaVersion=1, python='3.14', platform='win_amd64',
-                         roots={'jupyter_client': '8.10.0', 'ipykernel': '7.4.0'}, packages=[])
+                         roots={'jupyter_client': '8.10.0', 'ipykernel': '7.4.0', 'ipywidgets': '8.1.9'}, packages=[])
         for name, version in self.lock['roots'].items():
             filename = f'{name}-{version}-py3-none-any.whl'
             self.lock['packages'].append(dict(name=name, version=version, filename=filename,

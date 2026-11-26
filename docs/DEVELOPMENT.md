@@ -47,8 +47,8 @@ outputs and profile locations. Linux packaging is not implemented.
 | `test-ide` | Delegate to Gradle `test`; fail if build prerequisites are absent |
 | `test-python` | Run native Python script/module, selected unittest/pytest and debugger checks with explicit `PYTHON_EXECUTABLE` |
 | `notebook-fixtures` | Prepare and verify the locked offline Windows notebook wheelhouse |
-| `notebook-runtime` | Use explicit base `PYTHON_EXECUTABLE` to create `build/notebook-runtime/venv`; Windows x64 CPython 3.14 required |
-| `test-notebook` | Run native notebook model/editor/probe/kernel/input tests with explicit notebook `PYTHON_EXECUTABLE` |
+| `notebook-runtime` | Use explicit base `PYTHON_EXECUTABLE` to create a hash-locked notebook runtime; Windows x64 CPython 3.14 required |
+| `test-notebook` | Run native notebook model/editor/kernel/input/widget tests with explicit notebook `PYTHON_EXECUTABLE` |
 | `branding` | Build a resource-only KaryoForge application branding JAR |
 | `test-branding` | Check native branded metadata, both splash images and small SVG rendering in a fresh headless JVM |
 | `run` | Launch the branded development IDE with a separate sandbox configuration |
@@ -95,7 +95,8 @@ jupyter_client 8.10.0 and ipykernel 7.4.0. These are acceptance inputs, not bund
 application dependencies or a restriction on every user-selected Python setup.
 
 `make notebook-runtime PYTHON_EXECUTABLE="C:/path/to/base-python.exe"` validates
-the base runtime and creates an owned environment under `build/notebook-runtime`.
+the base runtime and creates an owned environment under `build/notebook-runtimes` and prints its
+Python executable path. Each wheel lock has its own fixture and runtime directories.
 Installation uses only the verified local wheelhouse, `--no-index`,
 `--require-hashes`, pinned transitive packages and a final `pip check`. Existing
 unowned/nonempty directories or different lock identities are refused. The
@@ -103,7 +104,7 @@ base interpreter and global package stores are not modified. The standalone
 helper accepts explicit `--fixtures` and `--runtime` paths; `--offline` with
 `--prepare` fails on absent or mismatched wheels rather than downloading them.
 
-`make test-notebook PYTHON_EXECUTABLE="D:/path/to/build/notebook-runtime/venv/Scripts/python.exe"`
+`make test-notebook PYTHON_EXECUTABLE="C:/path/printed/by/notebook-runtime/python.exe"`
 runs the notebook suite, including real local kernels, without starting a
 graphical IDE. Default `make test-ide` excludes real Python/kernel tests; no
 interpreter is discovered or downloaded implicitly. To run both explicit

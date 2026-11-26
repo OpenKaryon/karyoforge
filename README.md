@@ -72,7 +72,7 @@ Notebook acceptance has separate explicit commands on Windows x64:
 
 ```sh
 make notebook-runtime PYTHON_EXECUTABLE="C:/path/to/base-python-3.14.exe"
-make test-notebook PYTHON_EXECUTABLE="D:/path/to/karyoforge/build/notebook-runtime/venv/Scripts/python.exe"
+make test-notebook PYTHON_EXECUTABLE="C:/path/printed/by/notebook-runtime/python.exe"
 make gui-bundle
 ```
 

@@ -13,7 +13,6 @@ import javax.swing.*;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -220,16 +219,16 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         check.setEnabled(false);
         discover.setEnabled(false);
         status.setText(findKernels ? "Reading local kernelspec metadata..." : "Checking package metadata in the selected Python...");
-        Thread.ofVirtual().name("notebook-runtime-probe").start(() -> {
+        Thread.ofPlatform().daemon(true).name("notebook-runtime-probe").start(() -> {
             List<NotebookKernelSpec> choices = null;
             String result;
             try {
                 if (findKernels) {
-                    choices = operation.discover(interpreter.executable(), directory, Duration.ofSeconds(20));
+                    choices = operation.discover(interpreter.executable(), directory, NotebookDependencyCheck.PROBE_TIMEOUT);
                     result = choices.isEmpty() ? "No supported registered local kernels found."
                             : "Found " + choices.size() + " registered local kernels. Choose one to use on Run.";
                 } else {
-                    result = operation.run(interpreter.executable(), directory, Duration.ofSeconds(20)).summary(registered);
+                    result = operation.run(interpreter.executable(), directory, NotebookDependencyCheck.PROBE_TIMEOUT).summary(registered);
                 }
             } catch (Exception failure) {
                 result = (findKernels ? "Local kernel discovery failed: " : "Dependency check failed: ") + failure.getMessage();

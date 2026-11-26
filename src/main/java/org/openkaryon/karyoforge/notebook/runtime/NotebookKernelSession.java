@@ -10,8 +10,24 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Execution and input ownership shared by the local bridge and authenticated server kernels. */
 public abstract class NotebookKernelSession implements AutoCloseable {
+    protected final NotebookWidgetTransport widgets = new NotebookWidgetTransport();
     private volatile String activeRequest;
     private final AtomicReference<InputRequest> currentInput = new AtomicReference<>();
+
+    public record WidgetEvent(String type, JsonObject data) {}
+
+    public java.util.List<WidgetEvent> drainWidgets() { return widgets.drain(); }
+
+    public boolean sendWidget(String request, String id, JsonObject data) throws IOException {
+        if (isClosed() || !widgets.knows(id)) return false;
+        var command = new JsonObject();
+        command.addProperty("command", "widget");
+        command.addProperty("request", request);
+        command.addProperty("id", id);
+        command.add("data", data);
+        send(command);
+        return true;
+    }
 
     public record Execution(JsonArray outputs, Integer count, String status) {}
 

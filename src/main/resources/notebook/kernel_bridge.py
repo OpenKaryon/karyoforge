@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -141,6 +142,7 @@ def main() -> int:
                             connection_file=str(runtime / 'connection.json'), ip='127.0.0.1')
     client = None
     active = None
+    callback = None
     idle = False
     reply = None
     output_bytes = 0
@@ -156,7 +158,7 @@ def main() -> int:
         manager.start_kernel(cwd=os.getcwd(), env=environment, stdout=-3, stderr=-3)
         client = manager.client()
         client.start_channels()
-        client.wait_for_ready(timeout=60)
+        client.wait_for_ready(timeout=120)
         threading.Thread(target=read_commands, name='notebook-commands', daemon=True).start()
         emit('ready')
         last_alive = time.monotonic()
@@ -181,10 +183,18 @@ def main() -> int:
                     idle, reply = False, None
                     pending_input, interrupted = None, False
                     output_bytes, output_count, output_limited = 0, 0, False
-                elif kind == 'interrupt' and active:
+                elif kind == 'interrupt' and (active or callback):
                     interrupted = True
                     pending_input = None
                     manager.interrupt_kernel()
+                elif kind == 'widget':
+                    if active or callback:
+                        raise ValueError('Widget callbacks and cell execution must be serialized')
+                    content = {'comm_id': command['id'], 'data': command['data']}
+                    message = client.session.msg('comm_msg', content, metadata={'version': '2.1.0'})
+                    callback = (command['request'], message['header']['msg_id'])
+                    output_bytes, output_count, output_limited = 0, 0, False
+                    client.shell_channel.send(message)
                 elif kind == 'input':
                     if active and pending_input and command.get('request') == active[0] and command.get('inputId') == pending_input:
                         value = command.get('value')
@@ -194,24 +204,47 @@ def main() -> int:
                         pending_input = None
                 elif kind not in ('interrupt',):
                     raise ValueError('Unsupported IDE command')
-            if active:
-                request, message_id = active
-                try:
-                    message = client.get_iopub_msg(timeout=0.02)
-                except queue.Empty:
-                    message = None
-                if message and message.get('parent_header', {}).get('msg_id') == message_id:
-                    kind, content = message['msg_type'], message['content']
+            try:
+                message = client.get_iopub_msg(timeout=0.02)
+            except queue.Empty:
+                message = None
+            if message:
+                parent = message.get('parent_header', {}).get('msg_id', '')
+                kind, content = message['msg_type'], message['content']
+                if kind in ('comm_open', 'comm_msg', 'comm_close'):
+                    buffers = message.get('buffers', [])
+                    if len(buffers) > 512 or sum(len(buffer) for buffer in buffers) > MAX_OUTPUT // 2:
+                        emit('widget', type='limited')
+                    else:
+                        encoded_buffers = [base64.b64encode(buffer).decode('ascii') for buffer in buffers]
+                        try:
+                            emit('widget', type=kind, content=content, buffers=encoded_buffers)
+                        except ValueError:
+                            emit('widget', type='limited')
+                elif callback and parent == callback[1]:
+                    if kind == 'status' and content.get('execution_state') == 'idle':
+                        emit('widget', type='done', request=callback[0])
+                        callback = None
+                    elif kind in ('stream', 'display_data', 'execute_result', 'error', 'update_display_data', 'clear_output'):
+                        output = dict(content, output_type=kind)
+                        output_bytes += len(json.dumps(output, ensure_ascii=True, allow_nan=False))
+                        output_count += 1
+                        if output_bytes <= MAX_OUTPUT and output_count <= MAX_OUTPUTS:
+                            emit('widget', type='clear' if kind == 'clear_output' else 'output', parent=parent, payload=output)
+                        elif not output_limited:
+                            emit('widget', type='limited')
+                            output_limited = True
+                elif active and parent == active[1]:
+                    request = active[0]
                     if kind == 'status' and content.get('execution_state') == 'idle':
                         idle = True
                     elif kind == 'execute_input':
                         emit('count', request=request, count=content.get('execution_count'))
                     elif kind == 'clear_output':
-                        emit('clear', request=request, wait=bool(content.get('wait', False)))
+                        emit('clear', request=request, wait=bool(content.get('wait', False)), parent=parent)
                         output_limited = False
                     elif kind in ('stream', 'display_data', 'execute_result', 'error', 'update_display_data'):
                         output = dict(content, output_type=kind)
-                        # Transient routing data is not portable output metadata.
                         transient = output.pop('transient', {})
                         display_id = transient.get('display_id') if isinstance(transient, dict) else None
                         if not isinstance(display_id, str) or len(display_id) > 1024:
@@ -223,15 +256,17 @@ def main() -> int:
                             if kind == 'update_display_data':
                                 if display_id is not None:
                                     emit('display_update', request=request, displayId=display_id,
-                                         data=content.get('data', {}), metadata=content.get('metadata', {}))
+                                         data=content.get('data', {}), metadata=content.get('metadata', {}), parent=parent)
                             elif display_id is not None:
-                                emit('output', request=request, output=output, displayId=display_id)
+                                emit('output', request=request, output=output, displayId=display_id, parent=parent)
                             else:
-                                emit('output', request=request, output=output)
+                                emit('output', request=request, output=output, parent=parent)
                         elif not output_limited:
                             emit('output', request=request, output={'output_type': 'stream', 'name': 'stderr',
-                                 'text': '[KaryoForge output limit reached; further output is not saved.]\n'})
+                                 'text': '[KaryoForge output limit reached; further output is not saved.]\\n'})
                             output_limited = True
+            if active:
+                request, message_id = active
                 try:
                     message = client.get_stdin_msg(timeout=0)
                 except queue.Empty:
@@ -251,8 +286,6 @@ def main() -> int:
                     emit('done', request=request, status=reply.get('status', 'error'), count=reply.get('execution_count'))
                     active = None
                     pending_input = None
-            else:
-                time.sleep(0.02)
             if time.monotonic() - last_alive > 1:
                 if not manager.is_alive():
                     raise RuntimeError('The owned local kernel exited')

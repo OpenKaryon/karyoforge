@@ -108,9 +108,18 @@ public static class KaryoForgeUiPower {
     $includeNotebook = -not $request.select.Count -or @($request.select | Where-Object { $_ -cmatch '^org\.openkaryon\.karyoforge\.uitest\.Notebook' }).Count -gt 0
     if ($includeNotebook -and (Test-Path -LiteralPath (Join-Path $notebookFixtures 'manifest.json'))) {
         $notebookRuntime = Join-Path $root 'notebook-runtime'
-        & $python -I (Join-Path $notebookFixtures 'prepare_runtime.py') --fixtures $notebookFixtures --python-executable $python --runtime $notebookRuntime *>&1 |
-            Out-String | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $results 'notebook-runtime-setup.log')
-        if ($LASTEXITCODE -ne 0) { throw 'The owned offline notebook runtime could not be prepared; review notebook-runtime-setup.log' }
+        $setupLog = Join-Path $results 'notebook-runtime-setup.log'
+        $previousErrorPreference = $ErrorActionPreference
+        try {
+            # Windows PowerShell emits a native stderr line as an error record.
+            $ErrorActionPreference = 'Continue'
+            & $python -I (Join-Path $notebookFixtures 'prepare_runtime.py') --fixtures $notebookFixtures --python-executable $python --runtime $notebookRuntime 2>&1 |
+                ForEach-Object { $_.ToString() } | Set-Content -Encoding UTF8 -ErrorAction Stop -LiteralPath $setupLog
+            $setupExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousErrorPreference
+        }
+        if ($setupExit -ne 0) { throw 'The owned offline notebook runtime could not be prepared; review notebook-runtime-setup.log' }
         $notebookPython = Join-Path $notebookRuntime 'venv/Scripts/python.exe'
         Copy-Item -LiteralPath (Join-Path $notebookRuntime 'runtime.json') -Destination (Join-Path $results 'notebook-runtime.json')
     }

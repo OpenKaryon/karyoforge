@@ -77,7 +77,7 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
                 try { Thread.sleep(25); } catch (InterruptedException ignored) { return; }
             }
         });
-        JsonObject ready = take(Duration.ofSeconds(90));
+        JsonObject ready = take(Duration.ofMinutes(3));
         if (!"ready".equals(ready.get("event").getAsString())) throw new IOException("The local kernel did not become ready.");
     }
 
@@ -126,6 +126,26 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
                 var event = JsonParser.parseString(frame).getAsJsonObject();
                 if (event.get("protocol").getAsInt() != 1 || !token.equals(event.get("token").getAsString()))
                     throw new IOException("Invalid kernel protocol identity.");
+                if ("widget".equals(NotebookWidgetTransport.string(event, "event"))) {
+                    String type = NotebookWidgetTransport.string(event, "type");
+                    if ("done".equals(type)) widgets.complete(NotebookWidgetTransport.string(event, "request"));
+                    else if ("limited".equals(type)) widgets.limit();
+                    else if (type.startsWith("comm_")) {
+                        var buffers = event.get("buffers");
+                        widgets.acceptComm(type, NotebookWidgetTransport.object(event, "content"),
+                                buffers != null && buffers.isJsonArray() ? buffers.getAsJsonArray() : new com.google.gson.JsonArray(), true);
+                    } else {
+                        widgets.capture(NotebookWidgetTransport.string(event, "parent"), type,
+                                NotebookWidgetTransport.object(event, "payload"));
+                    }
+                    continue;
+                }
+                String parent = NotebookWidgetTransport.string(event, "parent");
+                if (!parent.isEmpty()) {
+                    String type = NotebookWidgetTransport.string(event, "event");
+                    if (widgets.capture(parent, type, "output".equals(type) ? NotebookWidgetTransport.object(event, "output") : event)) continue;
+                    event.remove("parent");
+                }
                 while (!closed && !events.offer(event, 100, TimeUnit.MILLISECONDS)) { /* bounded backpressure */ }
             }
         } catch (Exception failure) {

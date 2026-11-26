@@ -20,14 +20,21 @@ final class NotebookOutputPreview {
     private static final long MAX_IMAGE_PIXELS = 2L * 1024 * 1024;
     private int imagesRemaining = 4;
 
-    JComponent create(JsonArray outputs) {
+    void reserveImages(int used) { imagesRemaining = Math.max(0, imagesRemaining - used); }
+    int remainingImages() { return imagesRemaining; }
+
+    JComponent create(JsonArray outputs) { return create(outputs, ignored -> null); }
+
+    JComponent create(JsonArray outputs, java.util.function.Function<String, JComponent> widget) {
         var panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         var budget = new TextBudget();
         int count = Math.min(outputs.size(), 50);
         for (int index = 0; index < count; index++) {
-            JsonObject output = outputs.get(index).getAsJsonObject();
-            String type = output.get("output_type").getAsString();
+            var item = outputs.get(index);
+            if (!item.isJsonObject()) continue;
+            JsonObject output = item.getAsJsonObject();
+            String type = NotebookWidgetState.string(output, "output_type");
             switch (type) {
                 case "stream" -> addText(panel, output.get("text"), budget);
                 case "error" -> {
@@ -36,7 +43,10 @@ final class NotebookOutputPreview {
                     addText(panel, output.get("traceback"), budget, true);
                 }
                 case "execute_result", "display_data" -> {
-                    JsonObject data = output.getAsJsonObject("data");
+                    JsonObject data = NotebookWidgetState.object(output, "data");
+                    String widgetId = NotebookWidgetState.viewId(data);
+                    var view = widgetId.isEmpty() ? null : widget.apply(widgetId);
+                    if (view != null) { panel.add(view); break; }
                     if (data.has("text/plain")) addText(panel, data.get("text/plain"), budget);
                     if (data.has("image/png")) addImage(panel, data.get("image/png"));
                     else if (data.has("image/jpeg")) addImage(panel, data.get("image/jpeg"));

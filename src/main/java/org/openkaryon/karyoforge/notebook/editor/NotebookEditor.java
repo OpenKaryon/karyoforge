@@ -1,6 +1,8 @@
 package org.openkaryon.karyoforge.notebook.editor;
 
+import com.google.gson.JsonArray;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.command.undo.UndoManager;
 import com.intellij.openapi.command.undo.UndoUtil;
@@ -27,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 import org.openkaryon.karyoforge.notebook.model.CellType;
 import org.openkaryon.karyoforge.notebook.model.NotebookDocument;
 import org.openkaryon.karyoforge.notebook.model.NotebookFormatException;
+import org.openkaryon.karyoforge.notebook.runtime.NotebookKernelSession;
 
 import javax.swing.*;
 import java.awt.BorderLayout;
@@ -68,6 +71,12 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     private final JButton shutdownKernel = new JButton("Shutdown kernel");
     private boolean applyingExecution;
     private final Map<String, org.openkaryon.karyoforge.notebook.runtime.NotebookOutputBuffer.Snapshot> liveOutputs = new LinkedHashMap<>();
+    private final NotebookWidgetState widgets = new NotebookWidgetState();
+    private boolean widgetSaveScheduled;
+    private final NotebookWidgetView.ImageBudget widgetImages = new NotebookWidgetView.ImageBudget();
+    private static final int MAX_WIDGET_ROOTS = 32;
+    private final Map<String, RenderedOutput> renderedOutputs = new LinkedHashMap<>();
+    private record RenderedOutput(JsonArray values, List<NotebookWidgetView> views, int imageCount) {}
     private final Map<String, JPanel> outputHosts = new LinkedHashMap<>();
     private final Map<String, JPanel> codePanels = new LinkedHashMap<>();
     private final Map<String, JButton> runButtons = new LinkedHashMap<>();
@@ -139,13 +148,20 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                 (id, result) -> {
                     applyingExecution = true;
                     try {
-                        boolean saved = edit("Update notebook execution", model -> model.setExecution(id, result.count(), result.outputs()), false);
-                        if (saved) status.setText("Cell execution finished: " + result.status() + ". Ctrl+S saves the result.");
+                        boolean saved = edit("Update notebook execution", model -> {
+                            model.setExecution(id, result.count(), result.outputs());
+                            if (widgets.hasChanges() || NotebookWidgetState.containsView(result.outputs())) appendWidgetState(model);
+                        }, false);
+                        if (saved) {
+                            widgets.saved();
+                            status.setText("Cell execution finished: " + result.status() + ". Ctrl+S saves the result.");
+                        }
                         return saved;
                     } finally { applyingExecution = false; }
                 }, (id, output) -> { liveOutputs.put(id, output); refreshExecutionView(); },
                 request -> { if (request == null) input.clear(); else input.showRequest(request); },
-                () -> { liveOutputs.clear(); input.clear(); refreshExecutionView(); }, runtime::serverConnection, runtime::serverSelected);
+                () -> { liveOutputs.clear(); input.clear(); refreshExecutionView(); }, runtime::serverConnection, runtime::serverSelected,
+                this::applyWidgetEvents, () -> { if (widgets.disconnect()) refreshWidgetViews(); });
         Disposer.register(this, execution);
         runtime.setSelectionChanged(() -> {
             execution.shutdown("Notebook runtime changed. The previous kernel session was closed.");
@@ -165,6 +181,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         }
         try {
             notebook = NotebookDocument.parse(document.getText());
+            widgets.load(notebook.metadata());
             renderedStamp = document.getModificationStamp();
             status.setText("Ready. Cell edits and JSON share native Save and Undo/Redo.");
             render();
@@ -281,24 +298,100 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         updateEditingButtons();
         if (notebook == null) return;
         var previews = new NotebookOutputPreview();
+        var changedOutputs = new LinkedHashMap<String, JsonArray>();
+        int[] widgetSlots = {MAX_WIDGET_ROOTS};
+        for (String id : outputHosts.keySet()) {
+            var live = liveOutputs.get(id);
+            var rendered = renderedOutputs.get(id);
+            var values = live == null ? notebook.cell(id).outputs() : live.outputs();
+            if (rendered == null || !values.equals(rendered.values())) {
+                if (rendered != null) rendered.views().forEach(NotebookWidgetView::release);
+                changedOutputs.put(id, values);
+            } else {
+                previews.reserveImages(rendered.imageCount());
+                widgetSlots[0] -= rendered.views().size();
+            }
+        }
         for (var entry : outputHosts.entrySet()) {
             String id = entry.getKey();
             var cell = notebook.cell(id);
-            var live = liveOutputs.get(id);
-            var values = live == null ? cell.outputs() : live.outputs();
             JPanel host = entry.getValue();
-            host.removeAll();
-            if (!values.isEmpty()) {
-                var saved = previews.create(values);
-                var scroll = new JScrollPane(saved);
-                scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, saved.getPreferredSize().height + 8))));
-                host.add(scroll, BorderLayout.CENTER);
+            var values = changedOutputs.get(id);
+            if (values != null) {
+                host.removeAll();
+                var views = new ArrayList<NotebookWidgetView>();
+                int before = previews.remainingImages();
+                if (!values.isEmpty()) {
+                    var saved = previews.create(values, widgetId -> {
+                        if (widgetSlots[0] <= 0 || !NotebookWidgetState.validId(widgetId)) return null;
+                        widgetSlots[0]--;
+                        var view = new NotebookWidgetView(widgets, execution::sendWidget, widgetId, widgetImages);
+                        views.add(view);
+                        return view;
+                    });
+                    var scroll = new JScrollPane(saved);
+                    scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, saved.getPreferredSize().height + 8))));
+                    host.add(scroll, BorderLayout.CENTER);
+                }
+                renderedOutputs.put(id, new RenderedOutput(values, views, before - previews.remainingImages()));
+                host.revalidate();
+                host.repaint();
             }
             String count = execution != null && id.equals(execution.activeCell()) ? "*" : cell.executionCount() == null ? " " : cell.executionCount().toString();
             codePanels.get(id).setBorder(BorderFactory.createTitledBorder("Cell " + (notebook.indexOf(id) + 1) + " · Code · In [" + count + "]"));
-            host.revalidate(); host.repaint();
         }
         cells.revalidate(); cells.repaint();
+    }
+
+    private void applyWidgetEvents(List<NotebookKernelSession.WidgetEvent> events) {
+        boolean redraw = false;
+        String warning = null;
+        for (var event : events) {
+            if ("limited".equals(event.type())) {
+                warning = "Widget updates exceeded the transport limit. The last available state is shown.";
+                continue;
+            }
+            try { redraw |= widgets.accept(event); }
+            catch (IllegalArgumentException | IllegalStateException invalid) {
+                warning = "Widget update could not be applied. The previous state was kept.";
+            }
+        }
+        if (redraw) refreshWidgetViews();
+        if (!widgetSaveScheduled && widgetSaveReady()) {
+            widgetSaveScheduled = true;
+            ApplicationManager.getApplication().invokeLater(() -> {
+                widgetSaveScheduled = false;
+                if (!widgetSaveReady()) return;
+                applyingExecution = true;
+                try {
+                    if (edit("Update notebook widgets", this::appendWidgetState, false)) widgets.saved();
+                } finally { applyingExecution = false; }
+            }, ModalityState.nonModal());
+        }
+        if (warning != null) status.setText(warning);
+    }
+
+    private boolean widgetSaveReady() {
+        return !disposed && !project.isDisposed() && !dirty && canWrite() && widgets.hasChanges()
+                && !execution.isBusy() && !execution.widgetPending();
+    }
+
+    private void appendWidgetState(NotebookDocument model) {
+        var outputs = model.cells().stream().filter(cell -> cell.type() == CellType.CODE).map(NotebookDocument.Cell::outputs).toList();
+        model.setMetadata(widgets.metadata(model.metadata(), outputs));
+    }
+
+    private void refreshWidgetViews() {
+        for (var entry : renderedOutputs.entrySet()) {
+            var output = outputHosts.get(entry.getKey());
+            for (var view : entry.getValue().views()) view.refresh();
+            if (output != null && output.getComponentCount() == 1 && output.getComponent(0) instanceof JScrollPane scroll) {
+                var content = scroll.getViewport().getView();
+                scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, content.getPreferredSize().height + 8))));
+                output.revalidate();
+                output.repaint();
+            }
+        }
     }
 
     private void showError(String message) {
@@ -324,11 +417,11 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     }
 
     private void updateEditingButtons() {
-        runAll.setEnabled(canWrite() && execution != null && !execution.isBusy());
-        stopKernel.setEnabled(execution != null && execution.isBusy());
+        runAll.setEnabled(canWrite() && execution != null && execution.canQueueCells());
+        stopKernel.setEnabled(execution != null && execution.canStop());
         restartKernel.setEnabled(canWrite() && execution != null);
         shutdownKernel.setEnabled(execution != null && (execution.isBusy() || execution.hasSession()));
-        for (var run : runButtons.values()) run.setEnabled(canWrite() && execution != null && !execution.isBusy());
+        for (var run : runButtons.values()) run.setEnabled(canWrite() && execution != null && execution.canQueueCells());
         for (JButton button : editingButtons) button.setEnabled(canWrite());
     }
 
@@ -383,7 +476,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             var run = new JButton("Run cell");
             run.getAccessibleContext().setAccessibleName("Run cell " + (index + 1));
             runButtons.put(cell.id(), run);
-            run.setEnabled(canWrite() && execution != null && !execution.isBusy());
+            run.setEnabled(canWrite() && execution != null && execution.canQueueCells());
             run.addActionListener(event -> execution.run(cell.id()));
             controls.add(run);
             var clear = new JButton("Clear outputs");
@@ -437,6 +530,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         cellEditors.clear();
         markdownPreviews.clear();
         outputHosts.clear();
+        renderedOutputs.values().forEach(rendered -> rendered.views().forEach(NotebookWidgetView::release));
+        renderedOutputs.clear();
         codePanels.clear();
         runButtons.clear();
         for (Editor editor : sourceEditors) EditorFactory.getInstance().releaseEditor(editor);

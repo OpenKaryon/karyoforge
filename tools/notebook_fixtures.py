@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OUTPUT = HERE.parent / 'build/notebook-test-fixtures'
+BUILD = HERE.parent / 'build'
 OWNER = 'org.openkaryon.karyoforge.notebook.fixtures'
 RUNTIME_OWNER = 'org.openkaryon.karyoforge.notebook.runtime'
 MAX_WHEEL_BYTES = 64 * 1024 * 1024
@@ -87,7 +87,7 @@ def read_lock(path: Path) -> dict:
         files.add(filename)
         versions[normalized] = version
     roots = lock.get('roots', {})
-    if set(roots) != {'jupyter_client', 'ipykernel'} or any(versions.get(re.sub(r'[-_.]+', '-', name)) != version for name, version in roots.items()):
+    if set(roots) != {'jupyter_client', 'ipykernel', 'ipywidgets'} or any(versions.get(re.sub(r'[-_.]+', '-', name)) != version for name, version in roots.items()):
         raise ValueError('Notebook roots do not match the locked wheel inventory')
     return lock
 
@@ -196,11 +196,12 @@ def create_runtime(base: Path, runtime: Path, fixtures: Path) -> Path:
     subprocess.run([str(python), '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check', 'install',
                     '--no-input', '--no-index', '--only-binary=:all:', '--require-hashes', '--no-deps',
                     '--find-links', str(fixtures / 'wheelhouse'), '-r', str(fixtures / 'requirements.txt')],
-                   env=child_environment(), check=True, timeout=120)
+                   env=child_environment(), check=True, timeout=300)
     subprocess.run([str(python), '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check', 'check'],
                    env=child_environment(), check=True, timeout=30)
     report = subprocess.run([str(python), '-I', '-c',
-        "import importlib.metadata,json,sys;print(json.dumps({'python':sys.executable,'version':sys.version.split()[0],'jupyter_client':importlib.metadata.version('jupyter_client'),'ipykernel':importlib.metadata.version('ipykernel')}))"],
+        "import importlib.metadata,json,sys;print(json.dumps(dict(python=sys.executable,version=sys.version.split()[0],"
+        "**{name:importlib.metadata.version(name) for name in sys.argv[1:]})))", *lock['roots']],
         env=child_environment(), check=True, capture_output=True, text=True, encoding='utf-8', timeout=20)
     versions = json.loads(report.stdout)
     if any(versions[name] != version for name, version in lock['roots'].items()):
@@ -214,19 +215,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prepare', action='store_true')
     parser.add_argument('--offline', action='store_true')
-    parser.add_argument('--fixtures', type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument('--fixtures', type=Path)
     parser.add_argument('--lock', type=Path, default=HERE / 'notebook-test-wheels.json')
     parser.add_argument('--python-executable', type=Path)
-    parser.add_argument('--runtime', type=Path)
+    runtime_paths = parser.add_mutually_exclusive_group()
+    runtime_paths.add_argument('--runtime', type=Path)
+    runtime_paths.add_argument('--owned-runtime', action='store_true')
     args = parser.parse_args()
+    identity = digest(args.lock)[:16] if args.fixtures is None or args.owned_runtime else ''
+    fixtures = args.fixtures or BUILD / 'notebook-fixtures' / identity
+    runtime = BUILD / 'notebook-runtimes' / identity if args.owned_runtime else args.runtime
     if args.prepare:
-        prepare(args.fixtures, args.lock, args.offline)
-    if args.runtime is not None:
+        prepare(fixtures, args.lock, args.offline)
+    if runtime is not None:
         if args.python_executable is None:
-            parser.error('--runtime needs --python-executable')
-        create_runtime(args.python_executable, args.runtime, args.fixtures)
+            parser.error('Runtime preparation needs --python-executable')
+        create_runtime(args.python_executable, runtime, fixtures)
     elif not args.prepare:
-        verify(args.fixtures)
+        verify(fixtures)
 
 
 if __name__ == '__main__':

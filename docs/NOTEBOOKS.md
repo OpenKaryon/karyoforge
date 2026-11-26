@@ -152,6 +152,28 @@ helper's stricter output-payload bound. Live snapshots are refreshed at most
 five times per second and do not add streaming fragments to the document's Undo
 history.
 
+## Interactive widgets
+
+With `ipywidgets` installed in the executing Python kernel, notebooks render
+standard widgets in the native editor. Supported controls include buttons,
+integer sliders, numeric fields and spinners for float sliders, checkboxes,
+toggles, text fields, and selection controls. The editor renders labels and
+horizontal and vertical boxes. Tabs and accordions display their children in
+vertical boxes. Output widgets display callback results, including bounded
+PNG and JPEG previews, after the defining cell has finished.
+
+Control changes use the kernel's Jupyter comm channel. The editor holds this
+tab's queued cells until its callback finishes. **Stop** interrupts the
+running callback and clears pending cells and widget actions. An existing
+server kernel accepts interruption only while this tab's callback is running.
+
+**Save** stores reachable widget state, callback output and buffers in nbformat
+widget metadata. Reopening displays that state with interaction disabled.
+Connecting to an existing server kernel requests its current widget state.
+HTML and HTMLMath widgets display literal text. Custom modules, browser
+JavaScript, CSS layouts and nested live widget views inside Output are outside
+the native frontend. Their stored data is retained.
+
 ## Kernel controls
 
 **Run All** captures Code cells in notebook order, skips Markdown/Raw/unknown
@@ -278,7 +300,7 @@ and [nbformat 4.5 schema](https://github.com/jupyter/nbformat/blob/main/nbformat
 `make test-ide` covers passive model/editor checks without a Python process.
 `make notebook-runtime` prepares an owned, hash-locked Windows test environment
 from an explicit base Python; `make test-notebook` exercises real probe, kernel,
-queue, interruption, input, preview and native document-history behavior.
+queue, interruption, input, native widgets, preview and document-history behavior.
 The VM-only GUI suite covers native file creation, passive opening/repair,
 cell editing/history, scoped Python/dependencies, ordered execution/controls,
 masked input and passive rich output. Compilation is separate from executed

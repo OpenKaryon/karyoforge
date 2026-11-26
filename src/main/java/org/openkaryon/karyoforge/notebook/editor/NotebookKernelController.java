@@ -1,5 +1,6 @@
 package org.openkaryon.karyoforge.notebook.editor;
 
+import com.google.gson.JsonObject;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
@@ -15,7 +16,8 @@ import org.openkaryon.karyoforge.notebook.runtime.NotebookInterpreter;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePreferences;
 
 import java.nio.file.Path;
-import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -35,6 +37,13 @@ final class NotebookKernelController implements Disposable {
     private final Supplier<JupyterConnection> server;
     private final java.util.function.BooleanSupplier serverSelected;
     private final javax.swing.Timer previews;
+    private final javax.swing.Timer widgetEvents;
+    private final Consumer<List<NotebookKernelSession.WidgetEvent>> widgetUpdate;
+    private final Runnable widgetDisconnected;
+    private final java.util.ArrayDeque<WidgetAction> widgetQueue = new java.util.ArrayDeque<>();
+    private String activeWidget = "";
+    private CompletableFuture<Boolean> widgetSubmission;
+    private record WidgetAction(String model, JsonObject data) {}
     private static final class Progress {
         final String id;
         final java.util.concurrent.atomic.AtomicReference<org.openkaryon.karyoforge.notebook.runtime.NotebookOutputBuffer> buffer = new java.util.concurrent.atomic.AtomicReference<>();
@@ -61,7 +70,8 @@ final class NotebookKernelController implements Disposable {
                              java.util.function.BiPredicate<String, NotebookKernelSession.Execution> completed,
                              BiConsumer<String, org.openkaryon.karyoforge.notebook.runtime.NotebookOutputBuffer.Snapshot> preview,
                              Consumer<NotebookKernelSession.InputRequest> input, Runnable clearPreview,
-                             Supplier<JupyterConnection> server, java.util.function.BooleanSupplier serverSelected) {
+                             Supplier<JupyterConnection> server, java.util.function.BooleanSupplier serverSelected,
+                             Consumer<List<NotebookKernelSession.WidgetEvent>> widgetUpdate, Runnable widgetDisconnected) {
         this.project = project;
         this.file = file;
         this.model = model;
@@ -73,7 +83,10 @@ final class NotebookKernelController implements Disposable {
         this.clearPreview = clearPreview;
         this.server = server;
         this.serverSelected = serverSelected;
+        this.widgetUpdate = widgetUpdate;
+        this.widgetDisconnected = widgetDisconnected;
         previews = new javax.swing.Timer(200, event -> flushPreview());
+        widgetEvents = new javax.swing.Timer(120, event -> readWidgetEvents());
     }
 
     private void flushPreview() {
@@ -88,27 +101,34 @@ final class NotebookKernelController implements Disposable {
     String activeCell() { return busy && progress != null ? progress.id : null; }
 
     boolean isBusy() { return busy; }
+    boolean canStop() { return busy || !activeWidget.isEmpty(); }
+    boolean canQueueCells() { return !busy && queue.isEmpty() && (activeWidget.isEmpty() || !stopRequested); }
+    boolean widgetPending() { return !activeWidget.isEmpty() || !widgetQueue.isEmpty(); }
     boolean hasOwnedProcesses() { return ownedKernels.stream().anyMatch(NotebookKernelSession::hasOwnedProcesses); }
     boolean hasSession() { return kernel != null && !kernel.isClosed(); }
 
     void run(String id) {
-        if (disposed || busy || model.get() == null) return;
+        if (disposed || !canQueueCells() || model.get() == null) return;
         var cell = model.get().cell(id);
         queue.add(new Target(id, cell.source()));
         stopRequested = false;
         startNext();
+        refresh.run();
     }
 
     void runAll() {
-        if (disposed || busy || model.get() == null) return;
+        if (disposed || !canQueueCells() || model.get() == null) return;
         for (var cell : model.get().cells()) if (cell.type() == CellType.CODE) queue.add(new Target(cell.id(), cell.source()));
         stopRequested = false;
         if (queue.isEmpty()) status.accept("This notebook has no Code cells to run.");
         else startNext();
+        refresh.run();
     }
 
     private void startNext() {
-        if (disposed || busy || queue.isEmpty()) return;
+        if (disposed || busy || !activeWidget.isEmpty()) return;
+        if (!widgetQueue.isEmpty()) { startWidget(); return; }
+        if (queue.isEmpty()) return;
         Target target = queue.removeFirst();
         if (target.id() != null) {
             try {
@@ -172,7 +192,9 @@ final class NotebookKernelController implements Disposable {
         NotebookKernelSession reusable = existing;
         var operation = new NotebookDependencyCheck();
         probe = operation;
-        Thread.ofVirtual().name("notebook-cell-execution").start(() -> {
+        // Local kernel startup uses native process waits and stdio.
+        Thread.Builder worker = remote == null ? Thread.ofPlatform().daemon(true) : Thread.ofVirtual();
+        worker.name("notebook-cell-execution").start(() -> {
             NotebookKernelSession session = reusable;
             try {
                 if (session == null) {
@@ -183,7 +205,7 @@ final class NotebookKernelController implements Disposable {
                     }
                     NotebookKernelSession next;
                     if (remote == null) {
-                        var dependencies = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), Duration.ofSeconds(20));
+                        var dependencies = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), NotebookDependencyCheck.PROBE_TIMEOUT);
                         if (!dependencies.ready(registered)) throw new java.io.IOException(dependencies.summary(registered));
                         next = new LocalNotebookKernel(interpreter.executable(), Path.of(file.getParent().getPath()), specName);
                     } else next = new RemoteNotebookKernel(remote);
@@ -191,6 +213,7 @@ final class NotebookKernelController implements Disposable {
                     if (!onEdt(() -> {
                         if (!current(expected, id, source, interpreter.executable(), specName, remote)) return false;
                         kernel = next;
+                        widgetEvents.start();
                         ownedKernels.add(next);
                         kernelPython = interpreter.executable();
                         kernelName = specName;
@@ -232,6 +255,7 @@ final class NotebookKernelController implements Disposable {
                         status.accept("Cell results were discarded because the source, runtime or document changed.");
                         return false;
                     }
+                    widgetUpdate.accept(drainWidgetEvents());
                     boolean saved = completed.test(id, result);
                     if (!saved || !"ok".equals(result.status())) queue.clear();
                     if (saved && stopRequested) status.accept("Cell stopped. The responsive kernel keeps its namespace.");
@@ -242,6 +266,8 @@ final class NotebookKernelController implements Disposable {
                 onEdt(() -> {
                     if (generation == expected) {
                         queue.clear();
+                        widgetQueue.clear();
+                        widgetDisconnected.run();
                         status.accept("Notebook execution failed: " + failure.getMessage());
                     }
                     return false;
@@ -253,6 +279,7 @@ final class NotebookKernelController implements Disposable {
                         previews.stop(); progress = null; clearPreview.run(); input.accept(null);
                         probe = null; busy = false; executing = false; refresh.run();
                         if (!stopRequested) startNext();
+                        else widgetQueue.clear();
                     }
                     return true;
                 });
@@ -294,10 +321,107 @@ final class NotebookKernelController implements Disposable {
         catch (Exception failure) { result.cancel(false); return false; }
     }
 
+    void sendWidget(String id, JsonObject data) {
+        if (disposed || !hasSession() || canStop() && stopRequested) return;
+        if (widgetQueue.size() >= 32) {
+            status.accept("The widget command queue is full. Wait for the running callback to finish.");
+            return;
+        }
+        stopRequested = false;
+        widgetQueue.addLast(new WidgetAction(id, data));
+        startNext();
+    }
+
+    private void startWidget() {
+        var session = kernel;
+        if (session == null || session.isClosed()) { widgetQueue.clear(); return; }
+        var action = widgetQueue.removeFirst();
+        String request = activeWidget = UUID.randomUUID().toString();
+        var submission = widgetSubmission = new CompletableFuture<Boolean>();
+        refresh.run();
+        Thread.ofVirtual().name("notebook-widget-callback").start(() -> {
+            try {
+                submission.complete(session.sendWidget(request, action.model(), action.data()));
+            } catch (java.io.IOException failure) {
+                submission.completeExceptionally(failure);
+            }
+            if (!submission.isCompletedExceptionally() && submission.getNow(false)) return;
+            onEdt(() -> {
+                if (kernel != session || !request.equals(activeWidget)) return false;
+                activeWidget = "";
+                widgetSubmission = null;
+                status.accept("The widget command could not be sent to the live kernel.");
+                startNext();
+                refresh.run();
+                return true;
+            });
+        });
+    }
+
+    private List<NotebookKernelSession.WidgetEvent> drainWidgetEvents() {
+        var session = kernel;
+        return session == null ? List.of() : session.drainWidgets();
+    }
+
+    private void readWidgetEvents() {
+        var session = kernel;
+        if (session == null || session.isClosed()) {
+            widgetEvents.stop();
+            if (!activeWidget.isEmpty()) {
+                queue.clear();
+                status.accept("The widget session closed. Pending callbacks and cells were cancelled.");
+            }
+            widgetQueue.clear();
+            activeWidget = "";
+            widgetSubmission = null;
+            widgetDisconnected.run();
+            refresh.run();
+            return;
+        }
+        var events = drainWidgetEvents();
+        if (events.isEmpty()) return;
+        boolean finished = false;
+        for (var event : events) {
+            if ("done".equals(event.type()) && activeWidget.equals(event.data().get("request").getAsString())) {
+                activeWidget = "";
+                widgetSubmission = null;
+                finished = true;
+            }
+        }
+        widgetUpdate.accept(events);
+        if (finished) {
+            if (stopRequested) status.accept("Widget callback stopped. The responsive kernel keeps its namespace.");
+            else startNext();
+            refresh.run();
+        }
+    }
+
+    private void stopWidget() {
+        var session = kernel;
+        var submission = widgetSubmission;
+        String expected = activeWidget;
+        status.accept("Interrupting the running widget callback...");
+        Thread.ofVirtual().name("notebook-widget-interrupt").start(() -> {
+            try {
+                if (session != null && submission != null && submission.get(5, java.util.concurrent.TimeUnit.SECONDS)) session.interrupt();
+                Thread.sleep(5000);
+            } catch (InterruptedException ignored) { return; }
+            catch (Exception failure) { if (session != null) session.abort(); }
+            onEdt(() -> {
+                if (kernel == session && activeWidget.equals(expected)) {
+                    shutdown("The widget callback did not stop. The session was closed.");
+                }
+                return true;
+            });
+        });
+    }
+
     void stop() {
-        if (disposed || !busy) return;
+        if (disposed || !canStop()) return;
         queue.clear();
+        widgetQueue.clear();
         stopRequested = true;
+        if (!activeWidget.isEmpty()) { stopWidget(); return; }
         input.accept(null);
         NotebookKernelSession owned = kernel;
         if (!executing || owned == null) { shutdown("Kernel startup cancelled."); return; }
@@ -342,7 +466,11 @@ final class NotebookKernelController implements Disposable {
     /** Raw/external JSON changes invalidate pending execution rather than overwriting them. */
     void invalidate() {
         generation++;
-        previews.stop(); progress = null; clearPreview.run(); input.accept(null);
+        previews.stop(); widgetEvents.stop(); progress = null; clearPreview.run(); input.accept(null);
+        widgetQueue.clear();
+        activeWidget = "";
+        widgetSubmission = null;
+        widgetDisconnected.run();
         busy = false;
         executing = false;
         queue.clear();

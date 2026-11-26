@@ -1,5 +1,6 @@
 package org.openkaryon.karyoforge.notebook.runtime;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.io.ByteArrayOutputStream;
@@ -22,6 +23,7 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
     private final JupyterServerClient client;
     private final String sessionId = UUID.randomUUID().toString();
     private final String infoId = UUID.randomUUID().toString();
+    private final String widgetDiscoveryId = UUID.randomUUID().toString();
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
     private final ArrayBlockingQueue<JsonObject> events = new ArrayBlockingQueue<>(64);
     private final StringBuilder text = new StringBuilder();
@@ -34,6 +36,9 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
     private CompletableFuture<?> writes = CompletableFuture.completedFuture(null);
     private String serverKernelId;
     private Request request;
+    private String widgetRequest = "";
+    private boolean widgetRunning;
+    private boolean widgetStopping;
 
     private static final class Request {
         final String id;
@@ -156,11 +161,41 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
         String channel = string(message, "channel");
         String parentId = string(parent, "msg_id");
         String parentSession = string(parent, "session");
-        if (!parentSession.isEmpty() && !sessionId.equals(parentSession)) return;
+        boolean ownParent = sessionId.equals(parentSession);
         String type = string(header, "msg_type");
         var content = object(message, "content");
+        if ("iopub".equals(channel) && (type.equals("comm_open") || type.equals("comm_msg") || type.equals("comm_close"))) {
+            var buffers = message.get("buffers");
+            widgets.acceptComm(type, content, buffers != null && buffers.isJsonArray() ? buffers.getAsJsonArray() : new JsonArray(),
+                    ownParent && (request != null && request.id.equals(parentId) || !widgetRequest.isEmpty() && widgetRequest.equals(parentId)));
+            return;
+        }
+        if (!ownParent) return;
         if (infoId.equals(parentId) && "shell".equals(channel) && "kernel_info_reply".equals(type)) {
+            if (!connection.ownsKernel()) {
+                var discovery = new JsonObject();
+                discovery.addProperty("target_name", NotebookWidgetTransport.TARGET);
+                write("shell", "comm_info_request", widgetDiscoveryId, discovery, null);
+            }
             ready.complete(null);
+            return;
+        }
+        if (widgetDiscoveryId.equals(parentId) && "shell".equals(channel) && "comm_info_reply".equals(type)) {
+            requestWidgetState(object(content, "comms"));
+            return;
+        }
+        if ("iopub".equals(channel) && !widgetRequest.isEmpty() && widgetRequest.equals(parentId)) {
+            if ("status".equals(type)) {
+                String state = string(content, "execution_state");
+                if ("busy".equals(state)) {
+                    widgetRunning = true;
+                    if (widgetStopping) client.json("POST", "api/kernels/" + serverKernelId + "/interrupt", null);
+                } else if ("idle".equals(state)) {
+                    widgets.complete(widgetRequest);
+                    widgetRequest = "";
+                    widgetRunning = widgetStopping = false;
+                }
+            } else captureWidgetOutput(parentId, type, content);
             return;
         }
         Request active = request;
@@ -190,7 +225,7 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
                     enqueue(event);
                 }
             } else {
-                output(active, type, content);
+                if (!captureWidgetOutput(parentId, type, content)) output(active, type, content);
             }
         }
         if (active.idle && active.reply != null) {
@@ -202,6 +237,39 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
             request = null;
             enqueue(event);
         }
+    }
+
+    private void requestWidgetState(JsonObject comms) {
+        int remaining = 512;
+        for (var entry : comms.entrySet()) {
+            if (remaining-- == 0) { widgets.limit(); break; }
+            String id = entry.getKey();
+            if (!id.matches("[A-Za-z0-9_-]{1,200}") || !entry.getValue().isJsonObject()
+                    || !NotebookWidgetTransport.TARGET.equals(string(entry.getValue().getAsJsonObject(), "target_name"))) continue;
+            var opened = new JsonObject();
+            opened.addProperty("comm_id", id);
+            opened.addProperty("target_name", NotebookWidgetTransport.TARGET);
+            widgets.acceptComm("comm_open", opened, new JsonArray(), true);
+            var data = new JsonObject();
+            data.addProperty("method", "request_state");
+            writeWidget(UUID.randomUUID().toString(), id, data);
+        }
+    }
+
+    private boolean captureWidgetOutput(String parent, String type, JsonObject content) {
+        if (!widgets.captures(parent)) return false;
+        if ("clear_output".equals(type)) return widgets.capture(parent, "clear", content);
+        if (!java.util.Set.of("stream", "display_data", "execute_result", "error", "update_display_data").contains(type)) return false;
+        var output = content.deepCopy();
+        output.addProperty("output_type", type);
+        return widgets.capture(parent, "output", output);
+    }
+
+    private void writeWidget(String request, String id, JsonObject data) {
+        var content = new JsonObject();
+        content.addProperty("comm_id", id);
+        content.add("data", data);
+        write("shell", "comm_msg", request, content, null);
     }
 
     private void output(Request active, String type, JsonObject content) {
@@ -285,7 +353,7 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
             if (closed || channels == null) throw new IOException("The Jupyter session is closed.");
             switch (kind) {
                 case "execute" -> {
-                    if (request != null) throw new IOException("A Jupyter cell is already running.");
+                    if (request != null || !widgetRequest.isEmpty()) throw new IOException("A Jupyter cell or widget callback is already running.");
                     request = new Request(string(command, "request"));
                     var content = new JsonObject();
                     content.addProperty("code", string(command, "code"));
@@ -304,9 +372,19 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
                     write("stdin", "input_reply", UUID.randomUUID().toString(), content, request.inputParent);
                     request.inputParent = null;
                 }
+                case "widget" -> {
+                    if (request != null || !widgetRequest.isEmpty()) throw new IOException("A Jupyter cell or widget callback is already running.");
+                    widgetRequest = string(command, "request");
+                    widgetRunning = widgetStopping = false;
+                    writeWidget(widgetRequest, string(command, "id"), object(command, "data"));
+                }
                 case "interrupt" -> {
                     if (request != null) request.inputParent = null;
                     if (request != null && (connection.ownsKernel() || request.running)) interruptId = serverKernelId;
+                    if (!widgetRequest.isEmpty()) {
+                        if (widgetRunning) interruptId = serverKernelId;
+                        else widgetStopping = true;
+                    }
                 }
                 default -> throw new IOException("Unexpected Jupyter command.");
             }
@@ -328,7 +406,9 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
         var frame = new JsonObject();
         frame.add("header", header);
         frame.add("parent_header", parent == null ? new JsonObject() : parent);
-        frame.add("metadata", new JsonObject());
+        var metadata = new JsonObject();
+        if ("comm_msg".equals(type)) metadata.addProperty("version", "2.1.0");
+        frame.add("metadata", metadata);
         frame.add("content", content);
         frame.addProperty("channel", channel);
         frame.add("buffers", new com.google.gson.JsonArray());
@@ -351,7 +431,7 @@ public final class RemoteNotebookKernel extends NotebookKernelSession implements
         if (closed) return;
         closed = true;
         ready.completeExceptionally(new IOException(failure == null ? "The Jupyter session was closed." : failure));
-        boolean interruptBeforeDetach = !connection.ownsKernel() && request != null && request.running;
+        boolean interruptBeforeDetach = !connection.ownsKernel() && (request != null && request.running || widgetRunning);
         if (channels != null) channels.abort();
         events.clear();
         request = null;

@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Explicit, bounded metadata-only probe; close cancels only this operation's process. */
 public final class NotebookDependencyCheck implements AutoCloseable {
+    public static final Duration PROBE_TIMEOUT = Duration.ofMinutes(1);
     private static final int OUTPUT_LIMIT = 65_536;
     private static final String SCRIPT = """
             import importlib.util, importlib.metadata, json, sys
@@ -173,7 +174,8 @@ public final class NotebookDependencyCheck implements AutoCloseable {
 
     private static CompletableFuture<String> drain(InputStream stream) {
         var result = new CompletableFuture<String>();
-        Thread.ofVirtual().name("notebook-dependency-output").start(() -> {
+        // On JDK 21 a blocking Windows process pipe can pin a carrier thread.
+        Thread.ofPlatform().daemon(true).name("notebook-dependency-output").start(() -> {
             try (stream; var bytes = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int count;
