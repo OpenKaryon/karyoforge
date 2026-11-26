@@ -19,6 +19,11 @@
                 factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$CSharp"/>
         <fileNamePatternMapping patterns="*.cs;*.csx;*.cake" languageId="csharp" serverId="org.openkaryon.karyoforge.pack.csharp"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$CSharp"/>
+        <server id="org.openkaryon.karyoforge.pack.makefile" name="KaryoForge Makefile"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Makefile"/>
+        <fileNamePatternMapping patterns="Makefile;makefile;GNUmakefile;OCamlMakefile;*.mak;*.mk" languageId="makefile"
+                                serverId="org.openkaryon.karyoforge.pack.makefile"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Makefile"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

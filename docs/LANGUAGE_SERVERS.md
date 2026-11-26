@@ -71,6 +71,18 @@ an SDK compatible with the server and project. The verified server requires
 empty for standard I/O. In an SDK-style project, the server loads the project
 model and supplies Structure, cross-file navigation, and diagnostics.
 
+## Makefile
+
+The Community TextMate grammar provides highlighting, comments, and bracket
+pairing for Makefiles. Select **Makefile** to connect an installed
+[make-ls](https://github.com/owenrumney/make-ls) executable over standard I/O.
+The profile covers `Makefile`, `makefile`, `GNUmakefile`, `OCamlMakefile`,
+`.mk`, and `.mak` files.
+
+The server provides Structure, target diagnostics, and declaration navigation
+across a Makefile and its included fragments in the project. Opening a
+Makefile starts language analysis. Run recipes separately with your make tool.
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -119,3 +131,11 @@ search path.
 The fixture restores an SDK-only project with NuGet sources disabled and
 uses owned .NET and NuGet caches. Set `-PdotnetExecutable` when the restore
 command needs an explicit executable path.
+
+Run the Makefile editor and real-server tests with an installed make-ls
+executable. Its test fixture resolves an included target and checks that
+diagnostics update when a missing prerequisite is fixed.
+
+```sh
+./gradlew test --tests '*Makefile*Test' -PmakeLsExecutable="/absolute/path/to/make-ls"
+```

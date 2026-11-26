@@ -12,18 +12,20 @@ public enum LanguagePack {
             ".c", ".i", ".cpp", ".cc", ".cxx", ".c++", ".cppm", ".ccm", ".cxxm", ".c++m",
             ".hpp", ".hh", ".hxx", ".h++", ".h", ".ii", ".ino", ".inl", ".ipp", ".ixx",
             ".tpp", ".txx", ".hpp.in", ".h.in"),
-    CSHARP("csharp", "C#", "Select the installed C# server and its matching .NET SDK.", ".cs", ".csx", ".cake");
+    CSHARP("csharp", "C#", "Select the installed C# server and its matching .NET SDK.", ".cs", ".csx", ".cake"),
+    MAKEFILE("makefile", "Makefile", "Select the installed Makefile language server.",
+            "Makefile", "makefile", "GNUmakefile", "OCamlMakefile", ".mk", ".mak");
 
     private final String key;
     private final String label;
     private final String executableHint;
-    private final List<String> suffixes;
+    private final List<String> fileNamesAndSuffixes;
 
-    LanguagePack(String key, String label, String executableHint, String... suffixes) {
+    LanguagePack(String key, String label, String executableHint, String... fileNamesAndSuffixes) {
         this.key = key;
         this.label = label;
         this.executableHint = executableHint;
-        this.suffixes = List.of(suffixes);
+        this.fileNamesAndSuffixes = List.of(fileNamesAndSuffixes);
     }
 
     public String key() { return key; }
@@ -36,7 +38,8 @@ public enum LanguagePack {
 
     public boolean accepts(String name) {
         String fileName = name.toLowerCase(Locale.ROOT);
-        return suffixes.stream().anyMatch(fileName::endsWith);
+        return fileNamesAndSuffixes.stream().anyMatch(pattern ->
+                pattern.startsWith(".") ? fileName.endsWith(pattern) : pattern.equals(name));
     }
 
     @Override public String toString() { return label; }

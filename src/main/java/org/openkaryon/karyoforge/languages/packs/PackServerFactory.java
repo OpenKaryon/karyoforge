@@ -74,6 +74,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         };
     }
 
+    public static final class Makefile extends PackServerFactory {
+        public Makefile() {
+            super(LanguagePack.MAKEFILE);
+        }
+    }
+
     public static final class CSharp extends PackServerFactory {
         public CSharp() {
             super(LanguagePack.CSHARP);

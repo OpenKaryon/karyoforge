@@ -119,6 +119,17 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Makefile editor acceptance
+
+The Community suite passed 158 native tests with the optional language
+servers enabled. The Makefile tests exercised the stock TextMate grammar,
+native comment and bracket actions, and the file patterns recognized by the
+server profile. With make-ls 0.1.25, the integration test checked Structure,
+navigation to an included target, a missing prerequisite diagnostic, its
+removal after an edit, and shutdown of the owned server process. The fixture
+does not run recipes. Strict Community plugin compatibility and structure
+verification passed.
+
 ## C# editor acceptance
 
 The Community suite passed 155 native tests. The C# editor retained the

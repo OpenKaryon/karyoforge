@@ -19,6 +19,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
                 && TrustedProjects.isProjectTrusted(project);
     }
 
+    public static final class Makefile extends PackDocumentMatcher {
+        public Makefile() {
+            super(LanguagePack.MAKEFILE);
+        }
+    }
+
     public static final class CSharp extends PackDocumentMatcher {
         public CSharp() {
             super(LanguagePack.CSHARP);
