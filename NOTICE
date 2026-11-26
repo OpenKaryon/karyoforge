@@ -16,6 +16,12 @@ for development; they are not bundled in the KaryoForge plugin ZIP. PythonCore
 252.28539.97 is the JetBrains Python Community plugin, obtained from the official
 JetBrains Marketplace: https://plugins.jetbrains.com/plugin/7322-python-community-edition
 Its source and license notices belong to the JetBrains intellij-community project.
+R Language 252.28539.97 (R4Intellij) is a separate Marketplace dependency for
+the development sandbox. Standalone users install the upstream plugin into
+their IDE profile. The KaryoForge plugin and standalone packages omit the
+R Language archive and its Rkernel components.
+R editor source and notices: https://github.com/JetBrains/Rplugin
+Marketplace listing: https://plugins.jetbrains.com/plugin/6632-r-language
 
 The standalone Windows package includes the pinned IntelliJ Community platform,
 its JetBrains Runtime and PythonCore. Original upstream license and legal files

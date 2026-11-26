@@ -18,6 +18,13 @@ To include the SQLite scenario, build with
 `python tools/ui_vm.py --skip-build --select org.openkaryon.karyoforge.uitest.SqliteDatabasesUiTest`
 with your VM connection options. An unfiltered run only includes SQLite when
 the driver is present in the bundle.
+
+To exercise the optional R editor in the standalone Windows distribution,
+run `gradlew.bat uiTestBundle zipWindows -PrEditorGuiTests=true`.
+Then run `python tools/ui_vm.py --skip-build --select org.openkaryon.karyoforge.uitest.REditorUiTest`
+with your VM connection options. The bundle supplies the pinned R Language
+plugin only to the owned test profile. The scenario opens an R script and uses
+Go to Declaration to open a function defined in a sibling script.
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

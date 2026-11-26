@@ -37,6 +37,10 @@ dependencies {
     intellijPlatform {
         intellijIdeaCommunity(providers.gradleProperty("platformVersion"))
         plugin("PythonCore", providers.gradleProperty("pythonPluginVersion").get())
+        // The standalone IDE can load R Language from the user's plugin directory.
+        plugin("R4Intellij", providers.gradleProperty("rEditorPluginVersion").get())
+        bundledPlugin("org.intellij.plugins.markdown")
+        bundledPlugin("org.intellij.intelliLang")
         testFramework(TestFrameworkType.Platform, providers.gradleProperty("platformBuild").get())
         testBundledModule("intellij.spellchecker")
         bundledPlugin("org.toml.lang")
@@ -317,6 +321,12 @@ tasks.register<Sync>("uiTestBundle") {
     from(gui.output) { into("classes") }
     // Driver's server bridge is installed only into each owned GUI test profile.
     from(sdkDirectory.map { it.resolve("plugins/performanceTesting") }) { into("test-plugins/performanceTesting") }
+    if (providers.gradleProperty("rEditorGuiTests").map(String::toBoolean).getOrElse(false)) {
+        from(configurations.named("intellijPlatformPlugin")) {
+            include("r-plugin/**")
+            into("test-plugins")
+        }
+    }
     from("uitest") { include("*.ps1") }
     from(layout.buildDirectory.dir("ui-test-fixtures")) { into("fixtures") }
     val sqliteDriver = providers.gradleProperty("sqliteDriver").orNull

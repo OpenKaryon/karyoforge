@@ -78,7 +78,7 @@ in the headless platform test environment and checks its ID, enabled state and
 the exact platform build. Editing tests also exercise the registered spelling
 overlay, state round-trip and settings Apply/Reset/disposal behavior. The test
 environment does not use the owner's regular IDE configuration.
-Python editor and module-isolation checks run with `make test-ide`. Real process
+Native Python and [R editor](R.md) checks run with `make test-ide`. Real process
 and debugger checks require `make test-python PYTHON_EXECUTABLE="/path/to/python"`
 and the pinned dependencies in `tools/python-test-requirements.txt`. See
 [Python development](PYTHON.md). This suite uses 2 GB of test heap for SDK

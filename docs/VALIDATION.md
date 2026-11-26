@@ -119,6 +119,22 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## R editor acceptance
+
+The Community regression suite passed 136 tests with R Language 252.28539.97
+loaded. The four R editor tests exercised native highlighting, comments, brace
+matching, Structure View, local declarations, cross-file resolution through
+source calls and syntax diagnostics without an R interpreter.
+
+The packaged Debian launcher loaded the separately installed R provider in an
+isolated profile and indexed its R project settings and editor preferences.
+The package supplied the provider's Markdown and IntelliLang dependencies.
+
+The Windows 11 VM installed R Language into an isolated profile of the
+standalone Windows ZIP. The GUI test opened the caller and used Go to
+Declaration on its function call. The editor opened the definition in the
+sibling script loaded with source.
+
 ## Verified build inputs
 
 - Gradle 9.1.0 wrapper JAR SHA-256:
