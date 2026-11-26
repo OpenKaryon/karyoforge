@@ -1,0 +1,32 @@
+# Run configuration preferences
+
+Both preferences are enabled by default. Find them in **Settings → Tools →
+KaryoForge → Run Configurations**. Apply saves changes for this IDE profile.
+
+## Store new saved run configurations in project files
+
+New permanent configurations managed by the IDE use its native project storage
+in `.run/<name>-<unique-id>.run.xml`. A temporary configuration starts in local
+workspace storage. Choosing **Save Configuration** while the preference is
+enabled stores it in a project file if it was created with the preference
+enabled.
+
+Existing configurations keep their location. An explicit project storage
+location takes precedence, and later changes in **Run → Edit Configurations**
+are respected. Turning off the preference affects future saves. Configurations
+created while it was off keep their location when the preference is enabled
+again.
+
+The IDE writes the XML when it saves the project. Review the files before adding
+them to version control because run settings can contain local paths and
+environment variables.
+
+## Keep up to 25 temporary run configurations
+
+The limit applies across the IDE profile. When a project opens or the
+preference is applied, KaryoForge raises the platform default of 5 to 25.
+An existing custom limit is kept. Turning the preference off restores the
+previous limit if its value is still 25. Later manual values are kept.
+
+Saving a temporary configuration makes it permanent and keeps it outside the
+temporary limit.

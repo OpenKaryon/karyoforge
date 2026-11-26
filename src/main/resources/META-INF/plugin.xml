@@ -38,6 +38,10 @@
         <applicationConfigurable parentId="tools" id="org.openkaryon.karyoforge.settings"
                                  displayName="KaryoForge"
                                  instance="org.openkaryon.karyoforge.settings.EditingSettingsConfigurable"/>
+        <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.runs"
+                                 displayName="Run Configurations"
+                                 instance="org.openkaryon.karyoforge.settings.RunSettingsConfigurable"/>
+        <postStartupActivity implementation="org.openkaryon.karyoforge.settings.RunDefaultsStartup"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.remote.hosts"
                                  displayName="Remote Hosts"
                                  instance="org.openkaryon.karyoforge.remote.RemoteHostsConfigurable"/>
