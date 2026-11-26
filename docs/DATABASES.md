@@ -164,8 +164,16 @@ Views, foreign tables, partitioned or inherited tables and identity or
 generated fields are protected.
 
 For an SSH connection, choose **Configure SSH** in the PostgreSQL source.
-Supply the jump host and user, a local OpenSSH executable, an identity file,
-a known-hosts file and the target as seen by the jump host. KaryoForge opens
+Set the jump host and user, an absolute local OpenSSH executable, an identity
+file, a known-hosts file and the target as seen by the jump host. You can also
+select a saved host and choose **Copy Host Settings**. This copies the endpoint
+and local file paths into the tunnel form and retains the database target.
+Provide any required fields the saved host leaves empty, including an absolute
+OpenSSH path when the saved host uses the command from PATH. Later edits to
+a saved host take effect in a database profile after you copy and save them again.
+See [Remote hosts](REMOTE_HOSTS.md) for the shared settings.
+
+KaryoForge opens
 an owned loopback listener and checks the SSH host key against the selected
 file. A non-loopback target requires verified PostgreSQL TLS. TLS validates
 the database profile's host, including when the socket travels inside SSH.

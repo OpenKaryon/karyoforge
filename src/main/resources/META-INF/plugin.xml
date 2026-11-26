@@ -38,6 +38,9 @@
         <applicationConfigurable parentId="tools" id="org.openkaryon.karyoforge.settings"
                                  displayName="KaryoForge"
                                  instance="org.openkaryon.karyoforge.settings.EditingSettingsConfigurable"/>
+        <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.remote.hosts"
+                                 displayName="Remote Hosts"
+                                 instance="org.openkaryon.karyoforge.remote.RemoteHostsConfigurable"/>
         <lang.inspectionSuppressor language=""
                                   implementationClass="org.openkaryon.karyoforge.settings.SpellingInspectionSuppressor"/>
         <editorNotificationProvider implementation="org.openkaryon.karyoforge.languages.python.PythonInterpreterNotification"/>
