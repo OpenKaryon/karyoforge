@@ -29,6 +29,8 @@ public final class DatabaseSources implements PersistentStateComponent<DatabaseS
 
     synchronized List<Profile> profiles() { return List.copyOf(profiles.values()); }
 
+    synchronized Profile profile(String id) { return profiles.get(id); }
+
     synchronized String save(String id, DatabaseSource source) {
         String key = id == null ? UUID.randomUUID().toString() : id;
         var existing = profiles.get(key);

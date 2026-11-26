@@ -64,9 +64,14 @@ works on retired connections and temporary connection tests.
 ## SQL editor
 
 **Open SQL Console** opens a native editor tab bound to its data source.
-Use **Run SQL Selection / Current Statement** in that editor or in a
-project's `.sql` file, or press Ctrl+Enter. A console selects and uses its bound
-source even when a different source was selected in the tool window.
+Choose a saved **Data Source** above the editor to switch the console without
+changing its SQL text. The switch clears the console's previous results and
+ends its paging on that source. Other consoles and their sessions stay open.
+Use **Connect** in Databases if the new source is disconnected. Completion
+and execution use the new source's catalog and connection.
+Use **Run SQL Selection / Current Statement** in the console or in a
+project's `.sql` file, or press Ctrl+Enter. A console uses its selected source
+even when you browse a different source in the tool window.
 A regular SQL file uses the connected source selected in the Databases
 tool window. Run, Stop, bindings and result pages share that window's
 connection. Each editor keeps its fetched results. Selecting that editor

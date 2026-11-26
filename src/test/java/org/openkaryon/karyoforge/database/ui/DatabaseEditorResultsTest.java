@@ -1,5 +1,8 @@
 package org.openkaryon.karyoforge.database.ui;
 
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.UIUtil;
 import org.openkaryon.karyoforge.database.core.DatabaseTimeouts;
@@ -9,6 +12,8 @@ import org.openkaryon.karyoforge.database.core.SqliteSource;
 import org.openkaryon.karyoforge.database.driver.DriverLease;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import java.awt.Component;
 import java.awt.Container;
@@ -90,6 +95,116 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
             bridge.forgetCatalog(id);
             Files.deleteIfExists(database);
         }
+    }
+
+    public void testSourceSelectorPreservesTheDocumentAndKeepsSessionResultsIsolated() throws Exception {
+        var driver = Path.of(System.getProperty("karyoforge.database.sqlite.driver"));
+        var firstDatabase = fixture(driver, "first_catalog", 10);
+        var secondDatabase = fixture(driver, "second_catalog", 40);
+        var sources = ApplicationManager.getApplication().getService(DatabaseSources.class);
+        var previous = sources.getState();
+        sources.loadState(new DatabaseSources.Snapshot());
+        var first = sources.save(null, new SqliteSource("First database", firstDatabase, driver));
+        var second = sources.save(null, new SqliteSource("Second database", secondDatabase, driver));
+        sources.saveLimits(first, new ResultLimits(2, 6, 8192, 128, 8, 16), DatabaseTimeouts.DEFAULT);
+        var bridge = getProject().getService(DatabaseEditorBridge.class);
+        var panel = new DatabasesPanel(getProject());
+        var editorManager = FileEditorManager.getInstance(getProject());
+        var query = "SELECT id FROM samples ORDER BY id";
+        var retained = bridge.console(first, "First database", query);
+        var switched = bridge.console(first, "First database", query);
+        try {
+            bridge.editorSelected(retained);
+            connect(panel);
+            panel.runFromEditor(first, retained, query, 0, 0, false);
+            await(() -> nextPage(panel).isEnabled());
+            assertEquals("10", results(panel).getValueAt(0, 0));
+
+            bridge.editorSelected(switched);
+            assertTrue(bridge.catalogFor(switched).objects().stream().anyMatch(object -> object.name().equals("first_catalog")));
+            panel.runFromEditor(first, switched, query, 0, 0, false);
+            await(() -> nextPage(panel).isEnabled());
+            assertEquals("10", results(panel).getValueAt(0, 0));
+
+            var opened = editorManager.openFile(switched, true);
+            assertEquals(1, opened.length);
+            var document = FileDocumentManager.getInstance().getDocument(switched);
+            assertNotNull(document);
+            var provider = new DatabaseConsoleSourceBar();
+            var header = provider.collectNotificationData(getProject(), switched).apply(opened[0]);
+            var selector = find(header, JComboBox.class, item -> true);
+            assertEquals(first, ((DatabaseSources.Profile) selector.getSelectedItem()).id());
+            var previousStatus = find(panel, JLabel.class,
+                    item -> "Database status".equals(item.getAccessibleContext().getAccessibleName()));
+            selector.setSelectedItem(sources.profiles().getLast());
+            await(() -> previousStatus.getText().startsWith("Stopped paging."));
+
+            assertEquals(second, switched.binding().sourceId());
+            assertEquals("Second database Console.sql", switched.getPresentableName());
+            assertSame(document, FileDocumentManager.getInstance().getDocument(switched));
+            assertEquals(query, document.getText());
+            assertEquals(0, results(panel).getRowCount());
+            assertFalse(nextPage(panel).isEnabled());
+            assertFalse(button(panel, "Disconnect").isEnabled());
+
+            connect(panel);
+            var names = bridge.catalogFor(switched).objects().stream().map(SchemaObject::name).toList();
+            assertTrue(names.contains("second_catalog"));
+            assertFalse(names.contains("first_catalog"));
+            panel.runFromEditor(second, switched, query, 0, 0, false);
+            await(() -> results(panel).getRowCount() == 3);
+            assertEquals("40", results(panel).getValueAt(0, 0));
+
+            bridge.editorSelected(retained);
+            assertEquals("10", results(panel).getValueAt(0, 0));
+            assertFalse(nextPage(panel).isEnabled());
+            disconnect(panel);
+
+            bridge.editorSelected(switched);
+            assertEquals("40", results(panel).getValueAt(0, 0));
+            disconnect(panel);
+        } finally {
+            editorManager.closeFile(switched);
+            panel.dispose();
+            sources.loadState(previous);
+            bridge.forgetCatalog(first);
+            bridge.forgetCatalog(second);
+            Files.deleteIfExists(firstDatabase);
+            Files.deleteIfExists(secondDatabase);
+        }
+    }
+
+    private static Path fixture(Path driver, String catalogMarker, int firstValue) throws Exception {
+        var database = Files.createTempFile("karyoforge-editor-source-", ".sqlite");
+        try (var lease = DriverLease.open(driver, "org.sqlite.JDBC");
+             var connection = lease.driver().connect("jdbc:sqlite:" + database, new Properties());
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE samples (id INTEGER PRIMARY KEY)");
+            statement.executeUpdate("CREATE TABLE " + catalogMarker + " (id INTEGER)");
+            statement.executeUpdate("INSERT INTO samples VALUES (" + firstValue + "),("
+                    + (firstValue + 1) + "),(" + (firstValue + 2) + ")");
+        }
+        return database;
+    }
+
+    private static void connect(DatabasesPanel panel) throws InterruptedException {
+        button(panel, "Connect").doClick();
+        await(() -> button(panel, "Disconnect").isEnabled());
+    }
+
+    private static void disconnect(DatabasesPanel panel) throws InterruptedException {
+        button(panel, "Disconnect").doClick();
+        await(() -> button(panel, "Connect").isEnabled());
+    }
+
+    private static JButton nextPage(DatabasesPanel panel) { return button(panel, "Next Result Page"); }
+
+    private static JButton button(DatabasesPanel panel, String label) {
+        return find(panel, JButton.class, item -> item.getText().equals(label));
+    }
+
+    private static JTable results(DatabasesPanel panel) {
+        return find(panel, JTable.class, grid -> "Database query results".equals(grid.getAccessibleContext().getAccessibleName()));
     }
 
     private static void await(BooleanSupplier ready) throws InterruptedException {

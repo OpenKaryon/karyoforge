@@ -1,14 +1,14 @@
 package org.openkaryon.karyoforge.database.ui;
 
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.Service;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
-import com.intellij.testFramework.LightVirtualFile;
+import com.intellij.ui.EditorNotifications;
 import org.openkaryon.karyoforge.database.core.JdbcSession.SchemaObject;
 import org.openkaryon.karyoforge.database.core.TableDefinition;
-import org.openkaryon.karyoforge.database.sql.DatabaseSqlFileType;
 import org.openkaryon.karyoforge.database.sql.LoadedDatabaseCatalog;
 
 import java.util.List;
@@ -22,7 +22,6 @@ public final class DatabaseEditorBridge {
     private final ConcurrentHashMap<String, LoadedDatabaseCatalog> catalogs = new ConcurrentHashMap<>();
     private volatile String selectedCatalog;
     private VirtualFile selectedEditor;
-    private static final Key<String> CONSOLE_SOURCE = Key.create("org.openkaryon.karyoforge.database.consoleSource");
     private DatabasesPanel panel;
 
     public DatabaseEditorBridge(Project project) { this.project = project; }
@@ -50,15 +49,25 @@ public final class DatabaseEditorBridge {
     void forgetCatalog(String sourceId) { catalogs.remove(sourceId); }
 
     public LoadedDatabaseCatalog catalogFor(VirtualFile file) {
-        String bound = file.getUserData(CONSOLE_SOURCE);
+        String bound = file instanceof DatabaseConsoleFile console ? console.binding().sourceId() : null;
         String source = bound == null ? selectedCatalog : bound;
         return source == null ? LoadedDatabaseCatalog.EMPTY : catalogs.getOrDefault(source, LoadedDatabaseCatalog.EMPTY);
     }
 
-    VirtualFile console(String sourceId, String sourceName, String text) {
-        var editor = new LightVirtualFile(sourceName + " Console.sql", DatabaseSqlFileType.INSTANCE, text);
-        editor.putUserData(CONSOLE_SOURCE, sourceId);
-        return editor;
+    DatabaseConsoleFile console(String sourceId, String sourceName, String text) {
+        return new DatabaseConsoleFile(sourceId, sourceName, text);
+    }
+
+    void rebindConsole(DatabaseConsoleFile console, String sourceId) {
+        String previous = console.binding().sourceId();
+        if (previous.equals(sourceId)) return;
+        var profile = ApplicationManager.getApplication().getService(DatabaseSources.class).profile(sourceId);
+        if (profile != null) {
+            console.bind(profile);
+            if (panel != null) panel.consoleSourceChanged(console, previous);
+            FileEditorManager.getInstance(project).updateFilePresentation(console);
+        }
+        EditorNotifications.getInstance(project).updateNotifications(console);
     }
 
     VirtualFile selectedEditor() { return selectedEditor; }
@@ -83,11 +92,13 @@ public final class DatabaseEditorBridge {
     public void run(VirtualFile editor, String text, int start, int end, boolean explain) {
         var window = ToolWindowManager.getInstance(project).getToolWindow(DatabasesToolWindowFactory.ID);
         if (window == null) return;
+        var console = editor instanceof DatabaseConsoleFile file ? file : null;
+        var binding = console == null ? null : console.binding();
         window.show(() -> {
-            if (panel != null) {
-                editorSelected(editor);
-                panel.runFromEditor(editor.getUserData(CONSOLE_SOURCE), editor, text, start, end, explain);
-            }
+            if (panel == null || (console != null && (console.binding() != binding
+                    || !FileEditorManager.getInstance(project).isFileOpen(console)))) return;
+            editorSelected(editor);
+            panel.runFromEditor(binding == null ? null : binding.sourceId(), editor, text, start, end, explain);
         });
     }
 }

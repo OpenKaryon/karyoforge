@@ -102,6 +102,20 @@ class SqliteDatabasesUiTest {
                 x { contains(byVisibleText("Connected in read-only mode.")) }
                     .shouldBe("The second connection opens without closing the first", present, 1.minutes)
                 val picker = comboBox { byAccessibleName("Database data sources") }
+                val consolePicker = comboBox { byAccessibleName("SQL console data source") }
+                consolePicker.shouldBe("The native console keeps its own source", { getSelectedItem() == "Owned SQLite" }, 1.minutes)
+                selectSource(consolePicker, "Parallel SQLite")
+                picker.shouldBe("The switched console activates its new source", { getSelectedItem() == "Parallel SQLite" }, 1.minutes)
+                val nativeSql = editor()
+                assertEquals("SELECT 17 AS first;\nSELECT 42 AS second;", nativeSql.text)
+                nativeSql.click()
+                nativeSql.keyboard { hotKey(KeyEvent.VK_CONTROL, KeyEvent.VK_END) }
+                nativeSql.keyboard { hotKey(KeyEvent.VK_CONTROL, KeyEvent.VK_ENTER) }
+                x { contains(byVisibleText("Page 1 · 1 rows")) }
+                    .shouldBe("The switched native console can run on the new source", present, 1.minutes)
+                val switched = driver.cast(x { byAccessibleName("Database query results") }.component, QueryGrid::class)
+                assertEquals("42", switched.getValueAt(0, 0))
+                selectSource(comboBox { byAccessibleName("SQL console data source") }, "Owned SQLite")
                 selectSource(picker, "Owned SQLite")
                 val sql = textField { byAccessibleName("SQL statement") }
                 sql.shouldBe("The first source retains its previous statement", { text.contains("samples") }, 1.minutes)

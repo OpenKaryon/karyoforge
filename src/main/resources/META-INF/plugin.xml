@@ -41,6 +41,7 @@
         <lang.inspectionSuppressor language=""
                                   implementationClass="org.openkaryon.karyoforge.settings.SpellingInspectionSuppressor"/>
         <editorNotificationProvider implementation="org.openkaryon.karyoforge.languages.python.PythonInterpreterNotification"/>
+        <editorNotificationProvider implementation="org.openkaryon.karyoforge.database.ui.DatabaseConsoleSourceBar"/>
         <lang.inspectionSuppressor language="Python"
                                   implementationClass="org.openkaryon.karyoforge.languages.python.MissingPythonInterpreterSuppressor"/>
     </extensions>

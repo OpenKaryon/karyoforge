@@ -113,7 +113,20 @@ final class DatabasesPanel extends JPanel implements Disposable {
     }
 
     void editorSelected(VirtualFile file) {
+        if (file instanceof DatabaseConsoleFile console && !selectBoundSource(console.binding().sourceId())) {
+            if (selected != null) selected.selectEditorResult(null);
+            return;
+        }
         if (selected != null) selected.selectEditorResult(file);
+    }
+
+    void consoleSourceChanged(DatabaseConsoleFile console, String previousSource) {
+        var previous = workspaces.get(previousSource);
+        if (previous != null) previous.closeEditorResult(console);
+        if (editorBridge.selectedEditor() == console && selectBoundSource(console.binding().sourceId())) {
+            selected.selectEditorResult(console);
+            selected.report("Console switched to " + console.binding().name() + ".");
+        }
     }
 
     void editorClosed(VirtualFile file) {
@@ -131,7 +144,7 @@ final class DatabasesPanel extends JPanel implements Disposable {
     }
 
     private boolean selectBoundSource(String sourceId) {
-        if (sources.profiles().stream().noneMatch(profile -> profile.id().equals(sourceId))) {
+        if (sources.profile(sourceId) == null) {
             report("This editor's data source was removed.");
             return false;
         }
@@ -203,6 +216,7 @@ final class DatabasesPanel extends JPanel implements Disposable {
                 && !DatabaseCredentials.sameDestination(profile, new DatabaseSources.Profile(id, source))) {
             forgetPassword(profile);
         }
+        DatabaseConsoleSourceBar.refreshOpenConsoles();
         report("Data source saved.");
     }
 
@@ -229,6 +243,7 @@ final class DatabasesPanel extends JPanel implements Disposable {
         editorBridge.forgetCatalog(profile.id());
         sources.remove(profile.id());
         refreshProfiles(null);
+        DatabaseConsoleSourceBar.refreshOpenConsoles();
         report("Data source removed.");
     }
 

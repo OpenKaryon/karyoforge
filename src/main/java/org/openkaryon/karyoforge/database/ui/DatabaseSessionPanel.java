@@ -825,6 +825,9 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
             busy = false;
             active = null;
             result.run();
+            if (!busy && cursorOwner != null && cursorOwner != inlineResults && !editorResults.containsValue(cursorOwner)) {
+                stopRetained();
+            }
             updateControls();
         });
     }
@@ -888,7 +891,6 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         cursorOwner = result.hasNext() ? target : null;
         if (target != shownResults) {
             report("Fetched " + result.rows().size() + " rows in another editor.");
-            if (target != inlineResults && !editorResults.containsValue(target)) stopRetained();
             return;
         }
         details.setSelectedComponent(resultsTab);
