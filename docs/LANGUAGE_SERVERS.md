@@ -71,6 +71,26 @@ an SDK compatible with the server and project. The verified server requires
 empty for standard I/O. In an SDK-style project, the server loads the project
 model and supplies Structure, cross-file navigation, and diagnostics.
 
+## PHP
+
+The Community TextMate grammar provides PHP highlighting and editing actions.
+The **PHP** server profile covers `.php`, `.php4`, `.php5`, `.phtml`, and `.ctp`.
+With [Phpactor](https://phpactor.readthedocs.io/en/master/usage/standalone.html)
+installed, select the PHP executable. Enter the absolute path to
+`phpactor.phar` on the first **Arguments** line and `language-server` on the
+second. Phpactor uses the project's source and Composer metadata for
+declaration navigation, diagnostics, and Structure.
+
+### Server workspace root
+
+If a launcher exposes the project to a language server at a different path,
+enter that absolute POSIX path in **Server workspace root**, such as
+`/workspace`. The launcher must open the same project files at that path.
+KaryoForge translates the project root, document URIs, returned locations,
+and workspace edit paths within the configured roots. File paths outside
+those roots use their original URIs. Leave the field empty for a server
+that uses the same paths as the IDE.
+
 ## Makefile
 
 The Community TextMate grammar provides highlighting, comments, and bracket
@@ -164,4 +184,16 @@ vasm diagnostics disabled in project settings.
 ./gradlew test --tests '*M68k*Test' \
   -Pm68kNodeExecutable="/absolute/path/to/node" \
   -Pm68kServerEntryPoint="/absolute/path/to/node_modules/m68k-lsp-server/cli.js"
+```
+
+Run the PHP editor, path mapping and real-server tests with a local Linux
+Docker engine, a prepared PHP CLI image, and an installed Phpactor PHAR.
+The test runs the server without network access and mounts its fixture
+workspace under `/workspace`.
+
+```sh
+./gradlew test --tests '*Php*Test' --tests '*WorkspaceUriTransportTest' \
+  -PphpactorDockerExecutable="/absolute/path/to/docker" \
+  -PphpactorPhar="/absolute/path/to/phpactor.phar" \
+  -PphpactorDockerImage="php:8.4-cli"
 ```

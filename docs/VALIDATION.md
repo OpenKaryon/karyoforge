@@ -119,6 +119,22 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## PHP editor acceptance
+
+The Community suite passed 170 native tests with the optional language
+servers enabled. The PHP editor used the bundled TextMate grammar and
+native comment and bracket actions. The settings test changed the mapped
+root, switched profiles, applied the change and checked the persisted value
+and validation behavior. Transport tests covered Unicode, path containment,
+workspace edits, and fragmented or malformed protocol frames.
+
+On Windows, Phpactor 2026.06.23.0 ran under PHP 8.4.28 in a Linux Docker
+container with network access disabled. The workspace had a Windows path
+in the IDE and `/workspace` in the server. The integration test resolved a
+sibling declaration, retrieved Structure symbols, detected and cleared a
+syntax error after an edit, and verified that the owned container exited.
+Strict Community plugin compatibility and structure verification passed.
+
 ## Motorola 68k editor acceptance
 
 The Community suite passed 161 native tests with the optional language

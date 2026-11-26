@@ -19,6 +19,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
                 && TrustedProjects.isProjectTrusted(project);
     }
 
+    public static final class Php extends PackDocumentMatcher {
+        public Php() {
+            super(LanguagePack.PHP);
+        }
+    }
+
     public static final class M68k extends PackDocumentMatcher {
         public M68k() {
             super(LanguagePack.M68K);

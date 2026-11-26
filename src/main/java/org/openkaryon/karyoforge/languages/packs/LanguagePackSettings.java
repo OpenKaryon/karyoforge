@@ -108,6 +108,7 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
         public Map<String, String> environment = new LinkedHashMap<>();
         public String initializationOptions = "";
         public String serverSettings = "";
+        public String serverWorkspaceRoot = "";
 
         boolean isConfigured() {
             return enabled && !executable.isBlank();
@@ -137,6 +138,7 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
             }
             parseObject(initializationOptions, "Initialization options");
             parseObject(serverSettings, "Server settings");
+            WorkspaceUriMapper.validateServerRoot(serverWorkspaceRoot);
         }
 
         private Profile copy() {
@@ -147,6 +149,7 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
             if (environment != null) result.environment.putAll(environment);
             result.initializationOptions = Objects.requireNonNullElse(initializationOptions, "");
             result.serverSettings = Objects.requireNonNullElse(serverSettings, "");
+            result.serverWorkspaceRoot = Objects.requireNonNullElse(serverWorkspaceRoot, "");
             return result;
         }
 
@@ -155,12 +158,12 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
             return other instanceof Profile profile && enabled == profile.enabled
                     && executable.equals(profile.executable) && arguments.equals(profile.arguments)
                     && environment.equals(profile.environment) && initializationOptions.equals(profile.initializationOptions)
-                    && serverSettings.equals(profile.serverSettings);
+                    && serverSettings.equals(profile.serverSettings) && serverWorkspaceRoot.equals(profile.serverWorkspaceRoot);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(enabled, executable, arguments, environment, initializationOptions, serverSettings);
+            return Objects.hash(enabled, executable, arguments, environment, initializationOptions, serverSettings, serverWorkspaceRoot);
         }
     }
 }

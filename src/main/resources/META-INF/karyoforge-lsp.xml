@@ -29,6 +29,11 @@
         <fileNamePatternMapping patterns="*.m68k;*.68k;*.asm68k" languageId="m68k"
                                 serverId="org.openkaryon.karyoforge.pack.m68k"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$M68k"/>
+        <server id="org.openkaryon.karyoforge.pack.php" name="KaryoForge PHP"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Php"/>
+        <fileNamePatternMapping patterns="*.php;*.php4;*.php5;*.phtml;*.ctp" languageId="php"
+                                serverId="org.openkaryon.karyoforge.pack.php"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Php"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

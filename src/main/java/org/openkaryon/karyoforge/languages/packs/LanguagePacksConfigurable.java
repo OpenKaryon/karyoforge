@@ -12,6 +12,7 @@ import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.ui.components.JBTextArea;
+import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.FormBuilder;
 import com.redhat.devtools.lsp4ij.LanguageServerManager;
 import org.jetbrains.annotations.NotNull;
@@ -35,6 +36,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
     private JBTextArea environment;
     private JBTextArea initialization;
     private JBTextArea settings;
+    private JBTextField serverRoot;
     private JBLabel hint;
 
     @Override public @NotNull String getId() { return "org.openkaryon.karyoforge.settings.languageServers"; }
@@ -53,12 +55,16 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
         environment = textArea("Environment overrides");
         initialization = textArea("Initialization options");
         settings = textArea("Server settings");
+        serverRoot = new JBTextField();
+        serverRoot.getAccessibleContext().setAccessibleName("Server workspace root");
+        serverRoot.getEmptyText().setText("Optional POSIX path, such as /workspace");
 
         var form = FormBuilder.createFormBuilder()
                 .addLabeledComponent("Language", selector)
                 .addComponent(enabled)
                 .addLabeledComponent("Executable", executable)
                 .addComponent(hint)
+                .addLabeledComponent("Server workspace root", serverRoot)
                 .addLabeledComponent("Arguments (one per line)", new JBScrollPane(arguments), 0, true)
                 .addLabeledComponent("Environment overrides (JSON string values)", new JBScrollPane(environment), 0, true)
                 .addLabeledComponent("Initialization options (JSON object)", new JBScrollPane(initialization), 0, true)
@@ -82,7 +88,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
     private void captureFields() {
         if (current == null) return;
         drafts.put(current, new Draft(enabled.isSelected(), executable.getText().strip(), arguments.getText(),
-                environment.getText().strip(), initialization.getText().strip(), settings.getText().strip()));
+                environment.getText().strip(), initialization.getText().strip(), settings.getText().strip(), serverRoot.getText().strip()));
     }
 
     private void show(LanguagePack pack) {
@@ -95,6 +101,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
         environment.setText(draft.environment());
         initialization.setText(draft.initialization());
         settings.setText(draft.settings());
+        serverRoot.setText(draft.serverRoot());
         hint.setText(pack.executableHint());
     }
 
@@ -154,7 +161,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
             var profile = stored.profile(pack);
             drafts.put(pack, new Draft(profile.enabled, profile.executable, String.join("\n", profile.arguments),
                     profile.environment.isEmpty() ? "" : JSON.toJson(profile.environment),
-                    profile.initializationOptions, profile.serverSettings));
+                    profile.initializationOptions, profile.serverSettings, profile.serverWorkspaceRoot));
         }
         show((LanguagePack) selector.getSelectedItem());
     }
@@ -170,12 +177,13 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
         environment = null;
         initialization = null;
         settings = null;
+        serverRoot = null;
         hint = null;
         drafts.clear();
     }
 
     private record Draft(boolean enabled, String executable, String arguments, String environment,
-                         String initialization, String settings) {
+                         String initialization, String settings, String serverRoot) {
         LanguagePackSettings.Profile profile() {
             var profile = new LanguagePackSettings.Profile();
             profile.enabled = enabled;
@@ -184,6 +192,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
             profile.environment.putAll(LanguagePackSettings.parseEnvironment(environment));
             profile.initializationOptions = initialization;
             profile.serverSettings = settings;
+            profile.serverWorkspaceRoot = serverRoot;
             return profile;
         }
     }

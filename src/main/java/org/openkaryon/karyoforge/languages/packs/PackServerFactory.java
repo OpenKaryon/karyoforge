@@ -13,6 +13,7 @@ import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
 public abstract class PackServerFactory implements LanguageServerFactory, LanguageServerEnablementSupport {
     private final LanguagePack pack;
@@ -48,6 +49,13 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
                 .withCharset(StandardCharsets.UTF_8);
         if (project.getBasePath() != null) command.withWorkDirectory(project.getBasePath());
         var initialization = LanguagePackSettings.parseObject(profile.initializationOptions, "Initialization options");
+        if (!profile.serverWorkspaceRoot.isEmpty()) {
+            if (project.getBasePath() == null) {
+                throw new IllegalStateException("Open a local workspace before starting a mapped language server.");
+            }
+            var mapper = new WorkspaceUriMapper(Path.of(project.getBasePath()), profile.serverWorkspaceRoot);
+            return new MappedPackConnection(command, mapper, initialization);
+        }
         return new OSProcessStreamConnectionProvider(command) {
             @Override
             public Object getInitializationOptions(VirtualFile rootUri) {
@@ -72,6 +80,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
                 if (status == ServerStatus.started && settings != null) triggerChangeConfiguration();
             }
         };
+    }
+
+    public static final class Php extends PackServerFactory {
+        public Php() {
+            super(LanguagePack.PHP);
+        }
     }
 
     public static final class M68k extends PackServerFactory {
