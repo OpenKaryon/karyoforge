@@ -133,6 +133,20 @@ version. Configure `incl_suffixes` in the project `.fortlsrc` when fortls
 needs to index additional source extensions such as `.f18`, `.pf`, or `.fypp`.
 [fortls configuration options](https://fortls.fortran-lang.org/options.html)
 
+## WDL
+
+Files ending in `.wdl` use the bundled TextMate grammar for workflows,
+tasks, embedded shell commands, and placeholders in WDL strings and unquoted
+command text. The editor supports line comments and bracket pairing.
+
+Select the installed Sprocket executable in the **WDL** profile. Enter
+`analyzer` and `--stdio` on separate **Arguments** lines. Sprocket supplies
+navigation to imported task declarations, workflow symbols in Structure,
+and diagnostics that the editor requests after edits. KaryoForge sends
+requests in sequence and analyzes opened or changed text before parser-only
+features such as folding and Structure, preserving import resolution.
+[Sprocket releases](https://github.com/stjude-rust-labs/sprocket/releases)
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -219,4 +233,13 @@ reads Structure symbols, and verifies diagnostic updates.
 ```sh
 ./gradlew test --tests '*FortranEditorTest' --tests '*FortlsIntegrationTest' \
   -PfortlsExecutable="/absolute/path/to/fortls"
+```
+
+Run the WDL editor and real-server tests with an installed Sprocket
+executable. The fixture verifies an imported declaration and checks that
+a fresh diagnostic result removes an unknown-name error after an edit.
+
+```sh
+./gradlew test --tests '*WdlEditorTest' --tests '*SprocketIntegrationTest' \
+  -PsprocketExecutable="/absolute/path/to/sprocket"
 ```

@@ -31,6 +31,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
         }
     }
 
+    public static final class Wdl extends PackDocumentMatcher {
+        public Wdl() {
+            super(LanguagePack.WDL);
+        }
+    }
+
     public static final class M68k extends PackDocumentMatcher {
         public M68k() {
             super(LanguagePack.M68K);

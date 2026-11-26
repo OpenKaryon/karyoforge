@@ -79,6 +79,16 @@ Select `org.openkaryon.karyoforge.uitest.FortranEditorUiTest`. The scenario open
 fixed-form declaration from a free-form caller, checks a diagnostic after an
 edit and save, and exercises the editor's line-comment action.
 
+For the WDL GUI scenario, provide the installed Windows Sprocket executable.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PsprocketExecutable=C:/path/to/sprocket.exe"
+```
+
+Select `org.openkaryon.karyoforge.uitest.WdlEditorUiTest`. The scenario checks
+navigation to an imported task and observes fresh diagnostics after two
+successive edits and saves.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

@@ -119,6 +119,25 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## WDL editor acceptance
+
+The Community suite passed 179 native tests with the optional language
+servers enabled. The WDL tests checked the TextMate association, shell
+command and placeholder scopes, line comments, and bracket pairing.
+The real Sprocket 0.34.1 process found an imported task declaration,
+supplied workflow symbols for Structure, reported an unknown name, and
+removed the diagnostic after an edit. The fixture checked server shutdown. Request queue tests confirmed that each
+reply advances the queue and that document updates, server callbacks, and
+cancellation continue to flow. Tests also cover analysis before folding or
+Structure when a document changes while a request is pending.
+Strict plugin verification and Windows headless startup passed.
+
+Windows VM run `f63698770bf3` used portable ZIP SHA-256
+`e008ea347f81f5932cde8771a14f91d42d555ab4fb6e70264ac27cbabffec5d6`. The two-processor VM reproduced a stalled Sprocket session with concurrent
+requests. With the WDL request queue enabled, the ordinary editor jumped to the imported task, replaced the first diagnostic with a
+different result after saving, and cleared the second diagnostic after a
+repair and save.
+
 ## Fortran editor acceptance
 
 The Community suite passed 173 native tests with the optional language

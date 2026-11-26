@@ -1,0 +1,25 @@
+{
+  "name": "karyoforge-wdl",
+  "version": "1.0.0",
+  "displayName": "KaryoForge WDL",
+  "description": "WDL grammar from stjude-rust-labs/sprocket-vscode 11846be (MIT OR Apache-2.0).",
+  "license": "MIT",
+  "contributes": {
+    "languages": [
+      {
+        "id": "wdl",
+        "aliases": ["WDL", "Workflow Description Language"],
+        "extensions": [".wdl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "wdl",
+        "scopeName": "source.wdl",
+        "path": "./syntaxes/wdl.tmLanguage.json",
+        "embeddedLanguages": { "meta.embedded.block.shellscript": "shellscript" }
+      }
+    ]
+  }
+}

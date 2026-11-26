@@ -139,6 +139,9 @@ tasks.test {
     systemProperty("karyoforge.phpactor.phar", phpactorPhar)
     systemProperty("karyoforge.phpactor.docker", providers.gradleProperty("phpactorDockerExecutable").orElse("").get())
     systemProperty("karyoforge.phpactor.image", providers.gradleProperty("phpactorDockerImage").orElse("").get())
+    val sprocketExecutable = providers.gradleProperty("sprocketExecutable").orElse("").get()
+    if (sprocketExecutable.isBlank()) exclude("**/SprocketIntegrationTest.class")
+    systemProperty("karyoforge.sprocket.executable", sprocketExecutable)
     val fortlsExecutable = providers.gradleProperty("fortlsExecutable").orElse("").get()
     if (fortlsExecutable.isBlank()) exclude("**/FortlsIntegrationTest.class")
     systemProperty("karyoforge.fortls.executable", fortlsExecutable)
@@ -365,9 +368,11 @@ tasks.register<Sync>("uiTestBundle") {
     val goToolchain = providers.gradleProperty("goGuiToolchainDirectory").orNull
     val csharpDotnet = providers.gradleProperty("csharpGuiDotnetDirectory").orNull
     val fortlsSitePackages = providers.gradleProperty("fortlsGuiSitePackages").orNull
+    val wdlServer = providers.gradleProperty("sprocketExecutable").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
     if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
-            !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() || !fortlsSitePackages.isNullOrBlank()) {
+            !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() ||
+            !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -439,6 +444,14 @@ tasks.register<Sync>("uiTestBundle") {
                 "packaging/**", "packaging-*.dist-info/**")
             exclude("**/__pycache__/**", "**/*.pyc", "**/direct_url.json")
             into("fixtures/fortls")
+        }
+    }
+    if (!wdlServer.isNullOrBlank()) {
+        val executable = file(wdlServer)
+        require(executable.isFile) { "Supply an installed Windows Sprocket executable for the WDL GUI test." }
+        from(executable) {
+            into("fixtures/wdl")
+            rename { "sprocket.exe" }
         }
     }
     from("uitest") { include("*.ps1") }

@@ -8,6 +8,7 @@ import com.redhat.devtools.lsp4ij.LanguageServerEnablementSupport;
 import com.redhat.devtools.lsp4ij.LanguageServerFactory;
 import com.redhat.devtools.lsp4ij.ServerStatus;
 import com.redhat.devtools.lsp4ij.client.LanguageClientImpl;
+import com.redhat.devtools.lsp4ij.client.features.LSPClientFeatures;
 import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider;
 import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider;
 import org.jetbrains.annotations.NotNull;
@@ -91,6 +92,17 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
     public static final class Fortran extends PackServerFactory {
         public Fortran() {
             super(LanguagePack.FORTRAN);
+        }
+    }
+
+    public static final class Wdl extends PackServerFactory {
+        public Wdl() {
+            super(LanguagePack.WDL);
+        }
+
+        @Override
+        public @NotNull LSPClientFeatures createClientFeatures() {
+            return new WdlClientFeatures();
         }
     }
 
