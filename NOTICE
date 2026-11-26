@@ -23,6 +23,13 @@ R Language archive and its Rkernel components.
 R editor source and notices: https://github.com/JetBrains/Rplugin
 Marketplace listing: https://plugins.jetbrains.com/plugin/6632-r-language
 
+LSP4IJ 0.21.0 (EPL-2.0) is resolved from the JetBrains Marketplace for
+development. Standalone users can install it separately for Nextflow language
+server support. The external Nextflow language server (Apache-2.0) is obtained
+separately from its upstream release. Neither is bundled with KaryoForge.
+LSP4IJ source and notices: https://github.com/redhat-developer/lsp4ij
+Nextflow language server source and notices: https://github.com/nextflow-io/language-server
+
 The standalone Windows package includes the pinned IntelliJ Community platform,
 its JetBrains Runtime and PythonCore. Original upstream license and legal files
 are preserved alongside the OpenKaryon notices; the source license does not

@@ -119,6 +119,26 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Nextflow editor acceptance
+
+The native Community suite passed 139 tests with LSP4IJ 0.21.0. Nextflow
+editor tests checked script and configuration detection, multiline strings,
+comment actions, and brace pairing. The official language server 26.10.0
+resolved a definition in an included script, returned the named workflow for
+Structure, reported and cleared a missing-function diagnostic after editing,
+and exited during teardown.
+
+The portable Windows distribution passed standalone startup without LSP4IJ.
+Plugin structure checks and strict IntelliJ Plugin Verifier checks passed
+against Community build 252.28539.97.
+
+The Windows 11 VM acceptance run `6dcb87fc7f5a` installed LSP4IJ into an
+isolated profile of the portable distribution. The native editor displayed
+an unresolved-function diagnostic, removed it after the edit, and opened
+the definition in the included file through Go to Declaration. The test used
+the portable archive with SHA-256
+`1144a1f957b545b3042373641808cc78c73fc464d9d2b691d075e24733a7058a`.
+
 ## R editor acceptance
 
 The Community regression suite passed 136 tests with R Language 252.28539.97

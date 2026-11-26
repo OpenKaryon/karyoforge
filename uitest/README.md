@@ -25,6 +25,14 @@ Then run `python tools/ui_vm.py --skip-build --select org.openkaryon.karyoforge.
 with your VM connection options. The bundle supplies the pinned R Language
 plugin only to the owned test profile. The scenario opens an R script and uses
 Go to Declaration to open a function defined in a sibling script.
+
+To exercise Nextflow navigation in the standalone distribution, build
+`gradlew.bat uiTestBundle zipWindows "-PnextflowServerJar=C:/path/to/language-server-all.jar"`
+with the [official release archive](../docs/NEXTFLOW.md). Select
+`org.openkaryon.karyoforge.uitest.NextflowEditorUiTest` with the same VM runner.
+The scenario installs LSP4IJ into its test profile, starts the server using the
+bundled runtime, and invokes the native Go to Declaration action.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

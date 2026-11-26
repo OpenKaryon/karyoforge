@@ -17,6 +17,7 @@
     <depends>org.toml.lang</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
     <depends optional="true" config-file="karyoforge-maven.xml">org.jetbrains.idea.maven</depends>
+    <depends optional="true" config-file="karyoforge-nextflow-lsp.xml">com.redhat.devtools.lsp4ij</depends>
     <extensionPoints>
         <extensionPoint name="buildImportInitializer"
                         interface="org.openkaryon.karyoforge.settings.BuildImportInitializer"
@@ -24,6 +25,16 @@
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="KaryoForge Databases" anchor="bottom" factoryClass="org.openkaryon.karyoforge.database.ui.DatabasesToolWindowFactory"/>
+        <fileType name="KaryoForge Nextflow" language="KaryoForgeNextflow" extensions="nf" fileNames="nextflow.config"
+                  implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowFileType" fieldName="INSTANCE"/>
+        <lang.parserDefinition language="KaryoForgeNextflow"
+                               implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="KaryoForgeNextflow"
+                                       implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowSyntaxHighlighterFactory"/>
+        <lang.commenter language="KaryoForgeNextflow"
+                        implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowCommenter"/>
+        <lang.braceMatcher language="KaryoForgeNextflow"
+                            implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowBraceMatcher"/>
         <fileType name="KaryoForge SQL" language="KaryoForgeSQL" extensions="sql"
                   implementationClass="org.openkaryon.karyoforge.database.sql.DatabaseSqlFileType" fieldName="INSTANCE"/>
         <lang.parserDefinition language="KaryoForgeSQL"

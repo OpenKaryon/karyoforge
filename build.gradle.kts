@@ -39,6 +39,7 @@ dependencies {
         plugin("PythonCore", providers.gradleProperty("pythonPluginVersion").get())
         // The standalone IDE can load R Language from the user's plugin directory.
         plugin("R4Intellij", providers.gradleProperty("rEditorPluginVersion").get())
+        plugin("com.redhat.devtools.lsp4ij", providers.gradleProperty("lsp4ijPluginVersion").get())
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("org.intellij.intelliLang")
         testFramework(TestFrameworkType.Platform, providers.gradleProperty("platformBuild").get())
@@ -115,6 +116,9 @@ tasks.test {
         || !providers.gradleProperty("notebookWidgetServerTests").orElse("false").get().toBoolean()) {
         exclude("**/NotebookRemoteWidgetTest.class")
     }
+    val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orElse("").get()
+    if (nextflowServerJar.isBlank()) exclude("**/NextflowServerIntegrationTest.class")
+    systemProperty("karyoforge.nextflow.server.jar", nextflowServerJar)
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)
@@ -325,6 +329,17 @@ tasks.register<Sync>("uiTestBundle") {
         from(configurations.named("intellijPlatformPlugin")) {
             include("r-plugin/**")
             into("test-plugins")
+        }
+    }
+    val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull
+    if (!nextflowServerJar.isNullOrBlank()) {
+        from(configurations.named("intellijPlatformPlugin")) {
+            include("lsp4ij/**")
+            into("test-plugins")
+        }
+        from(file(nextflowServerJar)) {
+            into("fixtures/nextflow")
+            rename { "server.jar" }
         }
     }
     from("uitest") { include("*.ps1") }

@@ -6,7 +6,8 @@ and machine-learning workbench based on IntelliJ IDEA Community.
 ## Available in this repository
 
 This source snapshot provides native Python editing, run/test/debug support,
-native R editing through an optional R Language plugin,
+native R editing through an optional R Language plugin and Nextflow editing
+with an optional language server,
 native Python project creation, existing/created local environments,
 requirements and standard project installation, module consoles and terminals,
 explicit module interpreter setup, notebook creation/cell editing with shared
@@ -24,6 +25,7 @@ when running its audit.
 - [Product branding](docs/BRANDING.md)
 - [Python development](docs/PYTHON.md)
 - [R editing](docs/R.md)
+- [Nextflow editing](docs/NEXTFLOW.md)
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)
@@ -62,7 +64,7 @@ Set `PYTHON` to select another Python executable.
 opens a separate development IDE profile with KaryoForge application branding.
 `make branding` builds its resource overlay; `make test-branding` checks native
 metadata, splash resources and SVG scaling without opening a window. The first build downloads Gradle,
-the pinned IntelliJ Community distribution, PythonCore, R Language and verification/test dependencies.
+the pinned IntelliJ Community distribution, PythonCore, R Language, LSP4IJ and verification/test dependencies.
 Later builds reuse their caches. On Windows x64, `make package-windows` builds
 a standalone IDE installer with bundled Java/PythonCore; `make zip-windows`
 creates a portable application ZIP. See the Windows distribution guide for

@@ -152,6 +152,9 @@ public static class KaryoForgeUiPower {
         if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'test-plugins/r-plugin/lib') -PathType Container)) {
             $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.REditorUiTest$')
         }
+        if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/nextflow/server.jar') -PathType Leaf)) {
+            $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.NextflowEditorUiTest$')
+        }
     }
     # java.exe argument files preserve spaces without shell interpolation or Start-Process string joining.
     $escaped = $arguments | ForEach-Object { '"' + $_.Replace('\','\\').Replace('"','\"') + '"' }
