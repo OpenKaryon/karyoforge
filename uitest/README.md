@@ -33,6 +33,17 @@ with the [official release archive](../docs/NEXTFLOW.md). Select
 The scenario installs LSP4IJ into its test profile, starts the server using the
 bundled runtime, and invokes the native Go to Declaration action.
 
+To exercise Go in the Windows distribution, provide the Go installation
+directory and the standalone `gopls.exe` when building the test bundle.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PgoGuiToolchainDirectory=C:/Program Files/Go" "-PgoplsExecutable=C:/path/to/gopls.exe"
+```
+
+Select `org.openkaryon.karyoforge.uitest.GoEditorUiTest` with the VM runner.
+The fixture supplies its toolchain and server to the owned VM workspace,
+disables Go module downloads, and checks native diagnostics and navigation.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

@@ -119,6 +119,23 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Go editor acceptance
+
+The Community regression suite passed 144 native tests, including Go editing
+with the stock TextMate grammar and profile persistence and validation. The
+installed gopls 0.23.0 and Go 1.26.4 resolved a declaration in a sibling file,
+returned a document symbol, reported and cleared a compiler diagnostic
+after editing, and shut down the tracked server process. The test used a
+temporary dependency-free module and disabled Go module downloads.
+
+The portable Windows distribution passed headless startup with its stock
+plugins. The isolated Windows 11 VM run `9b0bef408eef` loaded LSP4IJ from its
+test profile and used the same Go and gopls versions. Its native editor
+showed an undefined-function diagnostic, cleared it after the edit, and
+used Go to Declaration to open the sibling source file. The tested
+portable archive SHA-256 is
+`bcf3ef5d1639d11a4f035aa180ce83004ba189bc937e80015b20b52108c946bf`.
+
 ## Nextflow editor acceptance
 
 The native Community suite passed 139 tests with LSP4IJ 0.21.0. Nextflow

@@ -1,0 +1,27 @@
+package org.openkaryon.karyoforge.languages.packs;
+
+import com.intellij.ide.trustedProjects.TrustedProjects;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.redhat.devtools.lsp4ij.AbstractDocumentMatcher;
+import org.jetbrains.annotations.NotNull;
+
+public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
+    private final LanguagePack pack;
+
+    protected PackDocumentMatcher(LanguagePack pack) {
+        this.pack = pack;
+    }
+
+    @Override
+    public boolean match(@NotNull VirtualFile file, @NotNull Project project) {
+        return pack.accepts(file) && LanguagePackSettings.getInstance().profile(pack).isConfigured()
+                && TrustedProjects.isProjectTrusted(project);
+    }
+
+    public static final class Go extends PackDocumentMatcher {
+        public Go() {
+            super(LanguagePack.GO);
+        }
+    }
+}

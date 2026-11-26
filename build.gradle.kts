@@ -40,6 +40,7 @@ dependencies {
         // The standalone IDE can load R Language from the user's plugin directory.
         plugin("R4Intellij", providers.gradleProperty("rEditorPluginVersion").get())
         plugin("com.redhat.devtools.lsp4ij", providers.gradleProperty("lsp4ijPluginVersion").get())
+        bundledPlugin("org.jetbrains.plugins.textmate")
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("org.intellij.intelliLang")
         testFramework(TestFrameworkType.Platform, providers.gradleProperty("platformBuild").get())
@@ -116,6 +117,9 @@ tasks.test {
         || !providers.gradleProperty("notebookWidgetServerTests").orElse("false").get().toBoolean()) {
         exclude("**/NotebookRemoteWidgetTest.class")
     }
+    val goplsExecutable = providers.gradleProperty("goplsExecutable").orElse("").get()
+    if (goplsExecutable.isBlank()) exclude("**/GoLanguageServerIntegrationTest.class")
+    systemProperty("karyoforge.gopls.executable", goplsExecutable)
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orElse("").get()
     if (nextflowServerJar.isBlank()) exclude("**/NextflowServerIntegrationTest.class")
     systemProperty("karyoforge.nextflow.server.jar", nextflowServerJar)
@@ -332,14 +336,32 @@ tasks.register<Sync>("uiTestBundle") {
         }
     }
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull
-    if (!nextflowServerJar.isNullOrBlank()) {
+    val goToolchain = providers.gradleProperty("goGuiToolchainDirectory").orNull
+    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
         }
+    }
+    if (!nextflowServerJar.isNullOrBlank()) {
         from(file(nextflowServerJar)) {
             into("fixtures/nextflow")
             rename { "server.jar" }
+        }
+    }
+    if (!goToolchain.isNullOrBlank()) {
+        val root = file(goToolchain)
+        val gopls = providers.gradleProperty("goplsExecutable").orNull?.let(::file)
+        require(root.resolve("bin/go.exe").isFile && gopls?.isFile == true) {
+            "Provide a Windows Go toolchain and gopls with -PgoGuiToolchainDirectory and -PgoplsExecutable."
+        }
+        from(root) {
+            include("bin/**", "pkg/**", "src/**", "lib/**", "go.env", "VERSION", "LICENSE", "PATENTS")
+            into("fixtures/go/toolchain")
+        }
+        from(gopls) {
+            into("fixtures/go")
+            rename { "gopls.exe" }
         }
     }
     from("uitest") { include("*.ps1") }

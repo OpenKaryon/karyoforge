@@ -1,5 +1,9 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+        <server id="org.openkaryon.karyoforge.pack.go" name="KaryoForge Go"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Go"/>
+        <fileNamePatternMapping patterns="*.go" languageId="go" serverId="org.openkaryon.karyoforge.pack.go"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Go"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"
@@ -8,6 +12,9 @@
     <extensions defaultExtensionNs="com.intellij">
         <lang.psiStructureViewFactory language="KaryoForgeNextflow"
                                      implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
+        <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.languageServers"
+                                 displayName="Language Servers"
+                                 instance="org.openkaryon.karyoforge.languages.packs.LanguagePacksConfigurable"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.nextflow"
                                  displayName="Nextflow"
                                  instance="org.openkaryon.karyoforge.languages.nextflow.NextflowServerConfigurable"/>

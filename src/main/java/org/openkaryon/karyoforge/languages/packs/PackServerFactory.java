@@ -1,0 +1,82 @@
+package org.openkaryon.karyoforge.languages.packs;
+
+import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.ide.trustedProjects.TrustedProjects;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.redhat.devtools.lsp4ij.LanguageServerEnablementSupport;
+import com.redhat.devtools.lsp4ij.LanguageServerFactory;
+import com.redhat.devtools.lsp4ij.ServerStatus;
+import com.redhat.devtools.lsp4ij.client.LanguageClientImpl;
+import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider;
+import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider;
+import org.jetbrains.annotations.NotNull;
+
+import java.nio.charset.StandardCharsets;
+
+public abstract class PackServerFactory implements LanguageServerFactory, LanguageServerEnablementSupport {
+    private final LanguagePack pack;
+
+    protected PackServerFactory(LanguagePack pack) {
+        this.pack = pack;
+    }
+
+    @Override
+    public boolean isEnabled(@NotNull Project project) {
+        return LanguagePackSettings.getInstance().profile(pack).isConfigured();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled, Project project) {
+        LanguagePackSettings.getInstance().setEnabled(pack, enabled);
+    }
+
+    @Override
+    public @NotNull StreamConnectionProvider createConnectionProvider(@NotNull Project project) {
+        if (!TrustedProjects.isProjectTrusted(project)) {
+            throw new IllegalStateException("Trust this project before starting a language server.");
+        }
+        var profile = LanguagePackSettings.getInstance().profile(pack);
+        if (!profile.isConfigured()) {
+            throw new IllegalStateException("Enable the " + pack + " server in Settings > Tools > KaryoForge > Language Servers.");
+        }
+        profile.validate();
+
+        var command = new GeneralCommandLine(profile.executable)
+                .withParameters(profile.arguments)
+                .withEnvironment(profile.environment)
+                .withCharset(StandardCharsets.UTF_8);
+        if (project.getBasePath() != null) command.withWorkDirectory(project.getBasePath());
+        var initialization = LanguagePackSettings.parseObject(profile.initializationOptions, "Initialization options");
+        return new OSProcessStreamConnectionProvider(command) {
+            @Override
+            public Object getInitializationOptions(VirtualFile rootUri) {
+                return initialization;
+            }
+        };
+    }
+
+    @Override
+    public @NotNull LanguageClientImpl createLanguageClient(@NotNull Project project) {
+        var settings = LanguagePackSettings.parseObject(
+                LanguagePackSettings.getInstance().profile(pack).serverSettings, "Server settings");
+        return new LanguageClientImpl(project) {
+            @Override
+            protected Object createSettings() {
+                return settings;
+            }
+
+            @Override
+            public void handleServerStatusChanged(@NotNull ServerStatus status) {
+                super.handleServerStatusChanged(status);
+                if (status == ServerStatus.started && settings != null) triggerChangeConfiguration();
+            }
+        };
+    }
+
+    public static final class Go extends PackServerFactory {
+        public Go() {
+            super(LanguagePack.GO);
+        }
+    }
+}
