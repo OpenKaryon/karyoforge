@@ -119,6 +119,17 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## C and C++ editor acceptance
+
+The Community suite passed 152 native tests. C and C++ kept the platform
+file associations, highlighting, comments, and bracket pairing. With clangd
+22.1.8, real C17 and C++20 cases used their own compilation commands and
+resolved functions declared in headers. Both reported and cleared
+undefined-name diagnostics, supplied Structure symbols, and shut down the
+server. A project with both C and C++ files used the same clangd process
+with separate language IDs. Strict plugin verification and `make check` passed.
+The staged Windows distribution also passed the headless startup check.
+
 ## Rust editor acceptance
 
 The Community suite passed 148 native tests, including the Go, Nextflow and

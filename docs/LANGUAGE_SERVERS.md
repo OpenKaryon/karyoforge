@@ -1,23 +1,15 @@
 # Language servers
 
 KaryoForge uses the platform editor for syntax highlighting, comments, and
-bracket pairing. Install the optional LSP4IJ plugin to connect selected file
-types to a language server over standard input and output. The server provides
-diagnostics, cross-file navigation, and Structure when it advertises those
-features.
+bracket pairing. An external language server can supply diagnostics, cross-file
+navigation, and Structure over standard input and output.
 
 Install [LSP4IJ 0.21.0](https://plugins.jetbrains.com/plugin/download?pluginId=com.redhat.devtools.lsp4ij&version=0.21.0)
 from **Settings > Plugins > Install Plugin from Disk**, then restart.
 
-## Go
-
-Files ending in `.go` use the Go grammar shipped with the Community TextMate
-plugin. Install the Go toolchain and [gopls](https://go.dev/gopls/) separately.
-The Go toolchain must be on the IDE's executable search path.
-
-Open **Settings > Tools > KaryoForge > Language Servers** and select **Go**.
-Choose the absolute path to your installed `gopls`, enable the server, and
-apply the changes. To run `gopls serve`, enter `serve` as an argument.
+In **Settings > Tools > KaryoForge > Language Servers**, choose a language
+and select the absolute path to its installed server executable. Enable
+the profile and apply the changes.
 
 Enter one literal argument per line. Paths with spaces go on their own
 line without shell quotes. Environment overrides accept a JSON object
@@ -25,6 +17,14 @@ whose values are strings. Initialization options and server settings
 accept JSON objects. The profile is stored in the local IDE configuration
 and applies to trusted projects. A changed profile reconnects open,
 matching projects. Disabling the profile stops the server.
+
+## Go
+
+Files ending in `.go` use the Go grammar shipped with the Community TextMate
+plugin. Install the Go toolchain and [gopls](https://go.dev/gopls/) separately.
+The Go toolchain must be on the IDE's executable search path.
+
+To run `gopls serve`, enter `serve` in **Arguments**.
 
 Open [main.go](../examples/go/main.go) inside the example Go module when
 trying **Go to Declaration** on `sample`. It opens the function declared
@@ -45,6 +45,21 @@ Open the [example Cargo project](../examples/rust/Cargo.toml). In
 the definition in [sample.rs](../examples/rust/src/sample.rs). Structure and
 diagnostics become available as rust-analyzer loads the Cargo workspace. The
 Rust and Go profiles store their settings independently.
+
+## C and C++
+
+C and C++ share the **C / C++** profile. Select an installed
+[clangd executable](https://clangd.llvm.org/installation) and configure the
+project's [compilation commands](https://clangd.llvm.org/design/compile-commands)
+so the server knows its language standards, include directories, and compiler
+flags.
+
+The editor keeps the Community file associations for common C and C++
+sources. The shared server receives C mode for `.c` and `.i`, and C++ mode
+for C++ source, header, and module suffixes such as `.cpp`, `.hpp`, `.h`,
+`.cppm`, and `.ixx`. Opening files from both languages in a project uses the
+same clangd process. The server supplies diagnostics, declaration navigation,
+and Structure using the project's compilation commands.
 
 ## Verification
 
@@ -70,3 +85,15 @@ rust-analyzer on the test environment's executable search path:
 The Rust test uses a temporary Cargo project, an isolated Cargo home and target
 directory, and offline Cargo mode. Its fixture uses regular Rust modules and
 disables build scripts and procedural macros.
+
+Run the C and C++ checks with installed clangd and clang from the same
+toolchain:
+
+```sh
+./gradlew test --tests '*CCppEditorTest' --tests '*ClangdIntegrationTest' \
+  -PclangdExecutable="/absolute/path/to/clangd" -PclangExecutable="/absolute/path/to/clang"
+```
+
+The real-server tests generate a compilation database for their temporary
+C17 and C++20 sources. They also check that both languages bind to the
+same server process.

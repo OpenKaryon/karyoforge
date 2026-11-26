@@ -74,6 +74,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         };
     }
 
+    public static final class CCpp extends PackServerFactory {
+        public CCpp() {
+            super(LanguagePack.C_CPP);
+        }
+    }
+
     public static final class Rust extends PackServerFactory {
         public Rust() {
             super(LanguagePack.RUST);

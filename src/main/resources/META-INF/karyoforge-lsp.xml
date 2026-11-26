@@ -8,6 +8,13 @@
                 factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Rust"/>
         <fileNamePatternMapping patterns="*.rs" languageId="rust" serverId="org.openkaryon.karyoforge.pack.rust"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Rust"/>
+        <server id="org.openkaryon.karyoforge.pack.c-cpp" name="KaryoForge C / C++"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$CCpp"/>
+        <fileNamePatternMapping patterns="*.c;*.i" languageId="c" serverId="org.openkaryon.karyoforge.pack.c-cpp"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$CCpp"/>
+        <fileNamePatternMapping patterns="*.cpp;*.cc;*.cxx;*.c++;*.cppm;*.ccm;*.cxxm;*.c++m;*.hpp;*.hh;*.hxx;*.h++;*.h;*.ii;*.ino;*.inl;*.ipp;*.ixx;*.tpp;*.txx;*.hpp.in;*.h.in"
+                                languageId="cpp" serverId="org.openkaryon.karyoforge.pack.c-cpp"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$CCpp"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

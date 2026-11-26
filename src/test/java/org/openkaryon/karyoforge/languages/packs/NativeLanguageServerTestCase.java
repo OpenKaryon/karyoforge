@@ -9,6 +9,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.builders.EmptyModuleFixtureBuilder;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -54,7 +55,7 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
     }
 
     protected final void verifyServer(LanguagePack pack, LanguagePackSettings.Profile profile,
-                                      Fixture fixture) throws Exception {
+                                      Fixture fixture, VirtualFile... sharedFiles) throws Exception {
         profile.validate();
         var settings = LanguagePackSettings.getInstance();
         var previous = settings.getState();
@@ -78,6 +79,14 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
             assertNotNull(pid);
             process = ProcessHandle.of(pid).orElseThrow();
             assertTrue(process.isAlive());
+            for (var sharedFile : sharedFiles) {
+                var sharedPsi = PsiManager.getInstance(getProject()).findFile(sharedFile);
+                assertNotNull(sharedPsi);
+                var sharedServers = PlatformTestUtil.waitForFuture(LanguageServiceAccessor.getInstance(getProject())
+                        .getLanguageServers(sharedPsi, features -> true, features -> true), 30_000);
+                assertEquals(1, sharedServers.size());
+                assertSame("Both documents must reuse one server process", wrapper, sharedServers.getFirst().getServerWrapper());
+            }
 
             PlatformTestUtil.waitWithEventsDispatching("The server reports the expected diagnostic in the caller",
                     () -> reportsDiagnostic(psi, fixture.diagnostic()), 100);
