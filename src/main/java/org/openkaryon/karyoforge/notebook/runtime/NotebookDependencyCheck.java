@@ -7,7 +7,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -33,16 +35,63 @@ public final class NotebookDependencyCheck implements AutoCloseable {
     private boolean closed;
 
     public record Result(String python, String version, String client, String kernel) {
-        public boolean ready() { return client != null && kernel != null; }
-        public String summary() {
-            if (ready()) return "Dependencies ready: Python " + version + ", jupyter_client " + client + ", ipykernel " + kernel + ".";
-            return "Missing " + (client == null ? "jupyter_client " : "") + (kernel == null ? "ipykernel" : "")
-                    + ". Install into the selected interpreter, then check again.";
+        public boolean ready() { return ready(false); }
+        public boolean ready(boolean registered) { return client != null && (registered || kernel != null); }
+        public String summary() { return summary(false); }
+        public String summary(boolean registered) {
+            if (ready(registered)) {
+                return "Dependencies ready: Python " + version + ", jupyter_client " + client
+                        + (registered ? "." : ", ipykernel " + kernel + ".");
+            }
+            var missing = new ArrayList<String>();
+            if (client == null) missing.add("jupyter_client");
+            if (!registered && kernel == null) missing.add("ipykernel");
+            return "Missing " + String.join(", ", missing) + ". Install into the selected interpreter, then check again.";
         }
     }
 
     public Result run(Path python, Path directory, Duration timeout) throws Exception {
         return inspect(capture(command(python, directory, List.of("-I", "-c", SCRIPT)), timeout));
+    }
+
+    public List<NotebookKernelSpec> discover(Path python, Path directory, Duration timeout) throws Exception {
+        Path script = Files.createTempFile("karyoforge-kernel-discovery-", ".py");
+        try (var source = LocalNotebookKernel.class.getResourceAsStream("/notebook/kernel_bridge.py")) {
+            if (source == null) throw new IOException("The notebook kernel bridge resource is missing.");
+            Files.copy(source, script, StandardCopyOption.REPLACE_EXISTING);
+            return inspectSpecs(capture(command(python, directory,
+                    List.of("-I", "-u", script.toString(), "--discover"), true), timeout));
+        } finally {
+            Files.deleteIfExists(script);
+        }
+    }
+
+    static List<NotebookKernelSpec> inspectSpecs(String text) throws IOException {
+        try {
+            var items = JsonParser.parseString(text).getAsJsonArray();
+            if (items.size() > 128) throw new IllegalArgumentException();
+            var result = new ArrayList<NotebookKernelSpec>();
+            var names = new java.util.HashSet<String>();
+            for (var entry : items) {
+                var item = entry.getAsJsonObject();
+                String name = string(item, "name", 128);
+                if (!NotebookKernelSpec.validName(name) || !names.add(name)) throw new IllegalArgumentException();
+                result.add(new NotebookKernelSpec(name, string(item, "display", 240), string(item, "language", 80)));
+            }
+            return List.copyOf(result);
+        } catch (RuntimeException failure) {
+            throw new IOException("Python returned an invalid local kernelspec list.", failure);
+        }
+    }
+
+    private static String string(JsonObject item, String key, int limit) {
+        var value = item.getAsJsonPrimitive(key);
+        if (!value.isString()) throw new IllegalArgumentException();
+        var text = value.getAsString();
+        if (text.codePointCount(0, text.length()) > limit || text.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException();
+        }
+        return text;
     }
 
     static Result inspect(String text) throws IOException {
@@ -60,13 +109,22 @@ public final class NotebookDependencyCheck implements AutoCloseable {
     }
 
     static ProcessBuilder command(Path python, Path directory, List<String> arguments) {
+        return command(python, directory, arguments, false);
+    }
+
+    static ProcessBuilder command(Path python, Path directory, List<String> arguments, boolean registered) {
         var argv = new ArrayList<String>();
         argv.add(python.toString());
         argv.addAll(arguments);
         var builder = new ProcessBuilder(argv).directory(directory.toFile());
         var environment = builder.environment();
         environment.clear();
-        for (String name : List.of("SystemRoot", "WINDIR", "TEMP", "TMP", "PATH", "PATHEXT")) {
+        var allowed = new ArrayList<>(List.of("SystemRoot", "WINDIR", "TEMP", "TMP", "PATH", "PATHEXT"));
+        if (registered) {
+            allowed.addAll(List.of("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME",
+                    "XDG_DATA_DIRS", "JUPYTER_PATH", "JUPYTER_DATA_DIR"));
+        }
+        for (String name : allowed) {
             String value = System.getenv(name);
             if (value != null) environment.put(name, value);
         }

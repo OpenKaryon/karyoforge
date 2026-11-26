@@ -14,7 +14,9 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.DocumentsEditor;
 import com.intellij.openapi.fileEditor.FileEditorState;
 import com.intellij.openapi.fileTypes.FileTypeManager;
+import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
+import com.intellij.openapi.fileTypes.UnknownFileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.util.Disposer;
@@ -145,7 +147,10 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                 request -> { if (request == null) input.clear(); else input.showRequest(request); },
                 () -> { liveOutputs.clear(); input.clear(); refreshExecutionView(); });
         Disposer.register(this, execution);
-        runtime.setSelectionChanged(() -> execution.shutdown("Interpreter changed. The previous local kernel was shut down."));
+        runtime.setSelectionChanged(() -> {
+            execution.shutdown("Notebook runtime changed. The previous local kernel was shut down.");
+            render();
+        });
         reload();
     }
 
@@ -166,6 +171,24 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         } catch (NotebookFormatException failure) {
             showError(failure.getMessage() + " Open the Text view to inspect or repair the original JSON.");
         }
+    }
+
+    private FileType codeType() {
+        var spec = runtime.selectedKernel();
+        if (spec.name().isEmpty()) return PythonFileType.INSTANCE;
+        String extension = switch (spec.language().toLowerCase(java.util.Locale.ROOT)) {
+            case "python" -> "py";
+            case "bash", "sh", "shell" -> "sh";
+            case "javascript", "js" -> "js";
+            case "typescript" -> "ts";
+            case "r" -> "r";
+            case "julia" -> "jl";
+            case "ruby" -> "rb";
+            default -> "";
+        };
+        if (extension.isEmpty()) return PlainTextFileType.INSTANCE;
+        var type = FileTypeManager.getInstance().getFileTypeByExtension(extension);
+        return type == UnknownFileType.INSTANCE ? PlainTextFileType.INSTANCE : type;
     }
 
     private void render() {
@@ -198,7 +221,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                 boolean truncated = source.length() > MAX_SOURCE_PREVIEW;
                 if (truncated) source = source.substring(0, MAX_SOURCE_PREVIEW) + "\n[Source preview limited; full source remains in JSON.]";
                 var type = switch (cell.type()) {
-                    case CODE -> PythonFileType.INSTANCE;
+                    case CODE -> codeType();
                     case MARKDOWN -> FileTypeManager.getInstance().getFileTypeByExtension("md");
                     default -> PlainTextFileType.INSTANCE;
                 };

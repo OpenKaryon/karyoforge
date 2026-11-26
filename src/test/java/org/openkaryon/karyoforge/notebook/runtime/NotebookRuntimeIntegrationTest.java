@@ -27,6 +27,24 @@ public final class NotebookRuntimeIntegrationTest extends BasePlatformTestCase {
         assertEquals(NotebookRuntimePreferences.NONE, restored.selection("file:///second.ipynb"));
     }
 
+    public void testNamedKernelSelectionSurvivesWorkspaceXmlAndKeepsOldNotebookDefaults() {
+        var preferences = new NotebookRuntimePreferences();
+        var first = "file:///first.ipynb";
+        var second = "file:///second.ipynb";
+        var spec = new NotebookKernelSpec("bash", "Bash", "bash");
+        preferences.selectKernel(first, spec);
+        var snapshot = preferences.getState();
+        snapshot.kernels.get(first).name = "changed-snapshot";
+        assertEquals(spec, preferences.selectedKernel(first));
+        var element = com.intellij.util.xmlb.XmlSerializer.serialize(preferences.getState());
+        var restored = new NotebookRuntimePreferences();
+        restored.loadState(com.intellij.util.xmlb.XmlSerializer.deserialize(element, NotebookRuntimePreferences.Snapshot.class));
+        assertEquals(spec, restored.selectedKernel(first));
+        assertEquals(NotebookKernelSpec.EXACT_PYTHON, restored.selectedKernel(second));
+        restored.selectKernel(first, NotebookKernelSpec.EXACT_PYTHON);
+        assertTrue(restored.getState().kernels.isEmpty());
+    }
+
     public void testOpeningAndSelectingDoNotRunAnExecutableOrModifyNotebook() throws Exception {
         var file = myFixture.addFileToProject("passive.ipynb", "{\"nbformat\":4}").getVirtualFile();
         var fake = Files.createTempFile("notebook-unexecuted-", ".exe");

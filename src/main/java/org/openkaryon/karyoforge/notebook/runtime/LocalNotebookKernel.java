@@ -27,6 +27,7 @@ public final class LocalNotebookKernel implements AutoCloseable {
     private static final int MAX_FRAME = 16 * 1024 * 1024;
     private final Path python;
     private final Path directory;
+    private final String specName;
     private final String token = UUID.randomUUID().toString();
     private final ArrayBlockingQueue<JsonObject> events = new ArrayBlockingQueue<>(64);
     private final ConcurrentHashMap<Long, Identity> children = new ConcurrentHashMap<>();
@@ -46,7 +47,16 @@ public final class LocalNotebookKernel implements AutoCloseable {
         void stop() { if (alive()) handle.destroyForcibly(); }
     }
 
-    public LocalNotebookKernel(Path python, Path directory) { this.python = python; this.directory = directory; }
+    public LocalNotebookKernel(Path python, Path directory) { this(python, directory, ""); }
+
+    public LocalNotebookKernel(Path python, Path directory, String specName) {
+        if (!specName.isEmpty() && !NotebookKernelSpec.validName(specName)) {
+            throw new IllegalArgumentException("Invalid local kernelspec name.");
+        }
+        this.python = python;
+        this.directory = directory;
+        this.specName = specName;
+    }
 
     public void start() throws Exception {
         synchronized (this) {
@@ -58,7 +68,7 @@ public final class LocalNotebookKernel implements AutoCloseable {
                 Files.copy(source, script);
             }
             process = NotebookDependencyCheck.command(python, directory,
-                    List.of("-I", "-u", script.toString(), token, temporary.toString())).start();
+                    List.of("-I", "-u", script.toString(), token, temporary.toString(), specName), !specName.isEmpty()).start();
             writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
         }
         // Java 21 process pipes can pin carriers for the lifetime of a blocking read.

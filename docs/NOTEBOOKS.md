@@ -21,9 +21,9 @@ state and both editor lifetimes, including rapid closure during startup.
 Opening, paging and displaying saved outputs do not choose an interpreter,
 install packages, start a kernel or execute saved cells. HTML/SVG/JavaScript
 MIME data is retained and described rather than executed. Stream text containing
-markup is displayed literally. Code cells offer explicit local Python execution.
+markup is displayed literally. Code cells offer explicit local Jupyter execution.
 
-## Local Python selection
+## Local interpreter and kernel selection
 
 The notebook header can follow the owning module's cached Python SDK, select an
 existing local Python SDK, choose a local executable, or explicitly select no
@@ -31,6 +31,24 @@ interpreter. Selection is stored per notebook URL in the project's workspace
 file. It changes neither module/project SDKs nor portable notebook metadata.
 A missing explicit executable is reported without falling back to another SDK.
 Remote SDKs are unavailable for notebook execution.
+
+**Exact selected Python** is the default kernel and starts the precise chosen
+Python with `ipykernel`. It ignores registered Python kernelspecs. **Discover
+local kernels** reads registered metadata using `jupyter_client` in the chosen
+helper Python. It lists up to 128 supported entries, with a 64 KiB bound on each
+`kernel.json`. Malformed specs and custom provisioners are omitted. Select a
+named kernel in **Local kernel** to use its registered command. The choice
+belongs to this notebook's local workspace and remains selected if the spec
+is later removed, so execution reports the missing name. The editor runs the
+registered executable on Run or Restart. Opening, finding and selecting kernels
+do not launch them.
+
+Named kernels require `jupyter_client` in the helper Python and their own
+installed runtime. They use the standard local provisioner and can execute
+non-Python languages. Cell editors use the registered language's supported file
+type, with plain text as the fallback. Notebook language metadata stays in
+the original document. Review a kernelspec before choosing it because its
+command and configured environment are used for execution.
 
 **Check dependencies** explicitly launches the selected executable in isolated
 mode to inspect metadata for `jupyter_client` and `ipykernel`. It does not import
@@ -46,16 +64,14 @@ probed on open, paging or interpreter selection.
 
 ## Local cell execution
 
-**Run cell** checks the explicitly selected Python's dependencies and starts one
-owned local Jupyter kernel in the notebook directory. Subsequent cell runs in
-the same editor and interpreter reuse its namespace and execution counter.
-Saved code never runs on opening. Notebooks declaring another language are
-preserved and declined for execution. No Jupyter server or global kernelspec
-registration is required. Remote connections and other-language kernels are
-not supported.
+**Run cell** checks the helper Python's dependencies and starts one owned local
+Jupyter kernel in the notebook directory. Subsequent cell runs with the same
+interpreter and kernel choice reuse its namespace and execution count. A
+notebook that declares a non-Python language needs an explicitly selected named
+kernel. Saved code stays passive on open.
 
 The IDE talks to its Python helper over a private, identity-tagged JSON-lines
-protocol; the helper uses the official local Jupyter client and Python kernel.
+protocol. The helper uses the standard Jupyter client and local kernel manager.
 Connection credentials and helper files belong to a fresh temporary session,
 outside the project. Kernel stdout/stderr do not share the helper protocol pipe.
 Two dedicated daemon threads drain the helper's process pipes. On Java 21,
@@ -69,7 +85,7 @@ visible notice when further output is dropped. This is an output transport
 bound, not a memory or time sandbox for explicitly executed Python code.
 
 Completed streams, expression results, rich MIME bundles, errors and execution
-counts update only the original Code cell if its identity, source, interpreter
+counts update only the original Code cell if its identity, source, runtime choice
 and backing document still match. They use the same native JSON document,
 Save and Undo history as cell editing. While a cell runs, bounded previews update without replacing source editors.
 The completed result is committed once to the document and native Undo history;
@@ -116,10 +132,10 @@ history.
 cells and submits only one execution at a time. An error or rejected result
 write stops the remaining queue. Editing the notebook or replacing raw JSON invalidates running and queued
 work, so captured old code cannot overwrite a newer document. Changing the
-selected interpreter closes the old kernel without changing module/project SDKs.
+selected interpreter or kernel closes the previous session. Module and project SDKs keep their existing values.
 
 **Stop** cancels queued cells and interrupts the active request. A responsive
-Python kernel keeps its namespace. Native blocking calls and code that ignores
+kernel keeps its namespace. Native blocking calls and code that ignores
 interrupts may not return promptly; after five seconds the owned kernel is
 forcibly reset with an explicit status message. The next explicit Run starts a
 fresh namespace. In particular, Windows Python may defer a signal during a long

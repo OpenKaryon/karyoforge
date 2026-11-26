@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import sys
 import threading
 import time
@@ -15,13 +16,78 @@ PROTOCOL = 1
 MAX_FRAME = 16 * 1024 * 1024
 MAX_OUTPUT = 8 * 1024 * 1024
 MAX_OUTPUTS = 1000
+MAX_SPEC_BYTES = 65_536
+MAX_SPECS = 128
+SPEC_NAME = re.compile(r'[a-z0-9._-]{1,128}')
+
+
+def read_registered_spec(directory: str) -> dict:
+    document = Path(directory) / 'kernel.json'
+    if not document.is_file():
+        raise ValueError('Missing registered kernel.json')
+    with document.open('rb') as source:
+        raw = source.read(MAX_SPEC_BYTES + 1)
+    if len(raw) > MAX_SPEC_BYTES:
+        raise ValueError('Registered kernelspec exceeds its size limit')
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError('Invalid registered kernelspec')
+    for key, limit in (('display_name', 240), ('language', 80)):
+        value = data.get(key, '')
+        if (not isinstance(value, str) or len(value) > limit or
+                any(not char.isprintable() for char in value)):
+            raise ValueError('Invalid kernelspec display metadata')
+    argv = data.get('argv')
+    if (not isinstance(argv, list) or not 1 <= len(argv) <= 64 or not argv[0] or
+            any(not isinstance(arg, str) or len(arg) > 8192 or '\0' in arg for arg in argv)):
+        raise ValueError('Invalid kernelspec command')
+    env = data.get('env', {})
+    if not isinstance(env, dict) or len(env) > 64 or any(
+            not isinstance(value, str) or '\0' in key or '=' in key or '\0' in value
+            for key, value in env.items()):
+        raise ValueError('Invalid kernelspec environment')
+    metadata = data.get('metadata', {})
+    if not isinstance(metadata, dict):
+        raise ValueError('Invalid kernelspec metadata')
+    provisioner = metadata.get('kernel_provisioner', {})
+    if (not isinstance(provisioner, dict) or provisioner.get('provisioner_name', 'local-provisioner') != 'local-provisioner'
+            or provisioner.get('config', {})):
+        raise ValueError('Only the default local kernel provisioner is supported')
+    interrupt = data.get('interrupt_mode', 'signal')
+    if interrupt not in ('signal', 'message'):
+        raise ValueError('Invalid kernelspec interrupt mode')
+    return dict(argv=argv, env=env, display_name=data.get('display_name', ''),
+                language=data.get('language', ''), interrupt_mode=interrupt,
+                metadata={'kernel_provisioner': {'provisioner_name': 'local-provisioner'}})
+
+
+def discover() -> int:
+    from jupyter_client.kernelspec import KernelSpecManager
+    locations = KernelSpecManager(ensure_native_kernel=False).find_kernel_specs()
+    choices = []
+    remaining = 60_000
+    for name, directory in sorted(locations.items())[:MAX_SPECS]:
+        if not SPEC_NAME.fullmatch(name):
+            continue
+        try:
+            spec = read_registered_spec(directory)
+        except (ValueError, OSError, RecursionError):
+            continue
+        choice = json.dumps(dict(name=name, display=spec['display_name'] or name, language=spec['language']),
+                            separators=(',', ':'))
+        remaining -= len(choice) + 1
+        if remaining < 0:
+            break
+        choices.append(choice)
+    print('[' + ','.join(choices) + ']')
+    return 0
 
 
 def main() -> int:
     from jupyter_client import KernelManager
     from jupyter_client.kernelspec import KernelSpec, KernelSpecManager
 
-    token, runtime_path = sys.argv[1:]
+    token, runtime_path, registered_name = sys.argv[1:]
     runtime = Path(runtime_path).resolve()
     incoming: queue.Queue = queue.Queue(maxsize=32)
 
@@ -61,13 +127,17 @@ def main() -> int:
 
     class LocalSpecManager(KernelSpecManager):
         def get_kernel_spec(self, kernel_name):
-            if kernel_name != 'karyoforge-local':
-                raise ValueError('Only the owned Python kernel is supported')
+            if registered_name:
+                directory = self.find_kernel_specs().get(kernel_name)
+                if directory is None:
+                    raise ValueError('The selected registered local kernel is missing')
+                return KernelSpec(resource_dir=directory, **read_registered_spec(directory))
             return KernelSpec(argv=[sys.executable, '-I', '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
                               display_name='KaryoForge local Python', language='python',
                               interrupt_mode='signal', env={})
 
-    manager = KernelManager(kernel_name='karyoforge-local', kernel_spec_manager=LocalSpecManager(),
+    manager = KernelManager(kernel_name=registered_name or 'karyoforge-local',
+                            kernel_spec_manager=LocalSpecManager(ensure_native_kernel=False),
                             connection_file=str(runtime / 'connection.json'), ip='127.0.0.1')
     client = None
     active = None
@@ -79,7 +149,7 @@ def main() -> int:
     pending_input = None
     interrupted = False
     try:
-        # No kernelspec registration, server, inherited Jupyter configuration or log pipe.
+        # The bridge owns the connection and keeps kernel stdout off its protocol stream.
         environment = dict(os.environ)
         environment.update(IPYTHONDIR=str(runtime / 'ipython'), JUPYTER_CONFIG_DIR=str(runtime / 'config'),
                            JUPYTER_RUNTIME_DIR=str(runtime), PYTHONNOUSERSITE='1')
@@ -185,7 +255,7 @@ def main() -> int:
                 time.sleep(0.02)
             if time.monotonic() - last_alive > 1:
                 if not manager.is_alive():
-                    raise RuntimeError('The owned Python kernel exited')
+                    raise RuntimeError('The owned local kernel exited')
                 last_alive = time.monotonic()
     except Exception as failure:
         emit('fatal', message=f'{type(failure).__name__}: {failure}')
@@ -200,4 +270,10 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--discover']:
+        try:
+            raise SystemExit(discover())
+        except Exception:
+            print('Unable to read local kernelspecs. Check jupyter_client in the selected Python.', file=sys.stderr)
+            raise SystemExit(1) from None
     raise SystemExit(main())

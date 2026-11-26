@@ -15,6 +15,8 @@ import java.awt.FlowLayout;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** Local, explicit interpreter selection and metadata checks; construction is passive. */
@@ -25,6 +27,10 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
     private final Map<String, String> paths = new LinkedHashMap<>();
     private final JLabel status = new JLabel();
     private final JButton check = new JButton("Check dependencies");
+    private final JButton discover = new JButton("Discover local kernels");
+    private final JComboBox<NotebookKernelSpec> kernels = new JComboBox<>();
+    private List<NotebookKernelSpec> discovered = List.of();
+    private NotebookKernelSpec displayedKernel;
     private NotebookDependencyCheck pending;
     private long generation;
     private boolean disposed;
@@ -53,18 +59,34 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         });
         actions.add(choose);
         actions.add(check);
-        check.addActionListener(event -> checkDependencies());
+        check.addActionListener(event -> inspectRuntime(false));
+        discover.addActionListener(event -> inspectRuntime(true));
+        kernels.getAccessibleContext().setAccessibleName("Notebook local kernel");
+        kernels.setPrototypeDisplayValue(new NotebookKernelSpec("", "A registered Jupyter kernel", ""));
+        kernels.addActionListener(event -> {
+            if (refreshing || !(kernels.getSelectedItem() instanceof NotebookKernelSpec spec)) return;
+            cancel();
+            preferences().selectKernel(file.getUrl(), spec);
+            refresh();
+            selectionChanged.run();
+        });
         choices.addActionListener(event -> {
             if (!refreshing) select(paths.get((String) choices.getSelectedItem()));
         });
+        var kernelActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        kernelActions.add(new JLabel("Local kernel:"));
+        kernelActions.add(kernels);
+        kernelActions.add(discover);
         add(actions, BorderLayout.NORTH);
+        add(kernelActions, BorderLayout.CENTER);
         add(status, BorderLayout.SOUTH);
         refresh();
     }
 
     private void select(String path) {
         cancel();
-        project.getService(NotebookRuntimePreferences.class).select(file.getUrl(), path);
+        preferences().select(file.getUrl(), path);
+        discovered = List.of();
         refresh();
         selectionChanged.run();
     }
@@ -72,8 +94,10 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
     public void setSelectionChanged(Runnable listener) { selectionChanged = listener; }
 
     public void refreshSelection() {
-        if (!java.util.Objects.equals(displayedPath, interpreter().executable())) {
+        boolean pythonChanged = !java.util.Objects.equals(displayedPath, interpreter().executable());
+        if (pythonChanged || !java.util.Objects.equals(displayedKernel, selectedKernel())) {
             cancel();
+            if (pythonChanged) discovered = List.of();
             refresh();
             selectionChanged.run();
         }
@@ -90,7 +114,7 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
                     paths.put("SDK: " + sdk.getName() + " · " + sdk.getHomePath(), sdk.getHomePath());
                 }
             }
-            String selected = project.getService(NotebookRuntimePreferences.class).selection(file.getUrl());
+            String selected = preferences().selection(file.getUrl());
             String label = paths.entrySet().stream().filter(entry -> java.util.Objects.equals(entry.getValue(), selected))
                     .map(Map.Entry::getKey).findFirst().orElse(null);
             if (label == null) {
@@ -102,6 +126,8 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
             var interpreter = interpreter();
             displayedPath = interpreter.executable();
             check.setEnabled(interpreter.available());
+            discover.setEnabled(interpreter.available());
+            updateKernelChoices();
             status.setText(interpreter.available() ? "Dependencies not checked. Opening this file starts no Python process."
                     : interpreter.problem());
         } finally { refreshing = false; }
@@ -109,26 +135,67 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
 
     public NotebookInterpreter interpreter() { return NotebookInterpreter.resolve(project, file); }
 
-    private void checkDependencies() {
+    public NotebookKernelSpec selectedKernel() { return preferences().selectedKernel(file.getUrl()); }
+
+    private NotebookRuntimePreferences preferences() { return project.getService(NotebookRuntimePreferences.class); }
+
+    private void updateKernelChoices() {
+        var saved = selectedKernel();
+        displayedKernel = saved;
+        var choices = new ArrayList<NotebookKernelSpec>();
+        choices.add(NotebookKernelSpec.EXACT_PYTHON);
+        choices.addAll(discovered);
+        var active = choices.stream().filter(spec -> spec.name().equals(saved.name())).findFirst().orElse(saved);
+        if (active == saved && !choices.contains(saved)) choices.add(saved);
+        boolean wasRefreshing = refreshing;
+        refreshing = true;
+        try {
+            kernels.setModel(new DefaultComboBoxModel<>(choices.toArray(NotebookKernelSpec[]::new)));
+            kernels.setSelectedItem(active);
+        } finally { refreshing = wasRefreshing; }
+    }
+
+    private void inspectRuntime(boolean findKernels) {
         cancel();
         var interpreter = interpreter();
         if (!interpreter.available()) { status.setText(interpreter.problem()); return; }
         long expected = generation;
         var operation = pending = new NotebookDependencyCheck();
+        if (file.getParent() == null || !file.isInLocalFileSystem()) {
+            pending = null;
+            status.setText("Local runtime checks require a local notebook directory.");
+            return;
+        }
+        Path directory = Path.of(file.getParent().getPath());
+        boolean registered = !selectedKernel().name().isEmpty();
         check.setEnabled(false);
-        status.setText("Checking package metadata in the selected Python...");
-        Thread.ofVirtual().name("notebook-dependency-check").start(() -> {
+        discover.setEnabled(false);
+        status.setText(findKernels ? "Reading local kernelspec metadata..." : "Checking package metadata in the selected Python...");
+        Thread.ofVirtual().name("notebook-runtime-probe").start(() -> {
+            List<NotebookKernelSpec> choices = null;
             String result;
             try {
-                result = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), Duration.ofSeconds(20)).summary();
+                if (findKernels) {
+                    choices = operation.discover(interpreter.executable(), directory, Duration.ofSeconds(20));
+                    result = choices.isEmpty() ? "No supported registered local kernels found."
+                            : "Found " + choices.size() + " registered local kernels. Choose one to use on Run.";
+                } else {
+                    result = operation.run(interpreter.executable(), directory, Duration.ofSeconds(20)).summary(registered);
+                }
             } catch (Exception failure) {
-                result = "Dependency check failed: " + failure.getMessage();
+                result = (findKernels ? "Local kernel discovery failed: " : "Dependency check failed: ") + failure.getMessage();
             } finally { operation.close(); }
             String message = result;
+            var found = choices;
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (disposed || project.isDisposed() || expected != generation) return;
                 pending = null;
                 check.setEnabled(interpreter().available());
+                discover.setEnabled(interpreter().available());
+                if (found != null) {
+                    discovered = found;
+                    updateKernelChoices();
+                }
                 status.setText(message);
             });
         });

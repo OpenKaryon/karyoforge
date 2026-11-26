@@ -16,6 +16,7 @@ import java.util.TreeMap;
 public final class NotebookRuntimePreferences implements PersistentStateComponent<NotebookRuntimePreferences.Snapshot> {
     public static final String NONE = "<none>";
     private final Map<String, String> paths = new TreeMap<>();
+    private final Map<String, NotebookKernelSpec> kernels = new TreeMap<>();
 
     /** Null follows the owning module; NONE explicitly disables execution. */
     public synchronized String selection(String url) { return paths.get(url); }
@@ -25,9 +26,25 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
         else paths.put(url, path);
     }
 
+    public synchronized NotebookKernelSpec selectedKernel(String url) {
+        return kernels.getOrDefault(url, NotebookKernelSpec.EXACT_PYTHON);
+    }
+
+    public synchronized void selectKernel(String url, NotebookKernelSpec spec) {
+        if (spec.name().isEmpty()) kernels.remove(url);
+        else if (NotebookKernelSpec.validName(spec.name())) kernels.put(url, spec);
+    }
+
     @Override public synchronized @NotNull Snapshot getState() {
         var result = new Snapshot();
         result.paths.putAll(paths);
+        kernels.forEach((url, spec) -> {
+            var value = new StoredKernel();
+            value.name = spec.name();
+            value.display = spec.displayName();
+            value.language = spec.language();
+            result.kernels.put(url, value);
+        });
         return result;
     }
 
@@ -36,9 +53,28 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
         if (state.paths != null) state.paths.forEach((url, path) -> {
             if (url != null && path != null) paths.put(url, path);
         });
+        kernels.clear();
+        if (state.kernels != null) state.kernels.forEach((url, value) -> {
+            if (url == null || value == null || !NotebookKernelSpec.validName(value.name)) return;
+            String display = safeLabel(value.display, 240, value.name);
+            String language = safeLabel(value.language, 80, "");
+            kernels.put(url, new NotebookKernelSpec(value.name, display, language));
+        });
+    }
+
+    private static String safeLabel(String text, int limit, String fallback) {
+        return text != null && text.codePointCount(0, text.length()) <= limit
+                && text.codePoints().noneMatch(Character::isISOControl) ? text : fallback;
     }
 
     public static final class Snapshot {
         public Map<String, String> paths = new TreeMap<>();
+        public Map<String, StoredKernel> kernels = new TreeMap<>();
+    }
+
+    public static final class StoredKernel {
+        public String name;
+        public String display;
+        public String language;
     }
 }

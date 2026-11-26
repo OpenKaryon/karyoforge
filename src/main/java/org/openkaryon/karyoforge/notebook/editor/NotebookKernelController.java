@@ -9,6 +9,7 @@ import org.openkaryon.karyoforge.notebook.model.NotebookDocument;
 import org.openkaryon.karyoforge.notebook.runtime.LocalNotebookKernel;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookDependencyCheck;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookInterpreter;
+import org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePreferences;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -39,6 +40,7 @@ final class NotebookKernelController implements Disposable {
     private volatile LocalNotebookKernel kernel;
     private volatile NotebookDependencyCheck probe;
     private Path kernelPython;
+    private String kernelName;
     private long generation;
     private final java.util.ArrayDeque<Target> queue = new java.util.ArrayDeque<>();
     private final java.util.List<LocalNotebookKernel> ownedKernels = new java.util.ArrayList<>();
@@ -119,14 +121,17 @@ final class NotebookKernelController implements Disposable {
         if (document == null) { queue.clear(); return; }
         String source = target.source();
         if (source.length() > 1_000_000) { queue.clear(); status.accept("Cell source exceeds the execution transport bound."); return; }
+        String specName = project.getService(NotebookRuntimePreferences.class).selectedKernel(file.getUrl()).name();
+        boolean registered = !specName.isEmpty();
+        String runtimeLabel = registered ? "local kernel " + specName : "local Python";
         var metadata = document.metadata();
         var language = metadata.has("language_info") && metadata.get("language_info").isJsonObject()
                 ? metadata.getAsJsonObject("language_info").get("name") : null;
         var specLanguage = metadata.has("kernelspec") && metadata.get("kernelspec").isJsonObject()
                 ? metadata.getAsJsonObject("kernelspec").get("language") : null;
-        if (!pythonLanguage(language) || !pythonLanguage(specLanguage)) {
+        if (!registered && (!pythonLanguage(language) || !pythonLanguage(specLanguage))) {
             queue.clear();
-            status.accept("Only local Python notebooks can execute. Notebook language metadata was preserved.");
+            status.accept("This notebook declares a non-Python language. Select a registered local kernel to run it.");
             return;
         }
         var interpreter = NotebookInterpreter.resolve(project, file);
@@ -139,10 +144,11 @@ final class NotebookKernelController implements Disposable {
         long expected = ++generation;
         Progress visible = progress = new Progress(id);
         previews.start();
-        status.accept("Starting local Python for the selected cell...");
+        status.accept("Starting " + runtimeLabel + " for the selected cell...");
         refresh.run();
         LocalNotebookKernel existing = kernel;
-        if (existing != null && (existing.isClosed() || !interpreter.executable().equals(kernelPython))) {
+        if (existing != null && (existing.isClosed() || !interpreter.executable().equals(kernelPython)
+                || !specName.equals(kernelName))) {
             existing.close();
             existing = null;
         }
@@ -161,14 +167,15 @@ final class NotebookKernelController implements Disposable {
                         Thread.sleep(25);
                     }
                     var dependencies = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), Duration.ofSeconds(20));
-                    if (!dependencies.ready()) throw new java.io.IOException(dependencies.summary());
-                    var next = new LocalNotebookKernel(interpreter.executable(), Path.of(file.getParent().getPath()));
+                    if (!dependencies.ready(registered)) throw new java.io.IOException(dependencies.summary(registered));
+                    var next = new LocalNotebookKernel(interpreter.executable(), Path.of(file.getParent().getPath()), specName);
                     session = next;
                     if (!onEdt(() -> {
-                        if (!current(expected, id, source, interpreter.executable())) return false;
+                        if (!current(expected, id, source, interpreter.executable(), specName)) return false;
                         kernel = next;
                         ownedKernels.add(next);
                         kernelPython = interpreter.executable();
+                        kernelName = specName;
                         return true;
                     })) {
                         next.close(); return;
@@ -178,31 +185,32 @@ final class NotebookKernelController implements Disposable {
                 if (id == null) {
                     onEdt(() -> {
                         if (generation != expected) return false;
-                        status.accept("Local Python kernel restarted. No cells were executed.");
+                        status.accept(registered ? "Registered local kernel restarted. No cells were executed."
+                                : "Local Python kernel restarted. No cells were executed.");
                         return true;
                     });
                     return;
                 }
                 if (!onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable())) { queue.clear(); return false; }
-                    status.accept("Submitting the selected cell to local Python...");
+                    if (!current(expected, id, source, interpreter.executable(), specName)) { queue.clear(); return false; }
+                    status.accept("Submitting the selected cell to " + runtimeLabel + "...");
                     return true;
                 })) return;
                 var result = session.execute(source, () -> onEdt(() -> {
                     if (generation != expected) return false;
                     executing = true;
-                    status.accept("Running the selected cell in local Python...");
+                    status.accept("Running the selected cell in " + runtimeLabel + "...");
                     return true;
                 }), visible.buffer::set, prompt -> onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable()) || stopRequested) return false;
+                    if (!current(expected, id, source, interpreter.executable(), specName) || stopRequested) return false;
                     flushPreview();
                     input.accept(prompt);
                     return true;
                 }));
                 onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable())) {
+                    if (!current(expected, id, source, interpreter.executable(), specName)) {
                         queue.clear();
-                        status.accept("Cell results were discarded because the source, interpreter or document changed.");
+                        status.accept("Cell results were discarded because the source, runtime or document changed.");
                         return false;
                     }
                     boolean saved = completed.test(id, result);
@@ -233,10 +241,13 @@ final class NotebookKernelController implements Disposable {
         });
     }
 
-    private boolean current(long expected, String id, String source, Path python) {
+    private boolean current(long expected, String id, String source, Path python, String specName) {
         if (disposed || project.isDisposed() || generation != expected || !file.isValid() || !file.isWritable()) return false;
         var selected = NotebookInterpreter.resolve(project, file);
-        if (!selected.available() || !python.equals(selected.executable())) return false;
+        if (!selected.available() || !python.equals(selected.executable())
+                || !specName.equals(project.getService(NotebookRuntimePreferences.class).selectedKernel(file.getUrl()).name())) {
+            return false;
+        }
         var document = model.get();
         if (document == null) return false;
         if (id == null) return true;
