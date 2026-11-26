@@ -64,6 +64,9 @@
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </action>
         <group id="org.openkaryon.karyoforge.tools" text="KaryoForge" popup="true">
+            <action id="org.openkaryon.karyoforge.dag.open" text="Open Pipeline DAG..."
+                    description="Open a local directed Graphviz DOT export"
+                    class="org.openkaryon.karyoforge.dag.OpenPipelineDagAction"/>
             <action id="org.openkaryon.karyoforge.notebook.new" text="New Jupyter Notebook..."
                     description="Create a local notebook without starting a Python runtime"
                     class="org.openkaryon.karyoforge.notebook.editor.NewNotebookAction"/>

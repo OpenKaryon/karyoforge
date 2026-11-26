@@ -1,0 +1,11 @@
+digraph "pipeline" {
+rankdir=TB;
+v0 [shape=point,label="",fixedsize=true,width=0.1];
+v1 [label="COUNT_SEQUENCES"];
+v0 -> v1 [label="sequences"];
+
+v1 [label="COUNT_SEQUENCES"];
+v2 [shape=point];
+v1 -> v2;
+
+}

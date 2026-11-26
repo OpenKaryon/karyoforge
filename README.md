@@ -24,6 +24,7 @@ when running its audit.
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)
+- [Pipeline graphs](docs/PIPELINE_GRAPHS.md)
 - [Editing preferences](docs/EDITING.md)
 - [Build and validation commands](docs/DEVELOPMENT.md)
 - [Executed local validation](docs/VALIDATION.md)
