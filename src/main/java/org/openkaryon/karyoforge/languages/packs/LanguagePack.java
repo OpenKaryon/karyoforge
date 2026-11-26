@@ -15,6 +15,8 @@ public enum LanguagePack {
     CSHARP("csharp", "C#", "Select the installed C# server and its matching .NET SDK.", ".cs", ".csx", ".cake"),
     PHP("php", "PHP", "Select PHP or a launcher for an installed Phpactor language server.",
             ".php", ".php4", ".php5", ".phtml", ".ctp"),
+    FORTRAN("fortran", "Fortran", "Select the installed fortls executable.",
+            ".f90", ".f95", ".f03", ".f08", ".f18", ".fpp", ".pf", ".fypp", ".f", ".f77", ".for"),
     M68K("m68k", "Motorola 68k", "Select Node or a compatible Motorola 68k language server.",
             ".m68k", ".68k", ".asm68k"),
     MAKEFILE("makefile", "Makefile", "Select the installed Makefile language server.",

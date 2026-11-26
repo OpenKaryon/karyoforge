@@ -1,0 +1,35 @@
+{
+  "name": "karyoforge-fortran",
+  "version": "4.0.0",
+  "displayName": "KaryoForge Fortran",
+  "description": "Fortran grammars from fortran-lang/vscode-fortran-support v4.0.0 (MIT).",
+  "license": "MIT",
+  "contributes": {
+    "languages": [
+      {
+        "id": "FortranFreeForm",
+        "aliases": ["Fortran", "Fortran90"],
+        "extensions": [".f90", ".F90", ".f95", ".F95", ".f03", ".F03", ".f08", ".F08", ".f18", ".F18", ".fpp", ".FPP", ".pf", ".PF", ".fypp", ".FYPP"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "FortranFixedForm",
+        "aliases": ["Fortran77"],
+        "extensions": [".f", ".F", ".f77", ".F77", ".for", ".FOR"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "FortranFreeForm",
+        "scopeName": "source.fortran.free",
+        "path": "./syntaxes/fortran_free-form.tmLanguage.json"
+      },
+      {
+        "language": "FortranFixedForm",
+        "scopeName": "source.fortran.fixed",
+        "path": "./syntaxes/fortran_fixed-form.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -119,6 +119,21 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Fortran editor acceptance
+
+The Community suite passed 173 native tests with the optional language
+servers enabled. Its Fortran tests checked the bundled free-form and
+fixed-form TextMate grammars, comments, bracket pairing, and a shared
+fortls 3.2.2 process. The real-server fixture resolved a fixed-form module
+from free-form code, retrieved Structure symbols, reported a missing module,
+and cleared the diagnostic after a save. The test verified server shutdown.
+Strict plugin verification and Windows headless startup passed.
+
+Windows VM run `ffca172b3cda` used portable ZIP SHA-256
+`359196b2b4c66c64323d1514a8330890da39c1653c4fe9b2f7a6b2c55d59311e`. It checked the
+cross-form declaration jump, the saved diagnostic repair, and the native
+line-comment action.
+
 ## PHP editor acceptance
 
 The Community suite passed 170 native tests with the optional language

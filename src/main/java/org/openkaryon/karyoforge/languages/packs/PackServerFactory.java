@@ -88,6 +88,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         }
     }
 
+    public static final class Fortran extends PackServerFactory {
+        public Fortran() {
+            super(LanguagePack.FORTRAN);
+        }
+    }
+
     public static final class M68k extends PackServerFactory {
         public M68k() {
             super(LanguagePack.M68K);

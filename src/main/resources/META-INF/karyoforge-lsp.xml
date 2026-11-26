@@ -34,6 +34,11 @@
         <fileNamePatternMapping patterns="*.php;*.php4;*.php5;*.phtml;*.ctp" languageId="php"
                                 serverId="org.openkaryon.karyoforge.pack.php"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Php"/>
+        <server id="org.openkaryon.karyoforge.pack.fortran" name="KaryoForge Fortran"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Fortran"/>
+        <fileNamePatternMapping patterns="*.f90;*.F90;*.f95;*.F95;*.f03;*.F03;*.f08;*.F08;*.f18;*.F18;*.fpp;*.FPP;*.pf;*.PF;*.fypp;*.FYPP;*.f;*.F;*.f77;*.F77;*.for;*.FOR"
+                                languageId="fortran" serverId="org.openkaryon.karyoforge.pack.fortran"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Fortran"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

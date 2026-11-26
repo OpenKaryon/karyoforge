@@ -25,6 +25,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
         }
     }
 
+    public static final class Fortran extends PackDocumentMatcher {
+        public Fortran() {
+            super(LanguagePack.FORTRAN);
+        }
+    }
+
     public static final class M68k extends PackDocumentMatcher {
         public M68k() {
             super(LanguagePack.M68K);

@@ -139,6 +139,9 @@ tasks.test {
     systemProperty("karyoforge.phpactor.phar", phpactorPhar)
     systemProperty("karyoforge.phpactor.docker", providers.gradleProperty("phpactorDockerExecutable").orElse("").get())
     systemProperty("karyoforge.phpactor.image", providers.gradleProperty("phpactorDockerImage").orElse("").get())
+    val fortlsExecutable = providers.gradleProperty("fortlsExecutable").orElse("").get()
+    if (fortlsExecutable.isBlank()) exclude("**/FortlsIntegrationTest.class")
+    systemProperty("karyoforge.fortls.executable", fortlsExecutable)
     val m68kServerEntryPoint = providers.gradleProperty("m68kServerEntryPoint").orElse("").get()
     if (m68kServerEntryPoint.isBlank()) exclude("**/M68kLanguageServerIntegrationTest.class")
     systemProperty("karyoforge.m68k.server", m68kServerEntryPoint)
@@ -361,9 +364,10 @@ tasks.register<Sync>("uiTestBundle") {
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull
     val goToolchain = providers.gradleProperty("goGuiToolchainDirectory").orNull
     val csharpDotnet = providers.gradleProperty("csharpGuiDotnetDirectory").orNull
+    val fortlsSitePackages = providers.gradleProperty("fortlsGuiSitePackages").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
     if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
-            !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank()) {
+            !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() || !fortlsSitePackages.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -423,6 +427,18 @@ tasks.register<Sync>("uiTestBundle") {
         from(modules) {
             exclude(".bin/**")
             into("fixtures/m68k/node_modules")
+        }
+    }
+    if (!fortlsSitePackages.isNullOrBlank()) {
+        val packages = file(fortlsSitePackages)
+        require(listOf("fortls/__main__.py", "json5/__init__.py", "packaging/__init__.py").all { packages.resolve(it).isFile }) {
+            "Select the site-packages directory from the installed fortls environment."
+        }
+        from(packages) {
+            include("fortls/**", "fortls-*.dist-info/**", "json5/**", "json5-*.dist-info/**",
+                "packaging/**", "packaging-*.dist-info/**")
+            exclude("**/__pycache__/**", "**/*.pyc", "**/direct_url.json")
+            into("fixtures/fortls")
         }
     }
     from("uitest") { include("*.ps1") }

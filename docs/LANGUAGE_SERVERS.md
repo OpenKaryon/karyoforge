@@ -119,6 +119,20 @@ Choose the absolute path to the Node executable. Enter the absolute path to
 files, Structure, and processor diagnostics. A project can set include paths
 and processor options in `.m68krc.json`.
 
+## Fortran
+
+The bundled TextMate grammars select free form for `.f90`, `.f95`, `.f03`,
+`.f08`, `.f18`, `.fpp`, `.pf`, and `.fypp`, and fixed form for `.f`, `.f77`,
+and `.for`. The uppercase extensions use the matching grammar. The editor
+highlights code and supports line comments and bracket pairing.
+
+Select the installed `fortls` executable in the **Fortran** profile to use
+cross-file declaration navigation, Structure, and server diagnostics.
+Add `--disable_autoupdate` to **Arguments** to keep the installed server
+version. Configure `incl_suffixes` in the project `.fortlsrc` when fortls
+needs to index additional source extensions such as `.f18`, `.pf`, or `.fypp`.
+[fortls configuration options](https://fortls.fortran-lang.org/options.html)
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -196,4 +210,13 @@ workspace under `/workspace`.
   -PphpactorDockerExecutable="/absolute/path/to/docker" \
   -PphpactorPhar="/absolute/path/to/phpactor.phar" \
   -PphpactorDockerImage="php:8.4-cli"
+```
+
+Run the Fortran editor and real-server tests with an installed fortls
+executable. The fixture resolves a fixed-form module from free-form code,
+reads Structure symbols, and verifies diagnostic updates.
+
+```sh
+./gradlew test --tests '*FortranEditorTest' --tests '*FortlsIntegrationTest' \
+  -PfortlsExecutable="/absolute/path/to/fortls"
 ```

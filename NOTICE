@@ -30,6 +30,12 @@ separately from its upstream release. Neither is bundled with KaryoForge.
 LSP4IJ source and notices: https://github.com/redhat-developer/lsp4ij
 Nextflow language server source and notices: https://github.com/nextflow-io/language-server
 
+The bundled Fortran TextMate grammars originate in Modern Fortran 4.0.0
+(fortran-lang/vscode-fortran-support). Copyright (c) 2017-2022 The Fortran
+Programming Language. Their MIT license ships beside the grammar resources.
+The source revision for both grammars is available at
+https://github.com/fortran-lang/vscode-fortran-support/tree/1c8b212318a7c9e000f2e937df18bab1953ff365/syntaxes
+
 The standalone Windows package includes the pinned IntelliJ Community platform,
 its JetBrains Runtime and PythonCore. Original upstream license and legal files
 are preserved alongside the OpenKaryon notices; the source license does not

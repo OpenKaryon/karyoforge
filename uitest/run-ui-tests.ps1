@@ -155,6 +155,9 @@ public static class KaryoForgeUiPower {
         if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/csharp/server/CSharpLanguageServer.dll') -PathType Leaf)) {
             $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.CSharpEditorUiTest$')
         }
+        if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/fortls/fortls/__main__.py') -PathType Leaf)) {
+            $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.FortranEditorUiTest$')
+        }
         if (-not (Test-Path -LiteralPath (Join-Path $request.payload 'fixtures/m68k/node_modules/m68k-lsp-server/cli.js') -PathType Leaf)) {
             $arguments += @('--exclude-classname', '^org\.openkaryon\.karyoforge\.uitest\.M68kEditorUiTest$')
         }

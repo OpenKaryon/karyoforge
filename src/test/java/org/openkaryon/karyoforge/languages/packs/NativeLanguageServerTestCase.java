@@ -10,6 +10,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -33,6 +34,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
     private static final String ASYNC_PROGRESS = "intellij.progress.task.ignoreHeadless";
@@ -101,8 +104,19 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
             int reference = source.indexOf(fixture.reference());
             assertTrue("The test reference exists", reference >= 0);
             int offset = reference + 2;
-            var definitions = PlatformTestUtil.waitForFuture(CompletableFuture.supplyAsync(() -> ReadAction.compute(() ->
-                    new LSPGotoDeclarationHandler().getGotoDeclarationTargets(psi.findElementAt(offset), offset, editor))), 30_000);
+            Supplier<PsiElement[]> findDefinition = () -> ReadAction.compute(() ->
+                    new LSPGotoDeclarationHandler().getGotoDeclarationTargets(psi.findElementAt(offset), offset, editor));
+            var pendingDefinition = new AtomicReference<>(CompletableFuture.supplyAsync(findDefinition));
+            PlatformTestUtil.waitWithEventsDispatching("The editor resolves a declaration in the indexed workspace", () -> {
+                var request = pendingDefinition.get();
+                if (!request.isDone()) return false;
+                if (request.join().length > 0) return true;
+                // A server can publish diagnostics before its index supplies declaration targets.
+                LSPFileSupport.getSupport(psi).getDefinitionSupport().cancel();
+                pendingDefinition.set(CompletableFuture.supplyAsync(findDefinition));
+                return false;
+            }, 40);
+            var definitions = pendingDefinition.get().join();
             assertEquals(1, definitions.length);
             assertEquals(fixture.declaration(), definitions[0].getContainingFile().getVirtualFile());
 
@@ -120,11 +134,14 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
             PlatformTestUtil.waitForFuture(synchronizer.getDidOpenFuture(), 30_000);
             assertSame(document, synchronizer.getDocument());
             WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText(fixture.fixedSource()));
-            if (synchronizer.isPullDiagnosticsSupported() && ApplicationManager.getApplication().isUnitTestMode()) {
-                // LSP4IJ unit mode can pull against the prior document before its queued change.
+            boolean unitModePull = synchronizer.isPullDiagnosticsSupported() && ApplicationManager.getApplication().isUnitTestMode();
+            if (fixture.saveAfterEdit() || unitModePull) {
                 PlatformTestUtil.waitForFuture(synchronizer.flushPendingChanges(), 30_000);
                 FileDocumentManager.getInstance().saveDocument(document);
                 PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+            }
+            if (unitModePull) {
+                // LSP4IJ unit mode can pull against the prior document before its queued change.
                 synchronizer.refreshPullDiagnostic(DocumentContentSynchronizer.RefreshPullDiagnosticOrigin.ON_WORKSPACE_REFRESH);
             }
             PlatformTestUtil.waitWithEventsDispatching("The server clears the diagnostic after editing",
@@ -161,5 +178,10 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
     }
 
     protected record Fixture(VirtualFile caller, VirtualFile declaration, String reference, String diagnostic,
-                             String symbol, String fixedSource) {}
+                             String symbol, String fixedSource, boolean saveAfterEdit) {
+        protected Fixture(VirtualFile caller, VirtualFile declaration, String reference, String diagnostic,
+                          String symbol, String fixedSource) {
+            this(caller, declaration, reference, diagnostic, symbol, fixedSource, false);
+        }
+    }
 }

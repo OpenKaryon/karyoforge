@@ -67,6 +67,18 @@ Select `org.openkaryon.karyoforge.uitest.M68kEditorUiTest`. The scenario checks
 a jump to a label in an included file, processor diagnostics after an edit,
 and TextMate line commenting.
 
+For the Fortran GUI scenario, provide the installed fortls environment's
+`site-packages` directory. The VM starts fortls with its local Python and
+the prepared libraries.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PfortlsGuiSitePackages=C:/path/to/fortls-venv/Lib/site-packages"
+```
+
+Select `org.openkaryon.karyoforge.uitest.FortranEditorUiTest`. The scenario opens a
+fixed-form declaration from a free-form caller, checks a diagnostic after an
+edit and save, and exercises the editor's line-comment action.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell
