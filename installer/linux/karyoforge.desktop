@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KaryoForge
+GenericName=Development and Data Workbench
+Comment=Develop Python projects, work with notebooks, and inspect data
+Exec=karyoforge %F
+Icon=karyoforge
+Terminal=false
+Categories=Development;IDE;Science;
+Keywords=python;jupyter;notebook;sql;data;ide;
+StartupNotify=true
+StartupWMClass=jetbrains-karyoforge-

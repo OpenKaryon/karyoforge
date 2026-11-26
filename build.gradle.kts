@@ -56,6 +56,7 @@ java {
 kotlin { jvmToolchain(21) }
 
 tasks.processResources {
+    exclude("**/__pycache__", "**/__pycache__/**", "**/*.pyc", "**/*.pyo")
     from(files("LICENSE", "NOTICE")) {
         into("META-INF")
     }
@@ -218,10 +219,10 @@ tasks.register<JavaExec>("verifyBranding") {
     args(providers.gradleProperty("platformBuild").get())
 }
 
-val windowsInputs = layout.buildDirectory.file("windows/inputs.json")
-val windowsInputsTask = tasks.register("prepareWindowsInputs") {
+val distributionInputs = layout.buildDirectory.file("distribution-inputs.json")
+val distributionInputsTask = tasks.register("prepareDistributionInputs") {
     dependsOn(tasks.named("buildPlugin"), tasks.named("verifyPluginStructure"), brandingJar)
-    outputs.file(windowsInputs)
+    outputs.file(distributionInputs)
     // Record resolved inputs on every invocation; paths stay in ignored build output.
     outputs.upToDateWhen { false }
     doLast {
@@ -237,25 +238,26 @@ val windowsInputsTask = tasks.register("prepareWindowsInputs") {
             "pluginArchive" to tasks.named<Zip>("buildPlugin").get().archiveFile.get().asFile.absolutePath,
             "brandingArchive" to brandingJar.get().archiveFile.get().asFile.absolutePath,
             "platformArchives" to fileTree(cache.resolve("idea/ideaIC/$platformVersion")) { include("**/*.zip") }.files.map { it.absolutePath },
+            "linuxPlatformArchives" to fileTree(cache.resolve("idea/ideaIC/$platformVersion")) { include("**/*.tar.gz") }.files.map { it.absolutePath },
             "pythonArchives" to fileTree(cache.resolve("com.jetbrains.plugins/PythonCore/$pythonVersion")) { include("**/*.zip") }.files.map { it.absolutePath },
         )
-        windowsInputs.get().asFile.apply {
+        distributionInputs.get().asFile.apply {
             parentFile.mkdirs()
             writeText(JsonOutput.prettyPrint(JsonOutput.toJson(data)) + "\n")
         }
     }
 }
 val stageWindows = tasks.register<Exec>("stageWindows") {
-    dependsOn(windowsInputsTask)
-    inputs.file(windowsInputs)
-    inputs.file("tools/windows_distribution.py")
+    dependsOn(distributionInputsTask)
+    inputs.file(distributionInputs)
+    inputs.files("tools/windows_distribution.py", "tools/distribution_support.py")
     inputs.file("installer/windows-artifacts.json")
     inputs.file(tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile })
     inputs.file(brandingJar.flatMap { it.archiveFile })
     outputs.dir(layout.buildDirectory.dir("windows/app"))
     doFirst {
         commandLine(providers.gradleProperty("pythonCommand").orElse("python").get(),
-            "tools/windows_distribution.py", "stage", "--inputs", windowsInputs.get().asFile.absolutePath)
+            "tools/windows_distribution.py", "stage", "--inputs", distributionInputs.get().asFile.absolutePath)
     }
 }
 for ((taskName, mode) in listOf("packageWindows" to "installer", "zipWindows" to "zip", "verifyWindows" to "verify")) {
@@ -263,7 +265,17 @@ for ((taskName, mode) in listOf("packageWindows" to "installer", "zipWindows" to
         dependsOn(stageWindows)
         doFirst {
             commandLine(providers.gradleProperty("pythonCommand").orElse("python").get(),
-                "tools/windows_distribution.py", mode, "--inputs", windowsInputs.get().asFile.absolutePath)
+                "tools/windows_distribution.py", mode, "--inputs", distributionInputs.get().asFile.absolutePath)
+        }
+    }
+}
+
+for ((taskName, mode) in listOf("packageLinux" to "package", "verifyLinuxPackage" to "verify")) {
+    tasks.register<Exec>(taskName) {
+        dependsOn(distributionInputsTask)
+        doFirst {
+            commandLine(providers.gradleProperty("pythonCommand").orElse("python").get(),
+                "tools/linux_distribution.py", mode, "--inputs", distributionInputs.get().asFile.absolutePath)
         }
     }
 }

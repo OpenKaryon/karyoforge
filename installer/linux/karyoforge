@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+launcher=$(readlink -f -- "$0")
+root=$(CDPATH= cd -- "$(dirname -- "$launcher")/../.." && pwd -P)
+app="$root/opt/karyoforge"
+machine="$root/etc/karyoforge"
+config="$HOME/.config/KaryoForge/@VERSION@"
+
+if [ ! -d "$config" ] && [ -d "$machine/defaults" ]; then
+    mkdir -p "$config"
+    cp -R "$machine/defaults/." "$config/"
+fi
+if [ -d "$machine/managed" ]; then
+    mkdir -p "$config"
+    cp -R "$machine/managed/." "$config/"
+fi
+
+options=${KARYOFORGE_VM_OPTIONS:-"$machine/karyoforge64.vmoptions"}
+IDEA_VM_OPTIONS=$options
+KARYOFORGE_VM_OPTIONS=$options
+export IDEA_VM_OPTIONS KARYOFORGE_VM_OPTIONS
+
+if [ -r "$machine/idea.properties" ]; then
+    IDEA_PROPERTIES="$machine/idea.properties"
+    KARYOFORGE_PROPERTIES=$IDEA_PROPERTIES
+    export IDEA_PROPERTIES KARYOFORGE_PROPERTIES
+fi
+
+exec "$app/bin/idea" "$@"

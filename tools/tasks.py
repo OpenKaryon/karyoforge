@@ -60,11 +60,12 @@ HELP = """KaryoForge local commands:
   make zip-windows              Create a portable Windows x64 ZIP
   make verify-dist-windows      Headless startup check of the standalone IDE
   make package-windows          Build the per-user Windows x64 installer EXE
-  make package-linux            Linux package script
+  make package-linux            Build the standalone Debian package
+  make verify-dist-linux        Verify and launch an extracted Debian package headlessly
 
 Set PYTHON to the desired Python executable. IDE targets require their checked-in
 build definition and wrapper; missing prerequisites fail. Windows packaging
-obtains its pinned portable build tools; Linux packaging requires its own script.
+obtains its pinned portable build tools. Linux packaging uses dpkg-deb.
 No target commits or pushes changes. Gradle may resolve declared dependencies.
 """
 
@@ -255,22 +256,18 @@ def execute(task: str, root: Path, reference: str = "", output: str = "",
             raise ValueError("PYTHON_EXECUTABLE must name an existing interpreter file")
         command = gradle_command(root, ["test", "-PpythonRuntimeTests=true", f"-PpythonExecutable={selected}"])
     elif task in {"build", "verify", "test-ide", "branding", "test-branding", "run",
-                  "dist-windows", "zip-windows", "verify-dist-windows", "package-windows"}:
+                  "dist-windows", "zip-windows", "verify-dist-windows", "package-windows",
+                  "package-linux", "verify-dist-linux"}:
         tasks = {"build": ["buildPlugin", "verifyPluginStructure"],
                  "verify": ["verifyPlugin"], "test-ide": ["test"], "branding": ["brandingJar"],
                  "test-branding": ["verifyBranding"], "run": ["runIde"],
                  "dist-windows": ["stageWindows"], "zip-windows": ["zipWindows"],
-                 "verify-dist-windows": ["verifyWindows"], "package-windows": ["packageWindows"]}[task]
+                 "verify-dist-windows": ["verifyWindows"], "package-windows": ["packageWindows"],
+                 "package-linux": ["packageLinux"], "verify-dist-linux": ["verifyLinuxPackage"]}[task]
         if task in {"branding", "test-branding", "run", "dist-windows", "zip-windows",
-                    "verify-dist-windows", "package-windows"}:
+                    "verify-dist-windows", "package-windows", "package-linux", "verify-dist-linux"}:
             tasks.append(f"-PpythonCommand={sys.executable}")
         command = gradle_command(root, tasks)
-    elif task == "package-linux":
-        name = "build-linux.ps1"
-        script = root / "installer" / name
-        if not script.is_file():
-            raise ValueError(f"Packaging is unavailable; missing installer/{name}")
-        command = ["pwsh", "-NoProfile", "-File", str(script)]
     else:
         raise ValueError(f"Unknown task: {task}")
     return subprocess.run(command, cwd=root, check=False).returncode

@@ -1,0 +1,71 @@
+# Debian package
+
+KaryoForge provides an amd64 Debian package with the pinned IntelliJ IDEA
+Community runtime, PythonCore, Gradle, Maven, and KaryoForge. The package
+includes the Java runtime and installs the application into `/opt/karyoforge`.
+The desktop entry and the `karyoforge` command use the same launcher.
+
+## Build and verify
+
+Run these commands from the source checkout with JDK 21, GNU Make, and
+Python. Native packaging requires `dpkg-deb` and a Python runtime with
+`tarfile.data_filter`, such as Python 3.12 or a patched Debian Python.
+
+```sh
+make package-linux
+make verify-dist-linux
+```
+
+The package and its SHA-256 file appear in `build/distributions` as
+`karyoforge_<version>_amd64.deb` and `karyoforge_<version>_amd64.deb.sha256`.
+Development builds use Debian's `~snapshot` suffix, which sorts before the
+corresponding release.
+
+The build checks the Gradle artifact versions against the distribution locks
+and checks the SHA-256 of the Linux platform and PythonCore archives. It uses
+the Gradle cache when available. Set `KARYOFORGE_LINUX_PLATFORM_ARCHIVE` to
+an existing copy of the pinned Linux archive to reuse it across checkouts.
+
+On Windows with Docker configured for Linux containers, the build uses a
+pinned Debian-based builder image for file modes and symbolic links.
+`make verify-dist-linux` builds a Debian verification image with the display
+libraries the packaged runtime needs. Set `KARYOFORGE_LINUX_RUNTIME_IMAGE`
+to use an existing Linux amd64 image with those dependencies. APK, RPM, and
+arm64 are outside this package's supported targets.
+
+Verification checks the archive checksum and metadata, extracts into a
+temporary directory, and runs the packaged launcher with a disposable
+profile. The native settings index must include KaryoForge, PythonCore,
+Gradle, and Maven.
+
+## Install and launch
+
+Install an archive built for your system with APT. For a development build:
+
+```sh
+sudo apt install ./build/distributions/karyoforge_0.1.0~snapshot_amd64.deb
+karyoforge
+```
+
+Linux settings live in `~/.config/KaryoForge/<version>` and caches in
+`~/.cache/KaryoForge/<version>`. These paths are independent of IntelliJ IDEA's
+stock profiles. The original platform license files and Java notices remain
+in the installed application. KaryoForge's license, notice and component
+manifest are in `/opt/karyoforge/openkaryon-license`.
+
+## Machine provisioning
+
+| Path | Behavior |
+| --- | --- |
+| `/etc/karyoforge/defaults/` | Copied into the version's user settings directory when it is first created by the launcher |
+| `/etc/karyoforge/managed/` | Copied into the user settings directory at every launch |
+| `/etc/karyoforge/karyoforge64.vmoptions` | JVM arguments for the launcher, managed as a dpkg conffile |
+| `/etc/karyoforge/idea.properties` | Optional platform properties file, read in place of the bundled file |
+
+The defaults and managed directories mirror the settings directory. For
+example, `defaults/options/karyoforge-run-preferences.xml` seeds the run
+preferences once for a new profile. The managed directory replaces each
+matching user file on launch. Place only administrator-owned settings there.
+Keep credentials in the IDE's password storage. If supplying an optional
+platform properties file, carry any distribution properties you want to
+retain over from `/opt/karyoforge/bin/idea.properties`.

@@ -19,6 +19,7 @@ when running its audit.
 
 - [Architecture and package ownership](docs/ARCHITECTURE.md)
 - [Windows distribution and installer](docs/WINDOWS_DISTRIBUTION.md)
+- [Debian package and Linux launcher](docs/LINUX_DISTRIBUTION.md)
 - [Product branding](docs/BRANDING.md)
 - [Python development](docs/PYTHON.md)
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
@@ -63,7 +64,9 @@ the pinned IntelliJ Community distribution, PythonCore and verification/test dep
 Later builds reuse their caches. On Windows x64, `make package-windows` builds
 a standalone IDE installer with bundled Java/PythonCore; `make zip-windows`
 creates a portable application ZIP. See the Windows distribution guide for
-output paths and separate user profiles. Linux packaging is not implemented.
+output paths and separate user profiles. On Debian-based amd64 systems,
+`make package-linux` produces the standalone Debian package and
+`make verify-dist-linux` checks its packaged launcher.
 
 Notebook acceptance has separate explicit commands on Windows x64:
 

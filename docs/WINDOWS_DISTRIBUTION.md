@@ -37,7 +37,7 @@ verified cached inputs can be reused offline. No compiler binary is committed.
 
 `installer/windows-artifacts.json` records exact versions, URLs, hashes and the
 bundled-plugin allowlist. Gradle exports resolved local paths into ignored
-`build/windows/inputs.json`; no developer-specific path belongs in source.
+`build/distribution-inputs.json`; no developer-specific path belongs in source.
 Packaging fails if the artifact pins disagree with the Gradle platform/provider
 versions, if a checksum differs or if a required runtime component is missing.
 

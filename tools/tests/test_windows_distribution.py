@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import stat
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +12,9 @@ from zipfile import ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import distribution_support
+
 SPEC = importlib.util.spec_from_file_location("windows_distribution", ROOT / "tools/windows_distribution.py")
 WINDOWS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(WINDOWS)
@@ -36,7 +40,7 @@ class WindowsDistributionTest(unittest.TestCase):
     def test_windows_absolute_ads_and_backslash_paths_are_rejected(self):
         for name in ("C:/outside", "/outside", "safe:stream", "safe\\..\\outside", "file. "):
             with self.subTest(name=name), self.assertRaises(ValueError):
-                WINDOWS.archive_path(name)
+                distribution_support.archive_path(name)
 
     def test_archive_symlink_is_rejected(self):
         source = self.root / "links.zip"
@@ -80,7 +84,7 @@ class WindowsDistributionTest(unittest.TestCase):
         archive = self.root / "gradle cached.zip"
         archive.write_bytes(b"verified archive")
         spec = {"name": "sdk.zip", "sha256": WINDOWS.sha256(archive), "url": "https://example.invalid/sdk"}
-        with patch.object(WINDOWS.urllib.request, "urlopen") as request:
+        with patch.object(distribution_support.urllib.request, "urlopen") as request:
             self.assertEqual(archive, WINDOWS.artifact(spec, self.root / "downloads", [archive]))
             request.assert_not_called()
 

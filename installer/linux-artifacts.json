@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "platformVersion": "2025.2.6.3",
+  "platformBuild": "252.28539.97",
+  "architecture": "amd64",
+  "platform": {
+    "name": "ideaIC-2025.2.6.3.tar.gz",
+    "url": "https://download.jetbrains.com/idea/ideaIC-2025.2.6.3.tar.gz",
+    "sha256": "f9bb0c6e7de99becbd738937dd521864ee2226965331222d51fb3d921575fb00"
+  },
+  "builderImage": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+}

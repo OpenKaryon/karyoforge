@@ -12,7 +12,7 @@ MARIADB_DRIVER ?=
 DUCKDB_DRIVER ?=
 CLICKHOUSE_DRIVER ?=
 
-.PHONY: test-clickhouse test-duckdb test-mariadb test-mysql test-postgresql test-database notebook-fixtures notebook-runtime test-notebook gui-bundle test-gui help lint test audit check audit-reference audit-reference-check build verify test-ide test-python branding test-branding run dist-windows zip-windows verify-dist-windows package-windows package-linux
+.PHONY: test-clickhouse test-duckdb test-mariadb test-mysql test-postgresql test-database notebook-fixtures notebook-runtime test-notebook gui-bundle test-gui help lint test audit check audit-reference audit-reference-check build verify test-ide test-python branding test-branding run dist-windows zip-windows verify-dist-windows package-windows package-linux verify-dist-linux
 
 help:
 	"$(PYTHON)" tools/tasks.py help
@@ -67,8 +67,11 @@ verify-dist-windows:
 package-windows: check
 	"$(PYTHON)" tools/tasks.py package-windows
 
-package-linux:
+package-linux: check
 	"$(PYTHON)" tools/tasks.py package-linux
+
+verify-dist-linux:
+	"$(PYTHON)" tools/tasks.py verify-dist-linux
 
 test-database:
 	"$(PYTHON)" tools/tasks.py test-database --sqlite-driver "$(SQLITE_DRIVER)"
