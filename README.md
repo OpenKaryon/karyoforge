@@ -25,6 +25,7 @@ when running its audit.
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)
 - [Pipeline graphs](docs/PIPELINE_GRAPHS.md)
+- [Workflow palette](docs/WORKFLOW_PALETTE.md)
 - [Editing preferences](docs/EDITING.md)
 - [Run configuration preferences](docs/RUN_CONFIGURATIONS.md)
 - [Gradle and Maven imports](docs/BUILD_TOOL_IMPORTS.md)

@@ -80,6 +80,11 @@
                 class="org.openkaryon.karyoforge.database.sql.RunDatabaseSqlAction$Explain">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
         </action>
+        <action id="org.openkaryon.karyoforge.workflowPalette" text="KaryoForge Workflow Palette..."
+                description="Search project workflow commands"
+                class="org.openkaryon.karyoforge.actions.WorkflowPaletteAction">
+            <add-to-group group-id="ToolsMenu" anchor="before" relative-to-action="org.openkaryon.karyoforge.tools"/>
+        </action>
         <group id="org.openkaryon.karyoforge.tools" text="KaryoForge" popup="true">
             <action id="org.openkaryon.karyoforge.dag.open" text="Open Pipeline DAG..."
                     description="Open a local directed Graphviz DOT export"
