@@ -1,0 +1,18 @@
+{
+  "name": "Motorola 68k",
+  "scopeName": "source.m68k",
+  "patterns": [
+    {"name": "comment.line.semicolon.m68k", "match": ";.*$"},
+    {"name": "comment.line.asterisk.m68k", "match": "^\\*.*$"},
+    {"begin": "\"", "end": "\"", "name": "string.quoted.double.m68k", "patterns": [{"name": "constant.character.escape.m68k", "match": "\\\\."}]},
+    {"begin": "'", "end": "'", "name": "string.quoted.single.m68k", "patterns": [{"name": "constant.character.escape.m68k", "match": "\\\\."}]},
+    {"name": "entity.name.function.label.m68k", "match": "^\\s*[A-Za-z_.][A-Za-z0-9_.$]*\\s*:"},
+    {"name": "storage.type.directive.m68k", "match": "(?i)\\b(?:dc|dcb|ds)(?:\\.[bwl])?\\b|\\b(?:equ|set|org|end|even|section|include|incbin|macro|endm|if|ifeq|ifne|else|endif|xdef|xref|public|extern|cnop)\\b"},
+    {"name": "keyword.control.instruction.m68k", "match": "(?i)\\b(?:abcd|add|adda|addi|addq|addx|and|andi|asl|asr|b(?:cc|cs|eq|ge|gt|hi|le|ls|lt|mi|ne|pl|ra|sr|vc|vs)|bchg|bclr|bset|btst|chk|clr|cmp|cmpa|cmpi|cmpm|db(?:cc|cs|eq|f|ge|gt|hi|le|ls|lt|mi|ne|pl|ra|t|vc|vs)|divs|divu|eor|eori|exg|ext|illegal|jmp|jsr|lea|link|lsl|lsr|move|movea|movem|movep|moveq|muls|mulu|nbcd|neg|negx|nop|not|or|ori|pea|reset|rol|ror|roxl|roxr|rte|rtr|rts|sbcd|s(?:cc|cs|eq|f|ge|gt|hi|le|ls|lt|mi|ne|pl|t|vc|vs)|stop|sub|suba|subi|subq|subx|swap|tas|trap|trapv|tst|unlk)(?:\\.[bwl])?\\b"},
+    {"name": "variable.language.register.m68k", "match": "(?i)\\b(?:d[0-7]|a[0-7]|sp|pc|sr|ccr|usp)\\b"},
+    {"name": "constant.numeric.hex.m68k", "match": "\\$[0-9a-fA-F]+\\b|\\b0[xX][0-9a-fA-F]+\\b"},
+    {"name": "constant.numeric.binary.m68k", "match": "%[01]+\\b"},
+    {"name": "constant.numeric.decimal.m68k", "match": "\\b[0-9]+\\b"},
+    {"name": "keyword.operator.m68k", "match": "[#,+*/=<>-]"}
+  ]
+}

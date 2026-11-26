@@ -55,6 +55,18 @@ Select `org.openkaryon.karyoforge.uitest.CSharpEditorUiTest` in the VM runner.
 The test restores a dependency-free project offline and observes automatic
 diagnostics before and after native editor saves.
 
+To test the Motorola 68k editor, supply Windows Node and the CLI from an
+isolated npm installation of `m68k-lsp-server`. The bundle includes that
+installation's dependencies for the offline VM run.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-Pm68kNodeExecutable=C:/path/to/node.exe" "-Pm68kServerEntryPoint=C:/path/to/node_modules/m68k-lsp-server/cli.js"
+```
+
+Select `org.openkaryon.karyoforge.uitest.M68kEditorUiTest`. The scenario checks
+a jump to a label in an included file, processor diagnostics after an edit,
+and TextMate line commenting.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

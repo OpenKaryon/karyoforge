@@ -19,6 +19,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
                 && TrustedProjects.isProjectTrusted(project);
     }
 
+    public static final class M68k extends PackDocumentMatcher {
+        public M68k() {
+            super(LanguagePack.M68K);
+        }
+    }
+
     public static final class Makefile extends PackDocumentMatcher {
         public Makefile() {
             super(LanguagePack.MAKEFILE);

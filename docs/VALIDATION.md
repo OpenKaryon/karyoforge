@@ -119,6 +119,22 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Motorola 68k editor acceptance
+
+The Community suite passed 161 native tests with the optional language
+servers enabled. The Motorola 68k tests checked the dedicated file
+associations, TextMate editor actions, and repair of a damaged grammar
+cache. The installed m68k-lsp-server 0.15.0 process supplied symbols,
+resolved a label in an included file, reported an unsupported 68000
+instruction, updated diagnostics after an edit, and exited cleanly.
+Strict compatibility, plugin structure and headless Windows startup
+verification passed.
+
+Windows VM run `1c9499d9983f` used portable ZIP SHA-256
+`11fdeff475355277c53b6948b9e6f8081221676b4bd2cbe9f6868dbf539fe452`. The ordinary editor
+showed the processor diagnostic, navigated to the included label, cleared
+the diagnostic after a save, and inserted a line comment with TextMate.
+
 ## Makefile editor acceptance
 
 The Community suite passed 158 native tests with the optional language

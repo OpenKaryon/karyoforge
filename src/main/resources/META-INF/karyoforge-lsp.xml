@@ -24,6 +24,11 @@
         <fileNamePatternMapping patterns="Makefile;makefile;GNUmakefile;OCamlMakefile;*.mak;*.mk" languageId="makefile"
                                 serverId="org.openkaryon.karyoforge.pack.makefile"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Makefile"/>
+        <server id="org.openkaryon.karyoforge.pack.m68k" name="KaryoForge Motorola 68k"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$M68k"/>
+        <fileNamePatternMapping patterns="*.m68k;*.68k;*.asm68k" languageId="m68k"
+                                serverId="org.openkaryon.karyoforge.pack.m68k"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$M68k"/>
         <server id="org.openkaryon.karyoforge.nextflow" name="KaryoForge Nextflow"
                 factoryClass="org.openkaryon.karyoforge.languages.nextflow.NextflowServerFactory"/>
         <languageMapping language="KaryoForgeNextflow" languageId="nextflow" serverId="org.openkaryon.karyoforge.nextflow"

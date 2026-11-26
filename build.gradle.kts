@@ -134,6 +134,10 @@ tasks.test {
     val makeLsExecutable = providers.gradleProperty("makeLsExecutable").orElse("").get()
     if (makeLsExecutable.isBlank()) exclude("**/MakefileLanguageServerIntegrationTest.class")
     systemProperty("karyoforge.makeLs.executable", makeLsExecutable)
+    val m68kServerEntryPoint = providers.gradleProperty("m68kServerEntryPoint").orElse("").get()
+    if (m68kServerEntryPoint.isBlank()) exclude("**/M68kLanguageServerIntegrationTest.class")
+    systemProperty("karyoforge.m68k.server", m68kServerEntryPoint)
+    systemProperty("karyoforge.m68k.node", providers.gradleProperty("m68kNodeExecutable").orElse("").get())
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orElse("").get()
     if (nextflowServerJar.isBlank()) exclude("**/NextflowServerIntegrationTest.class")
     systemProperty("karyoforge.nextflow.server.jar", nextflowServerJar)
@@ -352,7 +356,9 @@ tasks.register<Sync>("uiTestBundle") {
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull
     val goToolchain = providers.gradleProperty("goGuiToolchainDirectory").orNull
     val csharpDotnet = providers.gradleProperty("csharpGuiDotnetDirectory").orNull
-    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() || !csharpDotnet.isNullOrBlank()) {
+    val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
+    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
+            !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -399,6 +405,20 @@ tasks.register<Sync>("uiTestBundle") {
             into("fixtures/csharp/dotnet")
         }
         from(managedServer) { into("fixtures/csharp/server") }
+    }
+    if (!m68kServer.isNullOrBlank()) {
+        val entryPoint = file(m68kServer)
+        val node = providers.gradleProperty("m68kNodeExecutable").orNull?.let(::file)
+        val modules = entryPoint.parentFile.parentFile
+        require(node?.isFile == true && modules.name == "node_modules" &&
+                entryPoint == modules.resolve("m68k-lsp-server/cli.js") && entryPoint.isFile) {
+            "Provide a Windows Node executable and the installed node_modules/m68k-lsp-server/cli.js."
+        }
+        from(node) { into("fixtures/m68k"); rename { "node.exe" } }
+        from(modules) {
+            exclude(".bin/**")
+            into("fixtures/m68k/node_modules")
+        }
     }
     from("uitest") { include("*.ps1") }
     from(layout.buildDirectory.dir("ui-test-fixtures")) { into("fixtures") }

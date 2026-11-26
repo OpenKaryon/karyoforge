@@ -1,0 +1,30 @@
+{
+  "name": "karyoforge-m68k",
+  "version": "1.0.0",
+  "displayName": "KaryoForge Motorola 68k",
+  "license": "Apache-2.0",
+  "contributes": {
+    "languages": [
+      {
+        "id": "m68k",
+        "aliases": [
+          "Motorola 68k",
+          "m68k"
+        ],
+        "extensions": [
+          ".m68k",
+          ".68k",
+          ".asm68k"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "m68k",
+        "scopeName": "source.m68k",
+        "path": "./syntaxes/m68k.tmLanguage.json"
+      }
+    ]
+  }
+}

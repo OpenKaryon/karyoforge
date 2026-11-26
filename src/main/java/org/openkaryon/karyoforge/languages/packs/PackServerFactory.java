@@ -74,6 +74,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         };
     }
 
+    public static final class M68k extends PackServerFactory {
+        public M68k() {
+            super(LanguagePack.M68K);
+        }
+    }
+
     public static final class Makefile extends PackServerFactory {
         public Makefile() {
             super(LanguagePack.MAKEFILE);

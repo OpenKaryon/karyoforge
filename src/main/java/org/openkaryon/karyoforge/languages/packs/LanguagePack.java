@@ -13,6 +13,8 @@ public enum LanguagePack {
             ".hpp", ".hh", ".hxx", ".h++", ".h", ".ii", ".ino", ".inl", ".ipp", ".ixx",
             ".tpp", ".txx", ".hpp.in", ".h.in"),
     CSHARP("csharp", "C#", "Select the installed C# server and its matching .NET SDK.", ".cs", ".csx", ".cake"),
+    M68K("m68k", "Motorola 68k", "Select Node or a compatible Motorola 68k language server.",
+            ".m68k", ".68k", ".asm68k"),
     MAKEFILE("makefile", "Makefile", "Select the installed Makefile language server.",
             "Makefile", "makefile", "GNUmakefile", "OCamlMakefile", ".mk", ".mak");
 

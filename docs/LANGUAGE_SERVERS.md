@@ -83,6 +83,22 @@ The server provides Structure, target diagnostics, and declaration navigation
 across a Makefile and its included fragments in the project. Opening a
 Makefile starts language analysis. Run recipes separately with your make tool.
 
+## Motorola 68k
+
+Files ending in `.m68k`, `.68k`, or `.asm68k` use the bundled TextMate
+grammar for Motorola 68k labels, registers, instructions, directives, strings,
+and comments. The editor supports semicolon line comments and bracket
+pairing. Restart the IDE after enabling or disabling the KaryoForge plugin
+so the platform can load or unload the grammar provider.
+
+The **Motorola 68k** profile can run the installed
+[m68k-lsp-server](https://github.com/grahambates/m68k-tools/tree/main/packages/m68k-lsp-server).
+Choose the absolute path to the Node executable. Enter the absolute path to
+`node_modules/m68k-lsp-server/cli.js` on the first **Arguments** line and
+`--stdio` on the second. The server provides symbol navigation across included
+files, Structure, and processor diagnostics. A project can set include paths
+and processor options in `.m68krc.json`.
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -138,4 +154,14 @@ diagnostics update when a missing prerequisite is fixed.
 
 ```sh
 ./gradlew test --tests '*Makefile*Test' -PmakeLsExecutable="/absolute/path/to/make-ls"
+```
+
+Run the Motorola 68k grammar and server tests with an installed npm package
+and Node executable. The fixture checks 68000 processor diagnostics with
+vasm diagnostics disabled in project settings.
+
+```sh
+./gradlew test --tests '*M68k*Test' \
+  -Pm68kNodeExecutable="/absolute/path/to/node" \
+  -Pm68kServerEntryPoint="/absolute/path/to/node_modules/m68k-lsp-server/cli.js"
 ```
