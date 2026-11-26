@@ -21,7 +21,7 @@ state and both editor lifetimes, including rapid closure during startup.
 Opening, paging and displaying saved outputs do not choose an interpreter,
 install packages, start a kernel or execute saved cells. HTML/SVG/JavaScript
 MIME data is retained and described rather than executed. Stream text containing
-markup is displayed literally. Code cells offer explicit local Jupyter execution.
+markup is displayed literally. Code cells can execute in a local or explicitly connected Jupyter kernel.
 
 ## Local interpreter and kernel selection
 
@@ -101,6 +101,32 @@ identities, including creation time, and never searches for arbitrary Python
 processes by name. Temporary session files are removed only after owned children
 have stopped. A later explicit Run can create a fresh session.
 
+## Existing Jupyter Server
+
+Use **Connect Jupyter server...** to enter a server base URL and its
+authentication token separately. **Load kernels from server** lists the
+registered kernels and active sessions. Choose a kernelspec to start a new
+kernel or attach to an existing kernel. A new kernel can start in a directory
+relative to the server root. An existing kernel keeps its own directory.
+
+Use HTTPS for a remote server. HTTP is accepted on loopback, including a
+user-managed tunnel. TLS checks the certificate and hostname. Supplying a
+trusted CA PEM file replaces the JVM trust roots for that connection. The IDE
+sends the token in the Authorization header and declines redirects.
+
+The workspace remembers the base URL. Reopening requires explicit
+reconnection or a switch through **Use local kernel**. Authentication tokens
+stay in memory. The notebook JSON keeps its original metadata. Server
+execution does not require a local Python interpreter.
+
+Closing the session deletes a kernel created by the IDE and detaches from an
+existing kernel. **Restart kernel** creates a fresh owned kernel or reconnects
+to the selected existing kernel. When attached, **Stop** or detaching interrupts
+only after the server reports that this notebook's request is running. A
+request already queued on a shared server can still run after detaching.
+The editor accepts output from the matching request. If the server becomes
+unreachable during cleanup, check it for any remaining kernel or execution.
+
 ## Input and live output
 
 `input()` and `getpass.getpass()` use a nonmodal field below the notebook.
@@ -115,8 +141,8 @@ Live streams coalesce adjacent fragments. `clear_output(wait=False)` clears the
 current preview immediately; `wait=True` retains it until the next output.
 Display-ID updates replace matching MIME bundles within the currently executing
 cell. Live display IDs are session routing data and are omitted from saved JSON;
-finished cells keep their saved results. Cross-cell/background display routing,
-interactive widgets and remote kernels are not supported.
+finished cells keep their saved results. Cross-cell/background display routing
+and interactive widgets are outside the current execution model.
 
 Text, local PNG/JPEG and rich MIME preservation share the preview bounds below.
 HTML, SVG and JavaScript are retained with a notice and are never loaded into a
@@ -137,8 +163,8 @@ selected interpreter or kernel closes the previous session. Module and project S
 **Stop** cancels queued cells and interrupts the active request. A responsive
 kernel keeps its namespace. Native blocking calls and code that ignores
 interrupts may not return promptly; after five seconds the owned kernel is
-forcibly reset with an explicit status message. The next explicit Run starts a
-fresh namespace. In particular, Windows Python may defer a signal during a long
+forcibly reset with an explicit status message. The next explicit Run starts a fresh owned kernel or reconnects to the chosen
+existing kernel. In particular, Windows Python may defer a signal during a long
 blocking `time.sleep()`; this uses the same bounded-reset behavior.
 
 **Restart kernel** cancels pending work and creates a fresh ready kernel without
@@ -147,7 +173,7 @@ only on an explicit Run or Restart. Restart waits for retired owned processes
 before starting its replacement. Closing, selection changes, Stop and pending
 callbacks are scoped by execution generation, preventing an old worker from
 closing or updating a newer session. These controls do not manage unrelated
-Python processes.
+kernel processes.
 
 ## Cell editing
 

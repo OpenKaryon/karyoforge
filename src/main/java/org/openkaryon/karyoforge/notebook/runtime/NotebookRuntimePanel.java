@@ -27,10 +27,15 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
     private final Map<String, String> paths = new LinkedHashMap<>();
     private final JLabel status = new JLabel();
     private final JButton check = new JButton("Check dependencies");
+    private final JButton chooseInterpreter = new JButton("Choose executable...");
     private final JButton discover = new JButton("Discover local kernels");
+    private final JButton disconnect = new JButton("Use local kernel");
+    private final JLabel serverStatus = new JLabel();
+    private JupyterServerDialog.Selection remote;
     private final JComboBox<NotebookKernelSpec> kernels = new JComboBox<>();
     private List<NotebookKernelSpec> discovered = List.of();
     private NotebookKernelSpec displayedKernel;
+    private String displayedServerUrl;
     private NotebookDependencyCheck pending;
     private long generation;
     private boolean disposed;
@@ -50,14 +55,13 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         var actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(new JLabel("Python:"));
         actions.add(choices);
-        var choose = new JButton("Choose executable...");
-        choose.addActionListener(event -> {
+        chooseInterpreter.addActionListener(event -> {
             var descriptor = new FileChooserDescriptor(true, false, false, false, false, false);
             descriptor.setTitle("Choose Notebook Python Executable");
             VirtualFile selected = FileChooser.chooseFile(descriptor, project, null);
             if (selected != null) select(selected.getPath());
         });
-        actions.add(choose);
+        actions.add(chooseInterpreter);
         actions.add(check);
         check.addActionListener(event -> inspectRuntime(false));
         discover.addActionListener(event -> inspectRuntime(true));
@@ -77,9 +81,36 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         kernelActions.add(new JLabel("Local kernel:"));
         kernelActions.add(kernels);
         kernelActions.add(discover);
+        var connect = new JButton("Connect Jupyter server...");
+        connect.addActionListener(event -> {
+            var dialog = new JupyterServerDialog(project, preferences().serverUrl(file.getUrl()));
+            if (dialog.showAndGet()) {
+                cancel();
+                remote = dialog.selection();
+                preferences().selectServer(file.getUrl(), remote.connection().base().toString());
+                refresh();
+                selectionChanged.run();
+            }
+        });
+        disconnect.addActionListener(event -> {
+            cancel();
+            remote = null;
+            preferences().selectServer(file.getUrl(), "");
+            refresh();
+            selectionChanged.run();
+        });
+        serverStatus.putClientProperty("html.disable", true);
+        serverStatus.getAccessibleContext().setAccessibleName("Notebook Jupyter connection");
+        var serverActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        serverActions.add(connect);
+        serverActions.add(disconnect);
+        serverActions.add(serverStatus);
         add(actions, BorderLayout.NORTH);
         add(kernelActions, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        var details = new JPanel(new BorderLayout());
+        details.add(serverActions, BorderLayout.NORTH);
+        details.add(status, BorderLayout.SOUTH);
+        add(details, BorderLayout.SOUTH);
         refresh();
     }
 
@@ -95,7 +126,8 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
 
     public void refreshSelection() {
         boolean pythonChanged = !java.util.Objects.equals(displayedPath, interpreter().executable());
-        if (pythonChanged || !java.util.Objects.equals(displayedKernel, selectedKernel())) {
+        if (pythonChanged || !java.util.Objects.equals(displayedKernel, selectedKernel())
+                || !java.util.Objects.equals(displayedServerUrl, preferences().serverUrl(file.getUrl()))) {
             cancel();
             if (pythonChanged) discovered = List.of();
             refresh();
@@ -128,14 +160,31 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
             check.setEnabled(interpreter.available());
             discover.setEnabled(interpreter.available());
             updateKernelChoices();
-            status.setText(interpreter.available() ? "Dependencies not checked. Opening this file starts no Python process."
-                    : interpreter.problem());
+            displayedServerUrl = preferences().serverUrl(file.getUrl());
+            boolean useServer = !displayedServerUrl.isEmpty();
+            disconnect.setEnabled(useServer);
+            choices.setEnabled(!useServer);
+            chooseInterpreter.setEnabled(!useServer);
+            check.setEnabled(!useServer && interpreter.available());
+            discover.setEnabled(!useServer && interpreter.available());
+            kernels.setEnabled(!useServer);
+            serverStatus.setText(!useServer ? "" : serverConnection() == null ? "Reconnect to " + preferences().serverUrl(file.getUrl())
+                    : "Server: " + remote.connection().base());
+            status.setText(useServer ? "" : interpreter.available()
+                    ? "Dependencies not checked. Opening this file starts no Python process." : interpreter.problem());
         } finally { refreshing = false; }
     }
 
     public NotebookInterpreter interpreter() { return NotebookInterpreter.resolve(project, file); }
 
     public NotebookKernelSpec selectedKernel() { return preferences().selectedKernel(file.getUrl()); }
+
+    public boolean serverSelected() { return !preferences().serverUrl(file.getUrl()).isEmpty(); }
+    public JupyterConnection serverConnection() {
+        return remote != null && remote.connection().base().toString().equals(preferences().serverUrl(file.getUrl()))
+                ? remote.connection() : null;
+    }
+    public String serverLanguage() { return serverConnection() == null ? "" : remote.language(); }
 
     private NotebookRuntimePreferences preferences() { return project.getService(NotebookRuntimePreferences.class); }
 
@@ -207,5 +256,5 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         pending = null;
     }
 
-    @Override public void dispose() { disposed = true; cancel(); }
+    @Override public void dispose() { disposed = true; remote = null; cancel(); }
 }

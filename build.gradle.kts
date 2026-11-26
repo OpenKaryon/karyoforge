@@ -103,6 +103,9 @@ tasks.test {
     systemProperty("idea.disable.collect.statistics", "true")
     systemProperty("idea.suppress.statistics.report", "true")
     systemProperty("idea.headless.enable.statistics", "false")
+    if (providers.environmentVariable("KARYOFORGE_JUPYTER_TEST_URL").orNull.isNullOrBlank()) {
+        exclude("**/NotebookRemoteServerTest.class")
+    }
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)

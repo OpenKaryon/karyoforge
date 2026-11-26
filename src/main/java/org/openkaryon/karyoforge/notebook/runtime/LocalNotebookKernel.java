@@ -1,6 +1,5 @@
 package org.openkaryon.karyoforge.notebook.runtime;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -23,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /** One owned local kernel and bounded stdio transport. Blocking calls run off the IDE EDT. */
-public final class LocalNotebookKernel implements AutoCloseable {
+public final class LocalNotebookKernel extends NotebookKernelSession {
     private static final int MAX_FRAME = 16 * 1024 * 1024;
     private final Path python;
     private final Path directory;
@@ -37,10 +36,7 @@ public final class LocalNotebookKernel implements AutoCloseable {
     private volatile Path temporary;
     private BufferedWriter writer;
     private volatile String diagnostics = "";
-    private volatile String activeRequest;
-    private final java.util.concurrent.atomic.AtomicReference<InputRequest> currentInput = new java.util.concurrent.atomic.AtomicReference<>();
 
-    public record Execution(JsonArray outputs, Integer count, String status) {}
     private record Identity(ProcessHandle handle, Instant started) {
         Identity(ProcessHandle handle) { this(handle, handle.info().startInstant().orElse(null)); }
         boolean alive() { return started != null && handle.isAlive() && handle.info().startInstant().filter(started::equals).isPresent(); }
@@ -85,90 +81,6 @@ public final class LocalNotebookKernel implements AutoCloseable {
         if (!"ready".equals(ready.get("event").getAsString())) throw new IOException("The local kernel did not become ready.");
     }
 
-    public Execution execute(String code) throws Exception { return execute(code, () -> {}); }
-
-    public Execution execute(String code, Runnable submitted) throws Exception {
-        return execute(code, submitted, ignored -> {}, input -> {
-            throw new IllegalStateException("An input request needs an interactive notebook editor.");
-        });
-    }
-
-    public Execution execute(String code, Runnable submitted,
-                             java.util.function.Consumer<NotebookOutputBuffer> progress,
-                             java.util.function.Consumer<InputRequest> input) throws Exception {
-        String request = UUID.randomUUID().toString();
-        activeRequest = request;
-        var command = new JsonObject();
-        command.addProperty("command", "execute");
-        command.addProperty("request", request);
-        command.addProperty("code", code);
-        var buffer = new NotebookOutputBuffer();
-        long size = 0;
-        int received = 0;
-        try {
-            send(command);
-            submitted.run();
-            progress.accept(buffer);
-            while (true) {
-                JsonObject event = take(null);
-                if (!event.has("request") || !request.equals(event.get("request").getAsString())) throw new IOException("Kernel returned an unrelated execution event.");
-                size += event.toString().length();
-                if (++received > 10_000 || size > 10 * 1024 * 1024) throw new IOException("Kernel output exceeds its execution transport bound.");
-                switch (event.get("event").getAsString()) {
-                    case "output", "display_update", "clear", "count" -> { buffer.accept(event); progress.accept(buffer); }
-                    case "input" -> {
-                        var prompt = new InputRequest(this, request, event.get("inputId").getAsString(),
-                                event.get("prompt").getAsString(), event.get("password").getAsBoolean());
-                        currentInput.set(prompt);
-                        input.accept(prompt);
-                    }
-                    case "done" -> {
-                        var count = event.get("count");
-                        return new Execution(buffer.snapshot().outputs(), count == null || count.isJsonNull() ? null : count.getAsInt(), event.get("status").getAsString());
-                    }
-                    default -> throw new IOException("Unexpected kernel execution event.");
-                }
-            }
-        } finally { activeRequest = null; currentInput.set(null); }
-    }
-
-    public static final class InputRequest {
-        private final LocalNotebookKernel owner;
-        private final String request;
-        private final String id;
-        private final String prompt;
-        private final boolean password;
-
-        private InputRequest(LocalNotebookKernel owner, String request, String id, String prompt, boolean password) {
-            this.owner = owner; this.request = request; this.id = id; this.prompt = prompt; this.password = password;
-        }
-        public String prompt() { return prompt; }
-        public boolean password() { return password; }
-        public boolean isPending() { return !owner.closed && request.equals(owner.activeRequest) && owner.currentInput.get() == this; }
-
-        /** The response travels only to kernel stdin. It is never logged or stored by the bridge. */
-        public boolean reply(char[] value) throws IOException {
-            try {
-                if (value.length > 65_536) throw new IOException("Notebook input exceeds 65,536 characters.");
-                if (!isPending() || !owner.currentInput.compareAndSet(this, null)) return false;
-                var command = new JsonObject();
-                command.addProperty("command", "input");
-                command.addProperty("request", request);
-                command.addProperty("inputId", id);
-                command.addProperty("value", new String(value));
-                owner.send(command);
-                return true;
-            } finally { java.util.Arrays.fill(value, (char) 0); }
-        }
-    }
-
-    public void interrupt() throws IOException {
-        currentInput.set(null);
-        var command = new JsonObject();
-        command.addProperty("command", "interrupt");
-        send(command);
-    }
-
     public void abort() {
         Process owned = process;
         if (owned != null && owned.isAlive()) { observeChildren(); owned.destroyForcibly(); }
@@ -176,7 +88,7 @@ public final class LocalNotebookKernel implements AutoCloseable {
         close();
     }
 
-    private JsonObject take(Duration timeout) throws Exception {
+    @Override protected JsonObject take(Duration timeout) throws Exception {
         long deadline = timeout == null ? Long.MAX_VALUE : System.nanoTime() + timeout.toNanos();
         while (!closed) {
             JsonObject event = events.poll(100, TimeUnit.MILLISECONDS);
@@ -190,7 +102,7 @@ public final class LocalNotebookKernel implements AutoCloseable {
         throw new IOException("The local kernel session was closed.");
     }
 
-    private void send(JsonObject command) throws IOException {
+    @Override protected void send(JsonObject command) throws IOException {
         if (closed) throw new IOException("The local kernel session is closed.");
         command.addProperty("protocol", 1);
         command.addProperty("token", token);
@@ -263,7 +175,6 @@ public final class LocalNotebookKernel implements AutoCloseable {
         synchronized (this) {
             if (closed) return;
             closed = true;
-            currentInput.set(null);
         }
         Thread.ofVirtual().name("notebook-kernel-shutdown").start(() -> {
             try {

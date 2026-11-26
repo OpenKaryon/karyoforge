@@ -17,6 +17,7 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
     public static final String NONE = "<none>";
     private final Map<String, String> paths = new TreeMap<>();
     private final Map<String, NotebookKernelSpec> kernels = new TreeMap<>();
+    private final Map<String, String> serverUrls = new TreeMap<>();
 
     /** Null follows the owning module; NONE explicitly disables execution. */
     public synchronized String selection(String url) { return paths.get(url); }
@@ -35,9 +36,17 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
         else if (NotebookKernelSpec.validName(spec.name())) kernels.put(url, spec);
     }
 
+    public synchronized String serverUrl(String url) { return serverUrls.getOrDefault(url, ""); }
+
+    public synchronized void selectServer(String url, String base) {
+        if (base.isEmpty()) serverUrls.remove(url);
+        else serverUrls.put(url, new JupyterConnection(base, "", null, null, null, null).base().toString());
+    }
+
     @Override public synchronized @NotNull Snapshot getState() {
         var result = new Snapshot();
         result.paths.putAll(paths);
+        result.serverUrls.putAll(serverUrls);
         kernels.forEach((url, spec) -> {
             var value = new StoredKernel();
             value.name = spec.name();
@@ -52,6 +61,11 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
         paths.clear();
         if (state.paths != null) state.paths.forEach((url, path) -> {
             if (url != null && path != null) paths.put(url, path);
+        });
+        serverUrls.clear();
+        if (state.serverUrls != null) state.serverUrls.forEach((url, base) -> {
+            if (url == null || base == null) return;
+            try { selectServer(url, base); } catch (IllegalArgumentException invalid) { /* ignore invalid saved endpoints */ }
         });
         kernels.clear();
         if (state.kernels != null) state.kernels.forEach((url, value) -> {
@@ -70,6 +84,7 @@ public final class NotebookRuntimePreferences implements PersistentStateComponen
     public static final class Snapshot {
         public Map<String, String> paths = new TreeMap<>();
         public Map<String, StoredKernel> kernels = new TreeMap<>();
+        public Map<String, String> serverUrls = new TreeMap<>();
     }
 
     public static final class StoredKernel {

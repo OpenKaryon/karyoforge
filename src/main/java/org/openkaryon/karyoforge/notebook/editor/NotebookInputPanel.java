@@ -1,7 +1,7 @@
 package org.openkaryon.karyoforge.notebook.editor;
 
 import com.intellij.openapi.Disposable;
-import org.openkaryon.karyoforge.notebook.runtime.LocalNotebookKernel;
+import org.openkaryon.karyoforge.notebook.runtime.NotebookKernelSession;
 
 import javax.swing.*;
 import java.awt.BorderLayout;
@@ -13,7 +13,7 @@ final class NotebookInputPanel extends JPanel implements Disposable {
     private final JTextArea prompt = new JTextArea();
     private final JPasswordField value = new JPasswordField(28);
     private final JButton submit = new JButton("Submit input");
-    private LocalNotebookKernel.InputRequest request;
+    private NotebookKernelSession.InputRequest request;
     private final Runnable cancel;
     private boolean disposed;
 
@@ -38,7 +38,7 @@ final class NotebookInputPanel extends JPanel implements Disposable {
         setVisible(false);
     }
 
-    void showRequest(LocalNotebookKernel.InputRequest input) {
+    void showRequest(NotebookKernelSession.InputRequest input) {
         clear();
         if (disposed || !input.isPending()) return;
         request = input;
@@ -53,7 +53,7 @@ final class NotebookInputPanel extends JPanel implements Disposable {
     }
 
     private void submit() {
-        LocalNotebookKernel.InputRequest input = request;
+        NotebookKernelSession.InputRequest input = request;
         if (input == null || !input.isPending()) { clear(); return; }
         char[] response = value.getPassword();
         value.setText("");

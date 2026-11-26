@@ -106,7 +106,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         runAll.addActionListener(event -> execution.runAll());
         stopKernel.addActionListener(event -> execution.stop());
         restartKernel.addActionListener(event -> execution.restart());
-        shutdownKernel.addActionListener(event -> execution.shutdown("Local kernel shut down. Run explicitly to start another kernel."));
+        shutdownKernel.addActionListener(event -> execution.shutdown("Kernel session closed. Run explicitly to open another session."));
         runtime = new org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePanel(project, file);
         Disposer.register(this, runtime);
         var header = new JPanel(new BorderLayout());
@@ -145,10 +145,10 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                     } finally { applyingExecution = false; }
                 }, (id, output) -> { liveOutputs.put(id, output); refreshExecutionView(); },
                 request -> { if (request == null) input.clear(); else input.showRequest(request); },
-                () -> { liveOutputs.clear(); input.clear(); refreshExecutionView(); });
+                () -> { liveOutputs.clear(); input.clear(); refreshExecutionView(); }, runtime::serverConnection, runtime::serverSelected);
         Disposer.register(this, execution);
         runtime.setSelectionChanged(() -> {
-            execution.shutdown("Notebook runtime changed. The previous local kernel was shut down.");
+            execution.shutdown("Notebook runtime changed. The previous kernel session was closed.");
             render();
         });
         reload();
@@ -175,8 +175,9 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
 
     private FileType codeType() {
         var spec = runtime.selectedKernel();
-        if (spec.name().isEmpty()) return PythonFileType.INSTANCE;
-        String extension = switch (spec.language().toLowerCase(java.util.Locale.ROOT)) {
+        if (!runtime.serverSelected() && spec.name().isEmpty()) return PythonFileType.INSTANCE;
+        String language = runtime.serverSelected() ? runtime.serverLanguage() : spec.language();
+        String extension = switch (language.toLowerCase(java.util.Locale.ROOT)) {
             case "python" -> "py";
             case "bash", "sh", "shell" -> "sh";
             case "javascript", "js" -> "js";

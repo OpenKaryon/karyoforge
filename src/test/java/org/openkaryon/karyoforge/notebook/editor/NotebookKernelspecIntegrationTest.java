@@ -116,6 +116,28 @@ public final class NotebookKernelspecIntegrationTest extends BasePlatformTestCas
         }
     }
 
+    public void testReopeningAServerNotebookRequiresAnExplicitConnection() throws Exception {
+        var model = NotebookDocument.create();
+        model.insertCell(0, CellType.CODE, "raise AssertionError('a saved address must not launch a kernel')");
+        var file = myFixture.addFileToProject("remembered-server.ipynb", model.toJson()).getVirtualFile();
+        var preferences = getProject().getService(NotebookRuntimePreferences.class);
+        preferences.select(file.getUrl(), System.getProperty("karyoforge.notebook.python"));
+        preferences.selectServer(file.getUrl(), "https://example.org/lab");
+        var document = FileDocumentManager.getInstance().getDocument(file);
+        String original = document.getText();
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            assertTrue(labels(editor.getComponent()).contains("Reconnect to https://example.org/lab/"));
+            button(editor, "Run cell 1").doClick();
+            assertTrue(labels(editor.getComponent()).contains("Reconnect to the saved Jupyter server"));
+            assertFalse(editor.hasOwnedKernelProcesses());
+            assertEquals(original, document.getText());
+            button(editor, "Use local kernel").doClick();
+            assertTrue(preferences.serverUrl(file.getUrl()).isEmpty());
+            assertFalse(editor.hasOwnedKernelProcesses());
+        } finally { Disposer.dispose(editor); }
+    }
+
     private static Path registerFixture(Path directory, Path python, Path marker) throws Exception {
         var prefix = directory.resolve("helper environment");
         capture(python, directory, "-m", "venv", "--without-pip", prefix.toString());

@@ -7,6 +7,9 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.openkaryon.karyoforge.notebook.model.CellType;
 import org.openkaryon.karyoforge.notebook.model.NotebookDocument;
 import org.openkaryon.karyoforge.notebook.runtime.LocalNotebookKernel;
+import org.openkaryon.karyoforge.notebook.runtime.NotebookKernelSession;
+import org.openkaryon.karyoforge.notebook.runtime.RemoteNotebookKernel;
+import org.openkaryon.karyoforge.notebook.runtime.JupyterConnection;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookDependencyCheck;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookInterpreter;
 import org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePreferences;
@@ -25,10 +28,12 @@ final class NotebookKernelController implements Disposable {
     private final Supplier<NotebookDocument> model;
     private final Consumer<String> status;
     private final Runnable refresh;
-    private final java.util.function.BiPredicate<String, LocalNotebookKernel.Execution> completed;
+    private final java.util.function.BiPredicate<String, NotebookKernelSession.Execution> completed;
     private final BiConsumer<String, org.openkaryon.karyoforge.notebook.runtime.NotebookOutputBuffer.Snapshot> preview;
-    private final Consumer<LocalNotebookKernel.InputRequest> input;
+    private final Consumer<NotebookKernelSession.InputRequest> input;
     private final Runnable clearPreview;
+    private final Supplier<JupyterConnection> server;
+    private final java.util.function.BooleanSupplier serverSelected;
     private final javax.swing.Timer previews;
     private static final class Progress {
         final String id;
@@ -37,13 +42,14 @@ final class NotebookKernelController implements Disposable {
         Progress(String id) { this.id = id; }
     }
     private Progress progress;
-    private volatile LocalNotebookKernel kernel;
+    private volatile NotebookKernelSession kernel;
+    private JupyterConnection kernelServer;
     private volatile NotebookDependencyCheck probe;
     private Path kernelPython;
     private String kernelName;
     private long generation;
     private final java.util.ArrayDeque<Target> queue = new java.util.ArrayDeque<>();
-    private final java.util.List<LocalNotebookKernel> ownedKernels = new java.util.ArrayList<>();
+    private final java.util.List<NotebookKernelSession> ownedKernels = new java.util.ArrayList<>();
     private record Target(String id, String source) {}
     private boolean executing;
     private boolean stopRequested;
@@ -52,9 +58,10 @@ final class NotebookKernelController implements Disposable {
 
     NotebookKernelController(Project project, VirtualFile file, Supplier<NotebookDocument> model,
                              Consumer<String> status, Runnable refresh,
-                             java.util.function.BiPredicate<String, LocalNotebookKernel.Execution> completed,
+                             java.util.function.BiPredicate<String, NotebookKernelSession.Execution> completed,
                              BiConsumer<String, org.openkaryon.karyoforge.notebook.runtime.NotebookOutputBuffer.Snapshot> preview,
-                             Consumer<LocalNotebookKernel.InputRequest> input, Runnable clearPreview) {
+                             Consumer<NotebookKernelSession.InputRequest> input, Runnable clearPreview,
+                             Supplier<JupyterConnection> server, java.util.function.BooleanSupplier serverSelected) {
         this.project = project;
         this.file = file;
         this.model = model;
@@ -64,6 +71,8 @@ final class NotebookKernelController implements Disposable {
         this.preview = preview;
         this.input = input;
         this.clearPreview = clearPreview;
+        this.server = server;
+        this.serverSelected = serverSelected;
         previews = new javax.swing.Timer(200, event -> flushPreview());
     }
 
@@ -79,7 +88,7 @@ final class NotebookKernelController implements Disposable {
     String activeCell() { return busy && progress != null ? progress.id : null; }
 
     boolean isBusy() { return busy; }
-    boolean hasOwnedProcesses() { return ownedKernels.stream().anyMatch(LocalNotebookKernel::hasOwnedProcesses); }
+    boolean hasOwnedProcesses() { return ownedKernels.stream().anyMatch(NotebookKernelSession::hasOwnedProcesses); }
     boolean hasSession() { return kernel != null && !kernel.isClosed(); }
 
     void run(String id) {
@@ -122,21 +131,27 @@ final class NotebookKernelController implements Disposable {
         String source = target.source();
         if (source.length() > 1_000_000) { queue.clear(); status.accept("Cell source exceeds the execution transport bound."); return; }
         String specName = project.getService(NotebookRuntimePreferences.class).selectedKernel(file.getUrl()).name();
+        JupyterConnection remote = server.get();
+        if (remote == null && serverSelected.getAsBoolean()) {
+            queue.clear();
+            status.accept("Reconnect to the saved Jupyter server or choose Use local kernel.");
+            return;
+        }
         boolean registered = !specName.isEmpty();
-        String runtimeLabel = registered ? "local kernel " + specName : "local Python";
+        String runtimeLabel = remote != null ? "the Jupyter server" : registered ? "local kernel " + specName : "local Python";
         var metadata = document.metadata();
         var language = metadata.has("language_info") && metadata.get("language_info").isJsonObject()
                 ? metadata.getAsJsonObject("language_info").get("name") : null;
         var specLanguage = metadata.has("kernelspec") && metadata.get("kernelspec").isJsonObject()
                 ? metadata.getAsJsonObject("kernelspec").get("language") : null;
-        if (!registered && (!pythonLanguage(language) || !pythonLanguage(specLanguage))) {
+        if (remote == null && !registered && (!pythonLanguage(language) || !pythonLanguage(specLanguage))) {
             queue.clear();
             status.accept("This notebook declares a non-Python language. Select a registered local kernel to run it.");
             return;
         }
         var interpreter = NotebookInterpreter.resolve(project, file);
-        if (!interpreter.available()) { queue.clear(); status.accept(interpreter.problem()); return; }
-        if (file.getParent() == null || !file.isInLocalFileSystem()) {
+        if (remote == null && !interpreter.available()) { queue.clear(); status.accept(interpreter.problem()); return; }
+        if (remote == null && (file.getParent() == null || !file.isInLocalFileSystem())) {
             queue.clear();
             status.accept("Kernel execution requires a local notebook directory."); return;
         }
@@ -146,36 +161,40 @@ final class NotebookKernelController implements Disposable {
         previews.start();
         status.accept("Starting " + runtimeLabel + " for the selected cell...");
         refresh.run();
-        LocalNotebookKernel existing = kernel;
-        if (existing != null && (existing.isClosed() || !interpreter.executable().equals(kernelPython)
-                || !specName.equals(kernelName))) {
+        NotebookKernelSession existing = kernel;
+        if (existing != null && (existing.isClosed() || remote != kernelServer
+                || remote == null && (!interpreter.executable().equals(kernelPython) || !specName.equals(kernelName)))) {
             existing.close();
             existing = null;
         }
         ownedKernels.removeIf(owned -> owned.isClosed() && !owned.hasOwnedProcesses());
         var retired = java.util.List.copyOf(ownedKernels);
-        LocalNotebookKernel reusable = existing;
+        NotebookKernelSession reusable = existing;
         var operation = new NotebookDependencyCheck();
         probe = operation;
         Thread.ofVirtual().name("notebook-cell-execution").start(() -> {
-            LocalNotebookKernel session = reusable;
+            NotebookKernelSession session = reusable;
             try {
                 if (session == null) {
                     long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-                    while (retired.stream().anyMatch(LocalNotebookKernel::hasOwnedProcesses)) {
+                    while (retired.stream().anyMatch(NotebookKernelSession::hasOwnedProcesses)) {
                         if (System.nanoTime() > deadline) throw new java.io.IOException("The previous owned kernel has not stopped yet.");
                         Thread.sleep(25);
                     }
-                    var dependencies = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), Duration.ofSeconds(20));
-                    if (!dependencies.ready(registered)) throw new java.io.IOException(dependencies.summary(registered));
-                    var next = new LocalNotebookKernel(interpreter.executable(), Path.of(file.getParent().getPath()), specName);
+                    NotebookKernelSession next;
+                    if (remote == null) {
+                        var dependencies = operation.run(interpreter.executable(), Path.of(file.getParent().getPath()), Duration.ofSeconds(20));
+                        if (!dependencies.ready(registered)) throw new java.io.IOException(dependencies.summary(registered));
+                        next = new LocalNotebookKernel(interpreter.executable(), Path.of(file.getParent().getPath()), specName);
+                    } else next = new RemoteNotebookKernel(remote);
                     session = next;
                     if (!onEdt(() -> {
-                        if (!current(expected, id, source, interpreter.executable(), specName)) return false;
+                        if (!current(expected, id, source, interpreter.executable(), specName, remote)) return false;
                         kernel = next;
                         ownedKernels.add(next);
                         kernelPython = interpreter.executable();
                         kernelName = specName;
+                        kernelServer = remote;
                         return true;
                     })) {
                         next.close(); return;
@@ -185,14 +204,14 @@ final class NotebookKernelController implements Disposable {
                 if (id == null) {
                     onEdt(() -> {
                         if (generation != expected) return false;
-                        status.accept(registered ? "Registered local kernel restarted. No cells were executed."
+                        status.accept(remote != null ? "Jupyter server session ready. No cells were executed." : registered ? "Registered local kernel restarted. No cells were executed."
                                 : "Local Python kernel restarted. No cells were executed.");
                         return true;
                     });
                     return;
                 }
                 if (!onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable(), specName)) { queue.clear(); return false; }
+                    if (!current(expected, id, source, interpreter.executable(), specName, remote)) { queue.clear(); return false; }
                     status.accept("Submitting the selected cell to " + runtimeLabel + "...");
                     return true;
                 })) return;
@@ -202,20 +221,20 @@ final class NotebookKernelController implements Disposable {
                     status.accept("Running the selected cell in " + runtimeLabel + "...");
                     return true;
                 }), visible.buffer::set, prompt -> onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable(), specName) || stopRequested) return false;
+                    if (!current(expected, id, source, interpreter.executable(), specName, remote) || stopRequested) return false;
                     flushPreview();
                     input.accept(prompt);
                     return true;
                 }));
                 onEdt(() -> {
-                    if (!current(expected, id, source, interpreter.executable(), specName)) {
+                    if (!current(expected, id, source, interpreter.executable(), specName, remote)) {
                         queue.clear();
                         status.accept("Cell results were discarded because the source, runtime or document changed.");
                         return false;
                     }
                     boolean saved = completed.test(id, result);
                     if (!saved || !"ok".equals(result.status())) queue.clear();
-                    if (saved && stopRequested) status.accept("Cell stopped. The responsive local kernel keeps its namespace.");
+                    if (saved && stopRequested) status.accept("Cell stopped. The responsive kernel keeps its namespace.");
                     return saved;
                 });
             } catch (Exception failure) {
@@ -241,12 +260,15 @@ final class NotebookKernelController implements Disposable {
         });
     }
 
-    private boolean current(long expected, String id, String source, Path python, String specName) {
+    private boolean current(long expected, String id, String source, Path python, String specName, JupyterConnection remote) {
         if (disposed || project.isDisposed() || generation != expected || !file.isValid() || !file.isWritable()) return false;
-        var selected = NotebookInterpreter.resolve(project, file);
-        if (!selected.available() || !python.equals(selected.executable())
-                || !specName.equals(project.getService(NotebookRuntimePreferences.class).selectedKernel(file.getUrl()).name())) {
-            return false;
+        if (server.get() != remote) return false;
+        if (remote == null) {
+            var selected = NotebookInterpreter.resolve(project, file);
+            if (serverSelected.getAsBoolean() || !selected.available() || !python.equals(selected.executable())
+                    || !specName.equals(project.getService(NotebookRuntimePreferences.class).selectedKernel(file.getUrl()).name())) {
+                return false;
+            }
         }
         var document = model.get();
         if (document == null) return false;
@@ -277,7 +299,7 @@ final class NotebookKernelController implements Disposable {
         queue.clear();
         stopRequested = true;
         input.accept(null);
-        LocalNotebookKernel owned = kernel;
+        NotebookKernelSession owned = kernel;
         if (!executing || owned == null) { shutdown("Kernel startup cancelled."); return; }
         long expected = generation;
         status.accept("Interrupting the running cell...");
@@ -287,7 +309,9 @@ final class NotebookKernelController implements Disposable {
             if (onEdt(() -> {
                 if (generation != expected || !busy || !stopRequested) return false;
                 invalidate();
-                status.accept("The kernel did not stop within five seconds and was reset. Run explicitly to start another kernel.");
+                status.accept(owned instanceof RemoteNotebookKernel
+                        ? "The remote cell did not stop within five seconds. The session was closed. Check the server for any remaining execution."
+                        : "The kernel did not stop within five seconds and was reset. Run explicitly to start another kernel.");
                 refresh.run();
                 return true;
             })) owned.abort();
@@ -326,6 +350,7 @@ final class NotebookKernelController implements Disposable {
         if (operation != null) operation.close();
         for (var owned : ownedKernels) owned.close();
         kernel = null;
+        kernelServer = null;
     }
 
     @Override public void dispose() { disposed = true; invalidate(); }
