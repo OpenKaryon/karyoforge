@@ -101,6 +101,19 @@ Select `org.openkaryon.karyoforge.uitest.CwlEditorUiTest`. The scenario
 checks that the editor requests document symbols from Benten and applies a
 YAML line comment.
 
+For the Julia GUI scenario, build the bundle with a Windows Julia runtime
+and a prepared LanguageServer.jl environment.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PjuliaGuiRuntimeDirectory=C:/path/to/julia" `
+    "-PjuliaServerProject=C:/path/to/server-environment" "-PjuliaDepot=C:/path/to/depot"
+```
+
+Select `org.openkaryon.karyoforge.uitest.JuliaEditorUiTest`. The scenario
+opens a Julia module, verifies that File Structure receives its function
+symbol, and comments the module declaration. The server's writable depot
+lives in the isolated VM run.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell

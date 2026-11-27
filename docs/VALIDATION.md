@@ -119,6 +119,21 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Julia editor acceptance
+
+The Community suite passed 185 native tests with the optional language servers
+enabled. The Julia editor tests checked the TextMate grammar, the native line
+comment action, and the LSP language ID. Julia 1.13.4 with LanguageServer.jl 6.0.1
+returned the exported module function through the registered profile and shut down
+after the fixture closed. Strict plugin verification and Windows headless startup
+passed.
+
+Windows VM run `88905b5b96d6` used portable ZIP SHA-256
+`4a088adcbb24c403ef3ac671c8a470044b981bae52ce8e657efad1393b8c55af`. File Structure received the `area` symbol from
+LanguageServer.jl. The native line-comment action prefixed the Julia module
+declaration with `#`. The run used a 768 MiB IDE heap and a dedicated
+writable Julia depot.
+
 ## CWL editor acceptance
 
 The Community suite passed 182 native tests with the optional language

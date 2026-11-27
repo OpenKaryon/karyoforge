@@ -133,6 +133,28 @@ version. Configure `incl_suffixes` in the project `.fortlsrc` when fortls
 needs to index additional source extensions such as `.f18`, `.pf`, or `.fypp`.
 [fortls configuration options](https://fortls.fortran-lang.org/options.html)
 
+## Julia
+
+Files ending in `.jl` use the bundled Julia TextMate grammar. The editor
+provides syntax highlighting, bracket matching, and line comments.
+
+The optional **Julia** profile runs an installed Julia executable with
+[LanguageServer.jl](https://github.com/julia-vscode/LanguageServer.jl#installation-and-usage).
+Select the executable and enter these four arguments on separate lines.
+
+```text
+--startup-file=no
+--history-file=no
+-e
+using LanguageServer; runserver()
+```
+
+Insert `--project=/absolute/path/to/server-environment` before `-e` when
+LanguageServer.jl is installed in a separate Julia environment. Use the
+profile's environment setting to select `JULIA_DEPOT_PATH` when the server
+packages are installed in a dedicated depot. Open a Julia source file in
+a trusted project to use the server's document outline in Structure.
+
 ## WDL
 
 Files ending in `.wdl` use the bundled TextMate grammar for workflows,
@@ -265,4 +287,16 @@ Benten installed. The fixture verifies YAML parsing, settings, the
 ```sh
 ./gradlew test --tests '*CwlEditorTest' --tests '*BentenIntegrationTest' \
   -PbentenPythonExecutable="/absolute/path/to/python"
+```
+
+Run the Julia editor and real-server tests with an installed Julia
+executable, an environment that contains LanguageServer.jl, and its depot.
+The fixture opens a Julia module, requests its function symbol, and
+checks server shutdown.
+
+```sh
+./gradlew test --tests '*JuliaEditorTest' --tests '*JuliaLanguageServerIntegrationTest' \
+  -PjuliaExecutable="/absolute/path/to/julia" \
+  -PjuliaServerProject="/absolute/path/to/server-environment" \
+  -PjuliaDepot="/absolute/path/to/depot"
 ```

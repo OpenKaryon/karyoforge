@@ -140,6 +140,11 @@ tasks.test {
     systemProperty("karyoforge.phpactor.phar", phpactorPhar)
     systemProperty("karyoforge.phpactor.docker", providers.gradleProperty("phpactorDockerExecutable").orElse("").get())
     systemProperty("karyoforge.phpactor.image", providers.gradleProperty("phpactorDockerImage").orElse("").get())
+    val juliaExecutable = providers.gradleProperty("juliaExecutable").orElse("").get()
+    if (juliaExecutable.isBlank()) exclude("**/JuliaLanguageServerIntegrationTest.class")
+    systemProperty("karyoforge.julia.executable", juliaExecutable)
+    systemProperty("karyoforge.julia.serverProject", providers.gradleProperty("juliaServerProject").orElse("").get())
+    systemProperty("karyoforge.julia.depot", providers.gradleProperty("juliaDepot").orElse("").get())
     val bentenPythonExecutable = providers.gradleProperty("bentenPythonExecutable").orElse("").get()
     if (bentenPythonExecutable.isBlank()) exclude("**/BentenIntegrationTest.class")
     systemProperty("karyoforge.benten.python", bentenPythonExecutable)
@@ -374,11 +379,12 @@ tasks.register<Sync>("uiTestBundle") {
     val fortlsSitePackages = providers.gradleProperty("fortlsGuiSitePackages").orNull
     val wdlServer = providers.gradleProperty("sprocketExecutable").orNull
     val bentenRuntime = providers.gradleProperty("bentenGuiRuntimeDirectory").orNull
+    val juliaRuntime = providers.gradleProperty("juliaGuiRuntimeDirectory").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
     if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
             !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() ||
             !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank() ||
-            !bentenRuntime.isNullOrBlank()) {
+            !bentenRuntime.isNullOrBlank() || !juliaRuntime.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -450,6 +456,29 @@ tasks.register<Sync>("uiTestBundle") {
                 "packaging/**", "packaging-*.dist-info/**")
             exclude("**/__pycache__/**", "**/*.pyc", "**/direct_url.json")
             into("fixtures/fortls")
+        }
+    }
+    if (!juliaRuntime.isNullOrBlank()) {
+        val runtime = file(juliaRuntime)
+        val environment = providers.gradleProperty("juliaServerProject").orNull?.let(::file)
+        val depot = providers.gradleProperty("juliaDepot").orNull?.let(::file)
+        require(runtime.resolve("bin/julia.exe").isFile &&
+                environment?.resolve("Project.toml")?.isFile == true &&
+                environment.resolve("Manifest.toml").isFile &&
+                depot?.resolve("packages/LanguageServer")?.isDirectory == true) {
+            "Provide the Windows Julia runtime, LanguageServer environment and installed depot."
+        }
+        from(runtime) {
+            exclude("share/doc/**", "share/julia/test/**", "share/julia/stdlib/*/*/test/**")
+            into("fixtures/julia/runtime")
+        }
+        from(environment) {
+            include("Project.toml", "Manifest.toml", "LocalPreferences.toml")
+            into("fixtures/julia/server-project")
+        }
+        from(depot) {
+            include("packages/**", "artifacts/**")
+            into("fixtures/julia/depot")
         }
     }
     if (!bentenRuntime.isNullOrBlank()) {

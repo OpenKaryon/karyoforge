@@ -19,6 +19,7 @@ public enum LanguagePack {
             ".f90", ".f95", ".f03", ".f08", ".f18", ".fpp", ".pf", ".fypp", ".f", ".f77", ".for"),
     WDL("wdl", "WDL", "Select the installed Sprocket executable.", ".wdl"),
     CWL("cwl", "CWL", "Select the installed Benten executable or its Python interpreter.", ".cwl"),
+    JULIA("julia", "Julia", "Select the installed Julia executable.", ".jl"),
     M68K("m68k", "Motorola 68k", "Select Node or a compatible Motorola 68k language server.",
             ".m68k", ".68k", ".asm68k"),
     MAKEFILE("makefile", "Makefile", "Select the installed Makefile language server.",

@@ -178,7 +178,7 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
         void run(PsiFile file, LanguageServerWrapper wrapper) throws Exception;
     }
 
-    private static boolean hasSymbol(DocumentSymbol symbol, String name) {
+    protected static boolean hasSymbol(DocumentSymbol symbol, String name) {
         return name.equals(symbol.getName()) || (symbol.getChildren() != null
                 && symbol.getChildren().stream().anyMatch(child -> hasSymbol(child, name)));
     }
