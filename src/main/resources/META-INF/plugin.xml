@@ -66,6 +66,7 @@
         <postStartupActivity implementation="org.openkaryon.karyoforge.settings.RunDefaultsStartup"/>
         <configurationType implementation="org.openkaryon.karyoforge.run.ShellRunType"/>
         <configurationType implementation="org.openkaryon.karyoforge.run.NextflowRunType"/>
+        <configurationType implementation="org.openkaryon.karyoforge.run.SnakemakeRunType"/>
         <programRunner implementation="org.openkaryon.karyoforge.run.ScriptProgramRunner"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.remote.hosts"
                                  displayName="Remote Hosts"

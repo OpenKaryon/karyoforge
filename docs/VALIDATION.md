@@ -119,6 +119,21 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Snakemake workflow run acceptance
+
+The Community suite passed 198 native tests. Snakemake checks covered the
+launcher defaults, saved settings, required workflow paths, and quoted
+arguments passed through the registered runner. The runtime test executed
+an owned workflow with Snakemake 9.27.2 in a Linux container without network
+access and checked its output file. Set `-PsnakemakeRunCommand` to the installed
+launcher command to enable this test. Strict plugin verification and
+Windows headless startup passed.
+
+Windows VM run `d3ad60948c75` used portable ZIP SHA-256 `ad1efe0e93420ecf90158711b6bd10a87e60054d2d555451c43f7e7af5ffa725`. The scenario
+created a Snakemake configuration in the native editor and launched it in
+the Run console. A test launcher checked the resolved Snakefile path,
+one-core option, and the configuration argument containing a space.
+
 ## Nextflow workflow run acceptance
 
 The Community suite passed 195 native tests. It checked Nextflow defaults,

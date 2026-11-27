@@ -67,3 +67,19 @@ forwards the project paths to a POSIX runtime such as WSL.
 The native **Run** tool window displays logs and exit status. **Stop** ends
 the local launcher process and its directly managed child processes. The
 configuration uses the standard project or workspace run configuration storage.
+
+## Snakemake workflows
+
+Choose **KaryoForge Snakemake** in **Run → Edit Configurations** to run a local
+workflow from a trusted project. Defaults use **snakemake**, **Snakefile**,
+the project working directory, and **--cores 1**. Choose an installed launcher
+in **Executable and options** and adjust the core count in **Arguments**.
+
+The IDE passes **--snakefile**, the resolved **Workflow script**, and
+**Arguments** as separate process arguments. Relative workflow paths resolve
+against **Working directory**. Quote launcher paths and arguments containing
+spaces. **Environment variables** controls explicit values and inheritance.
+
+Output and exit status appear in the native **Run** tool window. **Stop**
+terminates the local launcher process and its directly managed child processes.
+Saved configurations use the standard project or workspace storage.

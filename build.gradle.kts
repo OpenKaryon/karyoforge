@@ -168,6 +168,9 @@ tasks.test {
     val nextflowRunCommand = providers.gradleProperty("nextflowRunCommand").orElse("").get()
     if (nextflowRunCommand.isBlank()) exclude("**/NextflowRuntimeIntegrationTest.class")
     systemProperty("karyoforge.nextflow.command", nextflowRunCommand)
+    val snakemakeRunCommand = providers.gradleProperty("snakemakeRunCommand").orElse("").get()
+    if (snakemakeRunCommand.isBlank()) exclude("**/SnakemakeRuntimeIntegrationTest.class")
+    systemProperty("karyoforge.snakemake.command", snakemakeRunCommand)
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)
