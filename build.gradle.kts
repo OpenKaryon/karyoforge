@@ -174,6 +174,9 @@ tasks.test {
     val rScriptCommand = providers.gradleProperty("rScriptCommand").orElse("").get()
     if (rScriptCommand.isBlank()) exclude("**/RScriptRuntimeIntegrationTest.class")
     systemProperty("karyoforge.rscript.command", rScriptCommand)
+    val jupyterRunCommand = providers.gradleProperty("jupyterRunCommand").orElse("").get()
+    if (jupyterRunCommand.isBlank()) exclude("**/JupyterRuntimeIntegrationTest.class")
+    systemProperty("karyoforge.jupyter.command", jupyterRunCommand)
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)

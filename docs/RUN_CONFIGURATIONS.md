@@ -101,3 +101,24 @@ The native **Run** tool window displays output, errors, and exit status.
 **Stop** terminates the local process and its directly managed children.
 Configurations use the standard project or workspace run configuration
 storage.
+
+## JupyterLab servers
+
+Choose **KaryoForge Jupyter** in **Run → Edit Configurations** to start an
+installed JupyterLab server for a trusted project. Defaults use **jupyter**
+and port **8888**. Select the installed launcher in **Executable and options**.
+The IDE adds **lab**, disables automatic browser opening, binds to
+**127.0.0.1**, selects the configured port without retries, and serves the
+selected **Working directory**. An optional notebook path resolves against
+that directory.
+
+**Port** accepts values from 1 to 65535. **Arguments** supplies additional
+JupyterLab or Jupyter Server options, and **Environment variables** controls
+explicit values and inheritance. Jupyter's authentication settings apply.
+The native **Run** console displays the server URL, logs, and exit status.
+**Stop** terminates the local launcher and its directly managed child processes.
+
+To use the running server with native notebook editing, select an existing
+Jupyter Server connection in the notebook controls and supply its URL and
+credentials. Saved launch configurations use standard project or workspace
+storage.

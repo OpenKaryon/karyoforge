@@ -119,6 +119,23 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Jupyter server run acceptance
+
+The Community suite passed 205 native tests. Jupyter checks covered saved
+settings, port validation, optional notebook paths, and server arguments.
+The runtime tests used JupyterLab 4.6.6 on Windows. They verified authenticated
+file access within the selected root, rejection of an unauthenticated
+request, stopping through Run Manager, and failure on an occupied port
+without fallback. Set `-PjupyterRunCommand` to an installed Jupyter launcher to
+enable these tests. Strict plugin verification and Windows headless startup
+passed.
+
+Windows VM run `cc130ac6c7b0` used portable ZIP SHA-256 `a9fd42f0c5fec22b863d7e7548ac701d10ad69b0ff852c2ba9cbc2854910b936`. The scenario
+created a Jupyter configuration in the standard editor, selected a port,
+and launched a test executable in the native Run console. The executable
+checked the selected port, loopback binding, root directory, no-browser
+option, and disabled port retries.
+
 ## R script run acceptance
 
 The Community suite passed 201 native tests. R checks covered launcher

@@ -125,7 +125,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
     }
 }
 
-private class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String) : SettingsEditor<ScriptRunConfiguration>() {
+internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String) : SettingsEditor<ScriptRunConfiguration>() {
     private val command = JBTextField().apply { name = "${fieldPrefix}Command" }
     private val script = JBTextField().apply { name = "${fieldPrefix}Script" }
     private val arguments = JBTextField().apply { name = "${fieldPrefix}Arguments" }
