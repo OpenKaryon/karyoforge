@@ -45,6 +45,9 @@ The IDE adds the optional **Script** and then **Arguments** as individual
 process arguments. A relative script path resolves against **Working
 directory**. With no script, supply explicit options or arguments.
 
+Use the native environment dialog to edit multiline values; line breaks are
+retained when values or inheritance preferences are applied.
+
 **Environment variables** controls explicit values and inheritance from
 the IDE. Output and exit status appear in the native **Run** tool window.
 **Stop** terminates the pipeline process and its child processes. A saved

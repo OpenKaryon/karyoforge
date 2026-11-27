@@ -188,6 +188,7 @@ tasks.test {
     if (sshFixture.isBlank()) {
         exclude("**/SshProtocolIntegrationTest.class")
         exclude("**/SshRuntimeIntegrationTest.class")
+        exclude("**/RemoteToolsRuntimeIntegrationTest.class")
     }
     systemProperty("karyoforge.ssh.fixture", sshFixture)
     val sifHostDirectory = providers.gradleProperty("sifHostDirectory").orElse("").get()

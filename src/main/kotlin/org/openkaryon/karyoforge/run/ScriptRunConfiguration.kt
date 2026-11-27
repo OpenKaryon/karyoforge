@@ -12,7 +12,6 @@ import java.util.concurrent.ConcurrentHashMap
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
-import com.intellij.execution.configuration.EnvironmentVariablesComponent
 import com.intellij.execution.configurations.CommandLineState
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -173,7 +172,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private val script = JBTextField().apply { name = "${fieldPrefix}Script" }
     private val arguments = JBTextField().apply { name = "${fieldPrefix}Arguments" }
     private val workingDirectory = JBTextField().apply { name = "${fieldPrefix}WorkingDirectory" }
-    private val environment = EnvironmentVariablesComponent()
+    private val environment = EnvironmentVariablesEditor()
     private val environmentKind = ComboBox(RunEnvironmentKind.entries.filter { allowRenv || it != RunEnvironmentKind.RENV }.toTypedArray()).apply { name = "runEnvironmentKind" }
     private val environmentPrefix = JBTextField().apply { name = "runEnvironmentPrefix" }
     private val environmentManager = JBTextField().apply { name = "runEnvironmentManager" }

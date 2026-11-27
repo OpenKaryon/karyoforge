@@ -119,6 +119,35 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Remote tools acceptance
+
+The full 295-test native regression passed with no failures, errors or skips.
+Twelve new checks cover the native panel's explicit profile selection,
+directory override retention, removed-profile handling, project trust and
+workflow action registration, plus actual remote commands and interpreter
+probes. Opening, editing and reloading the panel make no network requests;
+an unused loopback listener verifies that boundary.
+
+The Remote console buttons ran through actual pinned-key OpenSSH to the
+owned Linux fixture. Command checks verified empty and literal arguments,
+multiline environment values, separate stdout/stderr, remote-only PATH,
+result files and exit status 7. Python reported its remote installation;
+R reported the independently checked Rscript 4.6.2 installation. Stop and
+console disposal confirmed owned remote cancellation. A deliberately
+hanging interpreter probe was cancelled after its thirty-second allowance.
+
+Two native environment-editor checks preserve LF and CRLF values across
+inheritance changes and retain normal inline editing. This covers the
+shared editor used by the panel and native scientific configurations.
+
+Strict plugin verification, plugin structure validation and standalone
+Windows headless startup passed. Windows VM run `711e93744165` used portable ZIP
+SHA-256 `e796cadd66e37095a229d50d04a756dbb716cd31270b7c45e3123f14a55a1630`. It opened the registered Remote tool window,
+selected a shared host, checked the Python/R defaults and action states,
+and retained an explicit directory while reloading profiles. It did not
+contact the placeholder host; real execution is covered by the native
+checks above. See [Remote tools](REMOTE_HOSTS.md#remote-tools).
+
 ## SSH run acceptance
 
 The full 283-test native regression passed with no failures, errors or skips.

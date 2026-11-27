@@ -26,6 +26,7 @@
                         dynamic="true"/>
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="KaryoForge Remote" anchor="bottom" factoryClass="org.openkaryon.karyoforge.remote.RemoteToolWindowFactory"/>
         <toolWindow id="KaryoForge Databases" anchor="bottom" factoryClass="org.openkaryon.karyoforge.database.ui.DatabasesToolWindowFactory"/>
         <fileType name="KaryoForge Nextflow" language="KaryoForgeNextflow" extensions="nf" fileNames="nextflow.config"
                   implementationClass="org.openkaryon.karyoforge.languages.nextflow.NextflowFileType" fieldName="INSTANCE"/>
@@ -105,6 +106,9 @@
             <add-to-group group-id="ToolsMenu" anchor="before" relative-to-action="org.openkaryon.karyoforge.tools"/>
         </action>
         <group id="org.openkaryon.karyoforge.tools" text="KaryoForge" popup="true">
+            <action id="org.openkaryon.karyoforge.remote.open" text="Open Remote Tools"
+                    description="Open saved SSH hosts, explicit remote commands and interpreter probes"
+                    class="org.openkaryon.karyoforge.remote.OpenRemoteToolsAction"/>
             <action id="org.openkaryon.karyoforge.dag.open" text="Open Pipeline DAG..."
                     description="Open a local directed Graphviz DOT export"
                     class="org.openkaryon.karyoforge.dag.OpenPipelineDagAction"/>

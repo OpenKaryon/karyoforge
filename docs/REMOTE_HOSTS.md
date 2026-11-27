@@ -18,6 +18,47 @@ direct SSH host address, explicit SSH user, absolute OpenSSH executable, and
 separate identity and known-hosts files.
 [PostgreSQL connection details](DATABASES.md#postgresql).
 
+## Remote tools
+
+Open **View → Tool Windows → KaryoForge Remote**, or **Tools → KaryoForge →
+Open Remote Tools**. The same command is available in the workflow palette.
+Opening the panel, choosing a profile and reloading the saved list are local
+operations. A host must be selected explicitly; removing it leaves the
+selection empty rather than choosing another destination.
+
+Choose **Saved SSH host** and keep its remote directory or enter an explicit
+absolute POSIX override. **Configure hosts** edits the shared settings.
+**Reload profiles** retains an override for the same profile ID. Choosing a
+different host fills that host's default directory. Files and installed tools
+must already exist on the selected host.
+
+**Run SSH** executes **Command and arguments** without an implicit shell.
+Quote paths and arguments containing spaces; an empty quoted argument is kept.
+Shell punctuation remains literal data. To run a shell program, select the
+shell explicitly and provide its **-c** argument.
+
+**Probe Python** uses **Python command** and reports its executable, version
+and prefix. **Probe R** uses **R command**, adds **--vanilla**, and reports
+the R installation directory and version. Both fields accept an installed
+interpreter and its initial options. Probes do not install interpreters,
+environments or packages. A probe exceeding thirty seconds requests managed
+cancellation; confirming cancellation can take additional time.
+
+The native environment editor applies explicit variables and the remote
+inheritance preference to commands and probes. Use its environment dialog
+for multiline values. Inheritance uses the remote host's environment, not the
+IDE's PATH. Turning it off starts with **PATH=/usr/bin:/bin** plus explicit
+variables. The panel and native scientific run editors retain literal line
+breaks when environment values or inheritance settings are applied.
+
+One command or probe runs in the panel at a time. Its native console displays
+stdout, stderr, the execution receipt and verified exit status. **Stop** and
+project close request cancellation of its owned remote group. Hiding the tool
+window keeps the command available in its console. Failed confirmation is
+reported as unknown remote state. The host prerequisites, identity checks,
+receipt recovery and limits around deliberately detached work are described
+under [SSH targets](RUN_CONFIGURATIONS.md#ssh-targets).
+
 ## Native scientific runs
 
 Choose a shared profile in the **SSH** target of a native Shell, Nextflow,
