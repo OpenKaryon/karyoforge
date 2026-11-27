@@ -25,17 +25,18 @@ class JupyterRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     override fun getConfigurationEditor(): SettingsEditor<ScriptRunConfiguration> = JupyterRunEditor()
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
+    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         require(options.port in 1..65535) { "Jupyter port must be between 1 and 65535." }
+        val address = if (ScriptRunTarget.kind(options) == RunTargetKind.LOCAL) "127.0.0.1" else "0.0.0.0"
         return listOf(
-            "lab", "--no-browser", "--ServerApp.ip=127.0.0.1",
+            "lab", "--no-browser", "--ServerApp.ip=$address",
             "--ServerApp.port=${options.port}", "--ServerApp.port_retries=0", "--ServerApp.root_dir=."
-        ) + listOfNotNull(script?.toString())
+        ) + listOfNotNull(script)
     }
 }
 
 class JupyterRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Jupyter", "Start a local JupyterLab server", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Jupyter", "Start JupyterLab locally or in a container", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

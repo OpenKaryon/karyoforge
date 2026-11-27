@@ -18,14 +18,14 @@ class NextflowRunConfiguration(project: Project, factory: ConfigurationFactory, 
 
     public override fun getOptions(): NextflowRunOptions = super.getOptions() as NextflowRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
+    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose a Nextflow workflow script." }
-        return listOf("run", script.toString())
+        return listOf("run", script)
     }
 }
 
 class NextflowRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Nextflow", "Run a local Nextflow workflow", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Nextflow", "Run a Nextflow workflow locally or in a container", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

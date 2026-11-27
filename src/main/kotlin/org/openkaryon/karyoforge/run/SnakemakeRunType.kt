@@ -18,14 +18,14 @@ class SnakemakeRunConfiguration(project: Project, factory: ConfigurationFactory,
 
     public override fun getOptions(): SnakemakeRunOptions = super.getOptions() as SnakemakeRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
+    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose a Snakemake workflow script." }
-        return listOf("--snakefile", script.toString())
+        return listOf("--snakefile", script)
     }
 }
 
 class SnakemakeRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Snakemake", "Run a local Snakemake workflow", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Snakemake", "Run a Snakemake workflow locally or in a container", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

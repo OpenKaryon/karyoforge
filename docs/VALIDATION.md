@@ -119,6 +119,32 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Container run acceptance
+
+The Community suite passed 254 native tests. Actual Docker 29.9.3 and
+Podman 6.2.1 checks covered mounted project files, literal and empty arguments,
+explicit variables, output streams, nonzero exit status, Stop, immediate
+cancellation, removal of the owned container, and preservation of another
+container. Both engines executed an installed Linux venv and replaced an
+image's deliberately different ENTRYPOINT.
+
+An installed JupyterLab 4.6.6 image served an authenticated API request
+through the configured loopback port and became unavailable after Stop.
+Controlled native process tests covered bounded output, OS exit barriers,
+failed and transient cleanup, ownership refusal, redacted diagnostics,
+and hanging cleanup commands while preserving an unrelated process.
+Saved target fields were checked across all five native configuration types.
+Enable owned-runtime checks with the containerDockerCommand,
+containerDockerImage, containerPodmanCommand, containerPodmanImage, and
+containerJupyterImage Gradle properties. Strict plugin verification and
+Windows headless startup passed.
+
+Windows VM run `a4b0a6197b7a` used portable ZIP SHA-256 `4d16d7a0ba20182655d23d67c6b0ff1f1efff8025711219a2cee8f966cfe5afe`. The GUI selected
+Docker in the native editor, entered an existing image and an owned Python
+engine probe, and verified literal OCI arguments and completion of all owned
+cleanup inspections. This GUI case checks editor and command integration;
+the native cases above exercise the actual container engines.
+
 ## Existing environment discovery acceptance
 
 The Community suite passed 231 native tests. Twelve discovery checks covered

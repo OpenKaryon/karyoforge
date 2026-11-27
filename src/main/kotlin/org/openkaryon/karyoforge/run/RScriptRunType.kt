@@ -21,23 +21,26 @@ class RScriptRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     public override fun getOptions(): RScriptRunOptions = super.getOptions() as RScriptRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
+    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose an R script." }
-        if (options.environmentKind != RunEnvironmentKind.RENV.name) return listOf(script.toString())
+        if (options.environmentKind != RunEnvironmentKind.RENV.name) return listOf(script)
 
         val selected = PathMacroManager.getInstance(project).expandPath(options.environmentPrefix.orEmpty().trim())
         require(selected.isNotBlank()) { "Choose an existing renv project." }
-        val directory = workingDirectory.resolve(selected).normalize()
-        require(Files.isRegularFile(directory.resolve("renv.lock"))) { "Selected renv project has no renv.lock: $directory" }
+        val directory = if (ScriptRunTarget.kind(options) == RunTargetKind.LOCAL) {
+            workingDirectory.resolve(selected).normalize().also {
+                require(Files.isRegularFile(it.resolve("renv.lock"))) { "Selected renv project has no renv.lock: $it" }
+            }.toString()
+        } else ScriptRunTarget.targetPath(selected, workingDirectory)
         val json = Gson()
         val expression = "renv::load(project=" + json.toJson(directory.toString()) +
-            ");source(" + json.toJson(script.toString()) + ",chdir=FALSE)"
+            ");source(" + json.toJson(script) + ",chdir=FALSE)"
         return listOf("--vanilla", "-e", expression)
     }
 }
 
 class RScriptRunType : ConfigurationTypeBase(
-    ID, "KaryoForge R script", "Run a local R script", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge R script", "Run an R script locally or in a container", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

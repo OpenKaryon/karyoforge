@@ -7,7 +7,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.project.Project
 
 class ShellRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Shell pipeline", "Run a local Shell pipeline", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Shell pipeline", "Run a Shell pipeline locally or in a container", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

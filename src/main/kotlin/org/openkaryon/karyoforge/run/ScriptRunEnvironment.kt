@@ -60,6 +60,38 @@ internal object ScriptRunEnvironment {
         return command
     }
 
+    fun applyInContainer(
+        command: GeneralCommandLine, options: ScriptRunOptions, macros: PathMacroManager, work: Path
+    ): GeneralCommandLine {
+        val kind = requireNotNull(RunEnvironmentKind.entries.find { it.name == options.environmentKind }) {
+            "Select a supported run environment."
+        }
+        if (kind == RunEnvironmentKind.LOCAL) return command
+        if (kind == RunEnvironmentKind.RENV) {
+            require(options is RScriptRunOptions) { "A renv project is supported for R script configurations." }
+            return command
+        }
+        val selected = macros.expandPath(options.environmentPrefix.orEmpty().trim())
+        require(selected.isNotBlank()) { "Choose an existing environment prefix in the selected image." }
+        val prefix = ScriptRunTarget.targetPath(selected, work)
+        var argv = listOf(requireNotNull(command.exePath)) + command.parametersList.list
+        if (kind.isCondaFamily()) {
+            val manager = ParametersListUtil.parse(macros.expandPath(options.environmentManager.orEmpty()), false, false, true)
+            require(manager.isNotEmpty() && manager.first().isNotBlank()) { "Enter the environment manager command in the selected image." }
+            argv = manager + listOf("run") + (if (kind == RunEnvironmentKind.CONDA) listOf("--no-capture-output") else emptyList()) +
+                listOf("--prefix", prefix) + argv
+        } else {
+            if (PYTHON_NAME.matches(argv.first().substringAfterLast('/'))) argv = listOf("$prefix/bin/python") + argv.drop(1)
+            argv = listOf("/bin/sh", "-c",
+                "export VIRTUAL_ENV=\"$1\"; export PATH=\"$1/bin:\$PATH\"; shift; exec \"$@\"",
+                "karyoforge-venv", prefix) + argv
+        }
+        command.exePath = argv.first()
+        command.parametersList.clearAll()
+        command.addParameters(argv.drop(1))
+        return command
+    }
+
     private fun applyVenv(command: GeneralCommandLine, options: ScriptRunOptions, prefix: Path): GeneralCommandLine {
         require(Files.isRegularFile(prefix.resolve("pyvenv.cfg"))) { "Selected environment has no pyvenv.cfg: $prefix" }
         val scripts = prefix.resolve("Scripts")

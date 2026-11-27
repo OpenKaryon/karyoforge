@@ -177,6 +177,16 @@ tasks.test {
     val renvLibrary = providers.gradleProperty("renvLibrary").orElse("").get()
     if (rScriptCommand.isBlank() || renvLibrary.isBlank()) exclude("**/RenvRuntimeIntegrationTest.class")
     systemProperty("karyoforge.renv.library", renvLibrary)
+    for (engine in listOf("Docker", "Podman")) {
+        val command = providers.gradleProperty("container" + engine + "Command").orElse("").get()
+        val image = providers.gradleProperty("container" + engine + "Image").orElse("").get()
+        if (command.isBlank() || image.isBlank()) exclude("**/" + engine + "RunIntegrationTest.class")
+        systemProperty("karyoforge.container." + engine.lowercase() + ".command", command)
+        systemProperty("karyoforge.container." + engine.lowercase() + ".image", image)
+    }
+    val containerJupyterImage = providers.gradleProperty("containerJupyterImage").orElse("").get()
+    if (containerJupyterImage.isBlank()) exclude("**/ContainerJupyterIntegrationTest.class")
+    systemProperty("karyoforge.container.jupyter.image", containerJupyterImage)
     val runVenv = providers.gradleProperty("runVenvPrefix").orElse("").get()
     if (runVenv.isBlank()) exclude("**/VenvRuntimeIntegrationTest.class")
     systemProperty("karyoforge.run.venv", runVenv)

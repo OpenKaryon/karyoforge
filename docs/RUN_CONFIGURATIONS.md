@@ -207,3 +207,43 @@ The results chooser requires an explicit selection. Closing it retains the
 current mode and prefix. Choosing a result fills the editor; normal
 **Apply**, **OK**, or **Run** stores the configuration. Discovery does not
 create, install, activate, or automatically choose an environment.
+
+## Docker and Podman targets
+
+The native Shell, Nextflow, Snakemake, R, and Jupyter configurations can use
+a Linux container. Choose **Docker** or **Podman** in **Run target**, enter
+the installed host CLI and optional context arguments in **Container runtime
+command**, and select an **Existing image**. The IDE does not install a
+runtime or pull an image: each launch uses **run --pull=never --rm --init**.
+Projects must be trusted before execution.
+
+The selected host **Working directory** is mounted read/write at
+**/workspace**, which becomes the container working directory. Relative
+script and environment paths resolve under that mount. Absolute host paths
+inside the selected directory map to the corresponding container path.
+Absolute POSIX paths can refer to tools, scripts, or environments already
+in the image. Other host paths outside the mount and mount paths containing
+commas are rejected. The runner replaces the image ENTRYPOINT with the
+configured executable.
+
+Tools, Python venvs, Conda-family prefixes, and renv installations must be
+compatible with Linux and already available in the selected image or mount.
+The configured environment manager runs inside the container. Venv mode uses
+its **bin/python** for Python commands and prepends its executable directory
+through a fixed wrapper whose user-supplied values remain literal arguments.
+Environment discovery is available only for Local targets.
+
+Explicit environment variables are passed by name through the host CLI.
+The parent-environment preference controls inheritance by that CLI; it does
+not forward the entire host environment into the container. Image defaults
+remain in effect for other container variables. Jupyter listens on all
+interfaces inside the container and publishes only the configured port on
+the engine host's loopback interface. Notebook server authentication still
+applies.
+
+Output and exit status use the native Run console. Each launch owns a unique
+container name and ownership label. **Stop** checks that label, stops the
+owned container, and terminates its CLI. CLI exit also triggers bounded
+cleanup retries for creation races. Cleanup checks the label before removal
+and confirms absence; failures are reported in the console. Other containers
+are retained.

@@ -42,6 +42,9 @@ abstract class ScriptRunOptions(defaultCommand: String) : RunConfigurationOption
     var environmentKind by string("LOCAL")
     var environmentPrefix by string()
     var environmentManager by string()
+    var runTarget by string("LOCAL")
+    var containerRuntime by string("docker")
+    var containerImage by string()
 }
 
 abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFactory, name: String) :
@@ -56,7 +59,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
     override fun getConfigurationEditor(): SettingsEditor<ScriptRunConfiguration> =
         ScriptRunEditor(editorFieldPrefix, scriptLabel, this is RScriptRunConfiguration)
 
-    protected abstract fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String>
+    protected abstract fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String>
 
     override fun checkConfiguration() {
         try {
@@ -77,7 +80,8 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
                 if (!TrustedProjects.isProjectTrusted(project)) {
                     throw ExecutionException("Trust this project before starting this configuration.")
                 }
-                return KillableProcessHandler(command).apply {
+                if (command.containerName.isNotEmpty()) return OwnedContainerProcessHandler(command)
+                return KillableProcessHandler(command.command).apply {
                     setShouldDestroyProcessRecursively(true)
                     // Use the native tree kill when console signaling can leave child processes alive.
                     if (SystemInfo.isWindows) setShouldKillProcessSoftly(false)
@@ -86,8 +90,9 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         }
     }
 
-    private fun commandLine(): GeneralCommandLine {
+    private fun commandLine(): ScriptRunPlan {
         val settings = options
+        val local = ScriptRunTarget.kind(settings) == RunTargetKind.LOCAL
         val macros = PathMacroManager.getInstance(project)
         val directory = macros.expandPath(settings.workingDirectory.orEmpty().trim())
         require(directory.isNotBlank() && !directory.contains("\$PROJECT_DIR\$")) { "Choose a working directory." }
@@ -105,12 +110,12 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         val arguments = ParametersListUtil.parse(macros.expandPath(settings.arguments.orEmpty()), false, false, true)
         val entry = macros.expandPath(settings.script.orEmpty().trim())
         val script = entry.takeIf(String::isNotBlank)?.let {
-            work.resolve(it).normalize().also { file ->
+            if (local) work.resolve(it).normalize().also { file ->
                 require(Files.isRegularFile(file)) { "Script file does not exist: $file" }
-            }
+            }.toString() else ScriptRunTarget.targetPath(it, work)
         }
         val program = command.first()
-        val executable = if ('/' in program || (SystemInfo.isWindows && '\\' in program)) {
+        val executable = if (local && ('/' in program || (SystemInfo.isWindows && '\\' in program))) {
             work.resolve(program).normalize().also { file ->
                 require(Files.isRegularFile(file)) { "Executable does not exist: $file" }
             }.toString()
@@ -131,7 +136,9 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
             .withEnvironment(variables)
             .withParentEnvironmentType(if (settings.inheritEnvironment) GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 else GeneralCommandLine.ParentEnvironmentType.NONE)
-        return ScriptRunEnvironment.apply(prepared, settings, macros, work)
+        val activated = if (local) ScriptRunEnvironment.apply(prepared, settings, macros, work)
+            else ScriptRunEnvironment.applyInContainer(prepared, settings, macros, work)
+        return ScriptRunTarget.wrap(activated, settings, macros, work)
     }
 
     private companion object {
@@ -148,6 +155,14 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private val environmentKind = ComboBox(RunEnvironmentKind.entries.filter { allowRenv || it != RunEnvironmentKind.RENV }.toTypedArray()).apply { name = "runEnvironmentKind" }
     private val environmentPrefix = JBTextField().apply { name = "runEnvironmentPrefix" }
     private val environmentManager = JBTextField().apply { name = "runEnvironmentManager" }
+    private val targetKind = ComboBox(RunTargetKind.entries.toTypedArray()).apply { name = "scriptRunTarget" }
+    private val runtimeCommand = JBTextField().apply { name = "scriptContainerRuntime" }
+    private val image = JBTextField().apply { name = "scriptContainerImage" }
+    private val containerPanel = FormBuilder.createFormBuilder()
+        .addLabeledComponent("Container runtime command", runtimeCommand)
+        .addLabeledComponent("Existing image", image)
+        .addComponent(JBLabel("Tools and environments must already exist in the selected image."))
+        .panel
     private val discover = JButton("Find existing environments").apply { name = "findRunEnvironments" }
     private val discoveryStatus = JBLabel().apply { name = "runEnvironmentDiscoveryStatus" }
     private var owner: Project? = null
@@ -159,6 +174,14 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
 
     init {
         discover.addActionListener { discoverEnvironments() }
+        targetKind.addActionListener {
+            ++generation
+            discoveryIndicators.forEach { it.cancel() }
+            discoveryPopup?.cancel()
+            discoveryBusy = false
+            discoveryStatus.text = ""
+            updateEnvironmentFields()
+        }
         environmentKind.addActionListener { updateEnvironmentFields() }
         updateEnvironmentFields()
     }
@@ -172,11 +195,18 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
                 environmentManager.text in setOf("conda", "mamba", "micromamba"))) {
             environmentManager.text = selected!!.name.lowercase(Locale.ROOT)
         }
-        discover.isEnabled = owner != null && !discoveryBusy
+        val target = targetKind.selectedItem as? RunTargetKind
+        containerPanel.isVisible = target != RunTargetKind.LOCAL
+        if (target != null && target != RunTargetKind.LOCAL &&
+            (runtimeCommand.text.isBlank() || runtimeCommand.text in setOf("docker", "podman"))) {
+            runtimeCommand.text = target.name.lowercase(Locale.ROOT)
+        }
+        discover.isEnabled = owner != null && !discoveryBusy && target == RunTargetKind.LOCAL
     }
 
     private fun discoverEnvironments() {
         val project = owner?.takeUnless { it.isDisposed } ?: return
+        if (targetKind.selectedItem != RunTargetKind.LOCAL) return
         if (!TrustedProjects.isProjectTrusted(project)) {
             discoveryStatus.text = "Trust this project before discovering environments."
             return
@@ -272,6 +302,8 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addLabeledComponent("Arguments", arguments)
         .addLabeledComponent("Working directory", workingDirectory)
         .addComponent(environment)
+        .addLabeledComponent("Run target", targetKind)
+        .addComponent(containerPanel)
         .addLabeledComponent("Run environment", environmentKind)
         .addLabeledComponent("Environment prefix", environmentPrefix)
         .addLabeledComponent("Manager command", environmentManager)
@@ -297,6 +329,9 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         environmentKind.selectedItem = RunEnvironmentKind.entries.find { it.name == options.environmentKind }
         environmentPrefix.text = options.environmentPrefix.orEmpty()
         environmentManager.text = options.environmentManager.orEmpty()
+        targetKind.selectedItem = RunTargetKind.entries.find { it.name == options.runTarget }
+        runtimeCommand.text = options.containerRuntime.orEmpty()
+        image.text = options.containerImage.orEmpty()
         updateEnvironmentFields()
     }
 
@@ -304,6 +339,10 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         val selected = environmentKind.selectedItem as? RunEnvironmentKind
             ?: throw ConfigurationException("Select a supported run environment.")
         configuration.options.apply {
+            runTarget = (targetKind.selectedItem as? RunTargetKind
+                ?: throw ConfigurationException("Select a supported run target.")).name
+            containerRuntime = runtimeCommand.text
+            containerImage = image.text
             this.environmentKind = selected.name
             this.environmentPrefix = this@ScriptRunEditor.environmentPrefix.text
             this.environmentManager = this@ScriptRunEditor.environmentManager.text
