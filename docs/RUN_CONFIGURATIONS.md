@@ -144,3 +144,20 @@ to Local retains the manager and prefix fields for later use. The IDE uses
 the selected existing environment without creating or modifying it.
 Restrictions imposed by the installed manager still apply, including
 restrictions on environment names and paths.
+
+## R renv projects
+
+In a **KaryoForge R script** configuration, choose **R renv project** in
+**Run environment**. Set **Environment prefix** to an existing project
+directory containing **renv.lock**. A relative project directory resolves
+against **Working directory**. Install renv into a library visible to the
+selected Rscript before using this mode.
+
+The runner adds **--vanilla** and loads the selected project through the
+installed **renv::load(project=...)** function before sourcing the script
+with **chdir=FALSE**. Script arguments are passed after the expression.
+Project and script paths are escaped as R string literals. Loading a project
+can initialize its library and cache according to renv settings.
+
+**Manager command** is disabled for this mode. The selected project and
+mode are saved with the native run configuration.

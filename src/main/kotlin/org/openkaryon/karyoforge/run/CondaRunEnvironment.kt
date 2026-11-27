@@ -8,7 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 internal enum class RunEnvironmentKind(private val label: String) {
-    LOCAL("Local"), CONDA("Conda"), MAMBA("Mamba"), MICROMAMBA("Micromamba");
+    LOCAL("Local"), CONDA("Conda"), MAMBA("Mamba"), MICROMAMBA("Micromamba"), RENV("R renv project");
 
     override fun toString(): String = label
 }
@@ -23,6 +23,10 @@ internal object CondaRunEnvironment {
         val kind = RunEnvironmentKind.entries.find { it.name == options.environmentKind }
         requireNotNull(kind) { "Select a supported run environment." }
         if (kind == RunEnvironmentKind.LOCAL) return command
+        if (kind == RunEnvironmentKind.RENV) {
+            require(options is RScriptRunOptions) { "A renv project is supported for R script configurations." }
+            return command
+        }
 
         val prefixText = macros.expandPath(options.environmentPrefix.orEmpty().trim())
         require(prefixText.isNotBlank()) { "Choose an existing environment prefix." }

@@ -46,9 +46,9 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
     public override fun getOptions(): ScriptRunOptions = super.getOptions() as ScriptRunOptions
 
     override fun getConfigurationEditor(): SettingsEditor<ScriptRunConfiguration> =
-        ScriptRunEditor(editorFieldPrefix, scriptLabel)
+        ScriptRunEditor(editorFieldPrefix, scriptLabel, this is RScriptRunConfiguration)
 
-    protected abstract fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String>
+    protected abstract fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String>
 
     override fun checkConfiguration() {
         try {
@@ -109,7 +109,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         } else {
             program
         }
-        val argv = command.drop(1) + entryArguments(script, arguments.isNotEmpty() || command.size > 1) + arguments
+        val argv = command.drop(1) + entryArguments(script, arguments.isNotEmpty() || command.size > 1, work) + arguments
         require('\u0000' !in executable && argv.none { '\u0000' in it }) { "Command arguments cannot contain NUL." }
         val variables = settings.environment.toMap()
         for ((name, value) in variables) {
@@ -131,13 +131,13 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
     }
 }
 
-internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String) : SettingsEditor<ScriptRunConfiguration>() {
+internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String, allowRenv: Boolean = false) : SettingsEditor<ScriptRunConfiguration>() {
     private val command = JBTextField().apply { name = "${fieldPrefix}Command" }
     private val script = JBTextField().apply { name = "${fieldPrefix}Script" }
     private val arguments = JBTextField().apply { name = "${fieldPrefix}Arguments" }
     private val workingDirectory = JBTextField().apply { name = "${fieldPrefix}WorkingDirectory" }
     private val environment = EnvironmentVariablesComponent()
-    private val environmentKind = ComboBox(RunEnvironmentKind.entries.toTypedArray()).apply { name = "runEnvironmentKind" }
+    private val environmentKind = ComboBox(RunEnvironmentKind.entries.filter { allowRenv || it != RunEnvironmentKind.RENV }.toTypedArray()).apply { name = "runEnvironmentKind" }
     private val environmentPrefix = JBTextField().apply { name = "runEnvironmentPrefix" }
     private val environmentManager = JBTextField().apply { name = "runEnvironmentManager" }
 
@@ -149,7 +149,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private fun updateEnvironmentFields() {
         val managed = environmentKind.selectedItem != RunEnvironmentKind.LOCAL
         environmentPrefix.isEnabled = managed
-        environmentManager.isEnabled = managed
+        environmentManager.isEnabled = managed && environmentKind.selectedItem != RunEnvironmentKind.RENV
     }
 
     override fun createEditor() = FormBuilder.createFormBuilder()

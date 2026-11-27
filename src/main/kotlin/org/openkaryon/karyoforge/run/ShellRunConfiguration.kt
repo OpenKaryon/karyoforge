@@ -14,7 +14,7 @@ class ShellRunConfiguration(project: Project, factory: ConfigurationFactory, nam
 
     public override fun getOptions(): ShellRunOptions = super.getOptions() as ShellRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String> {
+    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         require(script != null || hasExplicitArguments) { "Choose a script or enter explicit command arguments." }
         return listOfNotNull(script?.toString())
     }

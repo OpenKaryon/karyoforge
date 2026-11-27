@@ -1,10 +1,13 @@
 package org.openkaryon.karyoforge.run
 
+import com.google.gson.Gson
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationTypeBase
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.project.Project
+import java.nio.file.Files
 import java.nio.file.Path
 
 class RScriptRunOptions : ScriptRunOptions("Rscript")
@@ -18,9 +21,18 @@ class RScriptRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     public override fun getOptions(): RScriptRunOptions = super.getOptions() as RScriptRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String> {
+    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose an R script." }
-        return listOf(script.toString())
+        if (options.environmentKind != RunEnvironmentKind.RENV.name) return listOf(script.toString())
+
+        val selected = PathMacroManager.getInstance(project).expandPath(options.environmentPrefix.orEmpty().trim())
+        require(selected.isNotBlank()) { "Choose an existing renv project." }
+        val directory = workingDirectory.resolve(selected).normalize()
+        require(Files.isRegularFile(directory.resolve("renv.lock"))) { "Selected renv project has no renv.lock: $directory" }
+        val json = Gson()
+        val expression = "renv::load(project=" + json.toJson(directory.toString()) +
+            ");source(" + json.toJson(script.toString()) + ",chdir=FALSE)"
+        return listOf("--vanilla", "-e", expression)
     }
 }
 

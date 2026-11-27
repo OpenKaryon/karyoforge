@@ -18,7 +18,7 @@ class SnakemakeRunConfiguration(project: Project, factory: ConfigurationFactory,
 
     public override fun getOptions(): SnakemakeRunOptions = super.getOptions() as SnakemakeRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String> {
+    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose a Snakemake workflow script." }
         return listOf("--snakefile", script.toString())
     }

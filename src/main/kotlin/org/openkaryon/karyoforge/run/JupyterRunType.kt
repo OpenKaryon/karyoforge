@@ -25,7 +25,7 @@ class JupyterRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     override fun getConfigurationEditor(): SettingsEditor<ScriptRunConfiguration> = JupyterRunEditor()
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String> {
+    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         require(options.port in 1..65535) { "Jupyter port must be between 1 and 65535." }
         return listOf(
             "lab", "--no-browser", "--ServerApp.ip=127.0.0.1",

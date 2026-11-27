@@ -119,6 +119,23 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## R renv run acceptance
+
+The Community suite passed 215 native tests. The renv checks covered saved
+project selection, missing lockfiles, rejection in non-R configurations,
+and escaped paths containing spaces and apostrophes. Rscript 4.6.2 with
+renv 1.3.1 loaded the selected project and its library, preserved the
+configured working directory, bypassed the workspace startup profile,
+and received quoted and empty arguments. Enable the runtime test with
+-PrScriptCommand and -PrenvLibrary pointing to an installed Rscript
+launcher and a library containing renv. Strict plugin verification and
+Windows headless startup passed.
+
+Windows VM run `397842f65148` used portable ZIP SHA-256 `b68ab5727ef56ae5bd8c217a6b2bfd1308dbf975110471ef55d6a214cbacfeb9`. The native
+R configuration editor selected the renv project and disabled the manager
+command field. A test executable checked the generated R expression,
+escaped project and script paths, and literal script arguments.
+
 ## Conda environment run acceptance
 
 The native checks covered 211 tests. The environment tests covered settings persistence,

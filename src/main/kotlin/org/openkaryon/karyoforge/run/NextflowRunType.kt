@@ -18,7 +18,7 @@ class NextflowRunConfiguration(project: Project, factory: ConfigurationFactory, 
 
     public override fun getOptions(): NextflowRunOptions = super.getOptions() as NextflowRunOptions
 
-    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean): List<String> {
+    override fun entryArguments(script: Path?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         requireNotNull(script) { "Choose a Nextflow workflow script." }
         return listOf("run", script.toString())
     }
