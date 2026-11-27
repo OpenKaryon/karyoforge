@@ -177,6 +177,12 @@ tasks.test {
     val jupyterRunCommand = providers.gradleProperty("jupyterRunCommand").orElse("").get()
     if (jupyterRunCommand.isBlank()) exclude("**/JupyterRuntimeIntegrationTest.class")
     systemProperty("karyoforge.jupyter.command", jupyterRunCommand)
+    val condaRunPrefix = providers.gradleProperty("condaRunPrefix").orElse("").get()
+    if (condaRunPrefix.isBlank()) exclude("**/CondaRuntimeIntegrationTest.class")
+    systemProperty("karyoforge.conda.prefix", condaRunPrefix)
+    systemProperty("karyoforge.conda.manager", providers.gradleProperty("condaManagerCommand").orElse("").get())
+    systemProperty("karyoforge.mamba.manager", providers.gradleProperty("mambaManagerCommand").orElse("").get())
+    systemProperty("karyoforge.micromamba.manager", providers.gradleProperty("micromambaManagerCommand").orElse("").get())
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)

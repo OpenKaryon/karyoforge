@@ -36,7 +36,7 @@ class JupyterRunUiTest {
             invokeAction("editRunConfigurations", now = false)
             ui.dialog({ byTitle("Run/Debug Configurations") }) {
                 x { byAccessibleName("Add New Configuration") }.click()
-                ui.accessibleTree { byClass("MyTree") }.clickPath("KaryoForge Jupyter")
+                ui.accessibleTree { byClass("MyTree") }.doubleClickPath("KaryoForge Jupyter")
                 textField { byAttribute("name", "jupyterRunCommand") }.text =
                     "\"" + VmIde.python.toAbsolutePath() + "\" -B \"" + probe.toAbsolutePath() + "\""
                 textField { byAttribute("name", "jupyterRunPort") }.text = "9123"

@@ -1,5 +1,7 @@
 package org.openkaryon.karyoforge.run
 
+import com.intellij.openapi.ui.ComboBox
+import com.intellij.openapi.options.ConfigurationException
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.configuration.EnvironmentVariablesComponent
@@ -29,6 +31,9 @@ abstract class ScriptRunOptions(defaultCommand: String) : RunConfigurationOption
     var workingDirectory by string("\$PROJECT_DIR\$")
     var environment by linkedMap<String, String>()
     var inheritEnvironment by property(true)
+    var environmentKind by string("LOCAL")
+    var environmentPrefix by string()
+    var environmentManager by string()
 }
 
 abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFactory, name: String) :
@@ -112,12 +117,13 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
             require('\u0000' !in value) { "Environment variable values cannot contain NUL." }
         }
 
-        return GeneralCommandLine(executable)
+        val prepared = GeneralCommandLine(executable)
             .withParameters(argv)
             .withWorkingDirectory(work)
             .withEnvironment(variables)
             .withParentEnvironmentType(if (settings.inheritEnvironment) GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 else GeneralCommandLine.ParentEnvironmentType.NONE)
+        return CondaRunEnvironment.apply(prepared, settings, macros, work)
     }
 
     private companion object {
@@ -131,6 +137,20 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private val arguments = JBTextField().apply { name = "${fieldPrefix}Arguments" }
     private val workingDirectory = JBTextField().apply { name = "${fieldPrefix}WorkingDirectory" }
     private val environment = EnvironmentVariablesComponent()
+    private val environmentKind = ComboBox(RunEnvironmentKind.entries.toTypedArray()).apply { name = "runEnvironmentKind" }
+    private val environmentPrefix = JBTextField().apply { name = "runEnvironmentPrefix" }
+    private val environmentManager = JBTextField().apply { name = "runEnvironmentManager" }
+
+    init {
+        environmentKind.addActionListener { updateEnvironmentFields() }
+        updateEnvironmentFields()
+    }
+
+    private fun updateEnvironmentFields() {
+        val managed = environmentKind.selectedItem != RunEnvironmentKind.LOCAL
+        environmentPrefix.isEnabled = managed
+        environmentManager.isEnabled = managed
+    }
 
     override fun createEditor() = FormBuilder.createFormBuilder()
         .addLabeledComponent("Executable and options", command)
@@ -138,6 +158,9 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addLabeledComponent("Arguments", arguments)
         .addLabeledComponent("Working directory", workingDirectory)
         .addComponent(environment)
+        .addLabeledComponent("Run environment", environmentKind)
+        .addLabeledComponent("Environment prefix", environmentPrefix)
+        .addLabeledComponent("Manager command", environmentManager)
         .panel
 
     override fun resetEditorFrom(configuration: ScriptRunConfiguration) {
@@ -148,10 +171,19 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         workingDirectory.text = options.workingDirectory.orEmpty()
         environment.envs = options.environment
         environment.isPassParentEnvs = options.inheritEnvironment
+        environmentKind.selectedItem = RunEnvironmentKind.entries.find { it.name == options.environmentKind }
+        environmentPrefix.text = options.environmentPrefix.orEmpty()
+        environmentManager.text = options.environmentManager.orEmpty()
+        updateEnvironmentFields()
     }
 
     override fun applyEditorTo(configuration: ScriptRunConfiguration) {
+        val selected = environmentKind.selectedItem as? RunEnvironmentKind
+            ?: throw ConfigurationException("Select a supported run environment.")
         configuration.options.apply {
+            this.environmentKind = selected.name
+            this.environmentPrefix = this@ScriptRunEditor.environmentPrefix.text
+            this.environmentManager = this@ScriptRunEditor.environmentManager.text
             this.command = this@ScriptRunEditor.command.text
             this.script = this@ScriptRunEditor.script.text
             this.arguments = this@ScriptRunEditor.arguments.text

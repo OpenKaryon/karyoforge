@@ -122,3 +122,25 @@ To use the running server with native notebook editing, select an existing
 Jupyter Server connection in the notebook controls and supply its URL and
 credentials. Saved launch configurations use standard project or workspace
 storage.
+
+## Conda, Mamba, and Micromamba environments
+
+The native Shell, Nextflow, Snakemake, R, and Jupyter configurations support
+an existing Conda-family environment. Select its manager in **Run environment**,
+enter the existing **Environment prefix**, and provide the installed manager
+and its initial options in **Manager command**. The prefix must contain
+**conda-meta**. Relative prefixes resolve against **Working directory** and
+project path macros are expanded.
+
+The IDE invokes the manager with **run --prefix**, followed by the configured
+tool and its arguments. Conda also receives **--no-capture-output** so its
+output appears in the Run console. The selected manager activates the
+environment for that invocation. Explicit environment variables and parent
+environment inheritance are passed to the manager.
+
+**Local** runs the configured executable directly. Existing configurations
+default to Local when they contain no environment selection. Switching back
+to Local retains the manager and prefix fields for later use. The IDE uses
+the selected existing environment without creating or modifying it.
+Restrictions imposed by the installed manager still apply, including
+restrictions on environment names and paths.

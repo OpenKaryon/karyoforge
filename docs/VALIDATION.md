@@ -119,6 +119,26 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Conda environment run acceptance
+
+The native checks covered 211 tests. The environment tests covered settings persistence,
+legacy configurations defaulting to Local, invalid prefixes and managers,
+and structured arguments for Conda, Mamba, and Micromamba. Runtime tests used
+Conda 26.9.4, Mamba 2.9.0, and Micromamba 2.10.0 with an explicitly created
+empty environment. Each manager provided the selected CONDA_PREFIX, preserved
+a quoted and an empty argument, displayed both output streams, and reported
+the child process exit code. Enable the tests with -PcondaRunPrefix and the
+-PcondaManagerCommand, -PmambaManagerCommand, and -PmicromambaManagerCommand
+launcher commands. Strict plugin verification and Windows headless startup
+passed. The full run encountered an asynchronous Docker container cleanup
+race in the existing PHP fixture. Its isolated rerun passed.
+
+Windows VM runs `8ecae3530345` and `2b1d9c0d4170` used portable ZIP SHA-256
+`f91e2a1b9338725628decb077564d7ccc185a7b4eb36b9dc3ceedd8ce55bc8a0`. The environment scenario selected Conda in the native editor
+and ran through a test manager that checked the prefix and forwarded
+arguments. The Jupyter scenario checked its port field and native launch
+after the shared editor gained environment settings.
+
 ## Jupyter server run acceptance
 
 The Community suite passed 205 native tests. Jupyter checks covered saved
