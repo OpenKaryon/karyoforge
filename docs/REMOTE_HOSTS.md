@@ -73,3 +73,5 @@ trusted host keys on a Linux destination. Its managed process group and
 execution receipts support native output, exit status and cancellation.
 See [SSH run targets](RUN_CONFIGURATIONS.md#ssh-targets) for path mapping,
 environment handling, host requirements and recovery limits.
+
+See [Local remote acceptance runtime](REMOTE_TESTING.md) for the owned Docker fixture and Make commands.

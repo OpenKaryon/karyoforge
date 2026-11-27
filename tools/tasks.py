@@ -34,6 +34,9 @@ HELP = """KaryoForge local commands:
   make gui-bundle               Compile and bundle the VM-only GUI suite; no local GUI launch
   make test-gui                 Run on explicit KARYOFORGE_UI_HOST/USER/KEY VM settings
   make test-ide                 Gradle IDE integration tests
+  make remote-runtime ACTION=build|start|status|smoke|stop
+                                Own one loopback SSH/Python/R/Slurm test fixture
+  make test-remote              Build a disposable real scheduler and run native remote checks
   make test-database SQLITE_DRIVER="/path/to/sqlite-jdbc.jar"
                                 Real SQLite tests with an explicit local JAR
   make test-postgresql POSTGRES_DRIVER="/path/to/postgresql.jar"

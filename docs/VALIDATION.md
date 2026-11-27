@@ -119,6 +119,28 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Remote runtime acceptance
+
+The public runtime recipe built and started real OpenSSH, Python 3.11.2,
+Rscript 4.2.2 Patched and Slurm 22.05.8 in two independently owned loopback
+Docker fixtures. Slurm ran without SlurmDBD. Runtime checks verified separate
+stdout/stderr logs, decoded command exit status 7, rejection of the wrong pinned SSH key,
+and cancellation of one selected job while another remained running.
+
+The disposable runner passed all 34 selected native remote checks with no
+failures, errors or skips, then removed its own container. The independently
+started persistent fixture remained available. Native coverage includes the
+registered scientific SSH runner, shared profile handling, actual Python/R
+probes, venv selection, literals, Stop, deadlines and lifecycle cancellation.
+Product sources retain the acceptance recorded under Remote tools below.
+
+All 67 development-tool tests passed. Nine fixture boundary checks cover
+unrecognized directories, exact container ownership, foreign-container
+retention, OS lock lifetime, key hardlinks, ignored key storage, loopback-only
+port bindings, public test selection and literal Windows wrapper arguments.
+See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
+and retained local evidence.
+
 ## Remote tools acceptance
 
 The full 295-test native regression passed with no failures, errors or skips.

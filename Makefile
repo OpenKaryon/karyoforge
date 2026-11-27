@@ -7,12 +7,13 @@ PYTHON_EXECUTABLE ?=
 SQLITE_DRIVER ?=
 POSTGRES_DRIVER ?=
 OPENSSH_EXECUTABLE ?=
+ACTION ?= status
 MYSQL_DRIVER ?=
 MARIADB_DRIVER ?=
 DUCKDB_DRIVER ?=
 CLICKHOUSE_DRIVER ?=
 
-.PHONY: test-clickhouse test-duckdb test-mariadb test-mysql test-postgresql test-database notebook-fixtures notebook-runtime test-notebook gui-bundle test-gui help lint test audit check audit-reference audit-reference-check build verify test-ide test-python branding test-branding run dist-windows zip-windows verify-dist-windows package-windows package-linux verify-dist-linux
+.PHONY: remote-runtime test-remote test-clickhouse test-duckdb test-mariadb test-mysql test-postgresql test-database notebook-fixtures notebook-runtime test-notebook gui-bundle test-gui help lint test audit check audit-reference audit-reference-check build verify test-ide test-python branding test-branding run dist-windows zip-windows verify-dist-windows package-windows package-linux verify-dist-linux
 
 help:
 	"$(PYTHON)" tools/tasks.py help
@@ -105,3 +106,9 @@ notebook-runtime:
 
 test-notebook:
 	"$(PYTHON)" tools/tasks.py test-notebook --python-executable "$(PYTHON_EXECUTABLE)"
+
+remote-runtime:
+	"$(PYTHON)" tools/remote_fixture.py --action "$(ACTION)" --openssh "$(OPENSSH_EXECUTABLE)"
+
+test-remote:
+	"$(PYTHON)" tools/remote_fixture.py --action test --openssh "$(OPENSSH_EXECUTABLE)"
