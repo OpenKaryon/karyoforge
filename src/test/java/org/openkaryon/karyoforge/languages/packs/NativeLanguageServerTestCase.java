@@ -183,7 +183,7 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
                 && symbol.getChildren().stream().anyMatch(child -> hasSymbol(child, name)));
     }
 
-    private static boolean reportsDiagnostic(PsiFile file, String name) {
+    protected static boolean reportsDiagnostic(PsiFile file, String name) {
         var diagnostics = new LSPDiagnosticsCollector(file).collect();
         return diagnostics != null && diagnostics.stream().anyMatch(info -> info.getDescription() != null
                 && info.getDescription().contains(name));

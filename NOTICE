@@ -36,6 +36,12 @@ Programming Language. Their MIT license ships beside the grammar resources.
 The source revision for both grammars is available at
 https://github.com/fortran-lang/vscode-fortran-support/tree/1c8b212318a7c9e000f2e937df18bab1953ff365/syntaxes
 
+The bundled Haskell TextMate grammar and editor configuration originate in
+haskell/vscode-haskell-syntax-highlighting at revision 9bd1931ddc2c12b9efc859f113851ed84dd45c32.
+Copyright (c) 2017 Justus Adam. The BSD 3-Clause license ships beside
+the grammar resources. The grammar was converted from YAML to JSON.
+https://github.com/haskell/vscode-haskell-syntax-highlighting/blob/9bd1931ddc2c12b9efc859f113851ed84dd45c32/syntaxes/haskell.YAML-tmLanguage
+
 The bundled WDL TextMate grammar and editor configuration originate in
 stjude-rust-labs/sprocket-vscode at revision 11846be05c9e1558d664b466c5761ba38438f305.
 Copyright (c) 2023-Present St. Jude Children's Research Hospital.

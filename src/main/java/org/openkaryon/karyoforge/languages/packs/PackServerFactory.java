@@ -95,6 +95,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         }
     }
 
+    public static final class Haskell extends PackServerFactory {
+        public Haskell() {
+            super(LanguagePack.HASKELL);
+        }
+    }
+
     public static final class Julia extends PackServerFactory {
         public Julia() {
             super(LanguagePack.JULIA);

@@ -39,6 +39,10 @@
         <fileNamePatternMapping patterns="*.f90;*.F90;*.f95;*.F95;*.f03;*.F03;*.f08;*.F08;*.f18;*.F18;*.fpp;*.FPP;*.pf;*.PF;*.fypp;*.FYPP;*.f;*.F;*.f77;*.F77;*.for;*.FOR"
                                 languageId="fortran" serverId="org.openkaryon.karyoforge.pack.fortran"
                                 documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Fortran"/>
+        <server id="org.openkaryon.karyoforge.pack.haskell" name="KaryoForge Haskell"
+                factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Haskell"/>
+        <fileNamePatternMapping patterns="*.hs;*.hsig;*.hs-boot" languageId="haskell" serverId="org.openkaryon.karyoforge.pack.haskell"
+                                documentMatcher="org.openkaryon.karyoforge.languages.packs.PackDocumentMatcher$Haskell"/>
         <server id="org.openkaryon.karyoforge.pack.julia" name="KaryoForge Julia"
                 factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Julia"/>
         <fileNamePatternMapping patterns="*.jl" languageId="julia" serverId="org.openkaryon.karyoforge.pack.julia"

@@ -119,6 +119,20 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Haskell editor acceptance
+
+The Community suite passed 188 native tests with the optional language servers
+enabled. The Haskell tests covered the TextMate grammar, native line comments,
+and language recognition for `.hs`, `.hsig`, and `.hs-boot`. Haskell Language
+Server 2.15.0.0 and GHC 9.6.7 provided document symbols, reported an unresolved
+identifier, cleared the diagnostic after an edit, and shut down after the
+fixture closed. Strict plugin verification and Windows headless startup passed.
+
+Windows VM run `05e076fa1fb3` used portable ZIP SHA-256
+`b93ff95350fa918e59fb8a7ac1d9a2db63d07f179a0ebdfa30fc9bdacd47e386`. The Haskell editor displayed the unresolved
+identifier, cleared the diagnostic after a saved repair, and opened the
+imported declaration with Go to Declaration.
+
 ## Julia editor acceptance
 
 The Community suite passed 185 native tests with the optional language servers

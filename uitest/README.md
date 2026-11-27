@@ -101,6 +101,18 @@ Select `org.openkaryon.karyoforge.uitest.CwlEditorUiTest`. The scenario
 checks that the editor requests document symbols from Benten and applies a
 YAML line comment.
 
+For the Haskell GUI scenario, provide a directory containing the Windows
+HLS wrapper and its versioned server binary, plus the matching GHC directory.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PhaskellGuiServerDirectory=C:/path/to/hls" `
+    "-PhaskellGhcDirectory=C:/path/to/ghc"
+```
+
+Select `org.openkaryon.karyoforge.uitest.HaskellEditorUiTest`. The scenario
+repairs a name, checks that the server clears the diagnostic, and jumps to
+an imported Haskell declaration. It uses a local direct cradle.
+
 For the Julia GUI scenario, build the bundle with a Windows Julia runtime
 and a prepared LanguageServer.jl environment.
 

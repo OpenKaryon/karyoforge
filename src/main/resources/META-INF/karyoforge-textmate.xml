@@ -3,5 +3,7 @@
         <textmate.bundleProvider implementation="org.openkaryon.karyoforge.languages.packs.M68kBundleProvider"/>
         <textmate.bundleProvider implementation="org.openkaryon.karyoforge.languages.packs.FortranBundleProvider"/>
         <textmate.bundleProvider implementation="org.openkaryon.karyoforge.languages.packs.WdlBundleProvider"/>
+        <textmate.bundleProvider implementation="org.openkaryon.karyoforge.languages.packs.HaskellBundleProvider"/>
+        <fileTypeOverrider implementation="org.openkaryon.karyoforge.languages.packs.HaskellBundleProvider"/>
     </extensions>
 </idea-plugin>

@@ -7,8 +7,8 @@ and machine-learning workbench based on IntelliJ IDEA Community.
 
 This source snapshot provides native Python editing, run/test/debug support,
 native R editing through an optional R Language plugin, native Nextflow editing,
-Fortran, Julia, WDL, CWL, and Motorola 68k syntax highlighting, optional language servers for
-Nextflow, Go, Rust, C/C++, C#, PHP, Makefile, Fortran, Julia, WDL, CWL, and Motorola 68k,
+Fortran, Haskell, Julia, WDL, CWL, and Motorola 68k syntax highlighting, optional language servers for
+Nextflow, Go, Rust, C/C++, C#, PHP, Makefile, Fortran, Haskell, Julia, WDL, CWL, and Motorola 68k,
 native Python project creation, existing/created local environments,
 requirements and standard project installation, module consoles and terminals,
 explicit module interpreter setup, notebook creation/cell editing with shared

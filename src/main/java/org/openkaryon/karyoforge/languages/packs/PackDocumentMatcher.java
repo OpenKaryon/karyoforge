@@ -31,6 +31,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
         }
     }
 
+    public static final class Haskell extends PackDocumentMatcher {
+        public Haskell() {
+            super(LanguagePack.HASKELL);
+        }
+    }
+
     public static final class Julia extends PackDocumentMatcher {
         public Julia() {
             super(LanguagePack.JULIA);

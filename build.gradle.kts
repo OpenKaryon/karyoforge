@@ -140,6 +140,10 @@ tasks.test {
     systemProperty("karyoforge.phpactor.phar", phpactorPhar)
     systemProperty("karyoforge.phpactor.docker", providers.gradleProperty("phpactorDockerExecutable").orElse("").get())
     systemProperty("karyoforge.phpactor.image", providers.gradleProperty("phpactorDockerImage").orElse("").get())
+    val hlsExecutable = providers.gradleProperty("hlsExecutable").orElse("").get()
+    if (hlsExecutable.isBlank()) exclude("**/HaskellLanguageServerIntegrationTest.class")
+    systemProperty("karyoforge.haskell.executable", hlsExecutable)
+    systemProperty("karyoforge.haskell.ghcDirectory", providers.gradleProperty("haskellGhcDirectory").orElse("").get())
     val juliaExecutable = providers.gradleProperty("juliaExecutable").orElse("").get()
     if (juliaExecutable.isBlank()) exclude("**/JuliaLanguageServerIntegrationTest.class")
     systemProperty("karyoforge.julia.executable", juliaExecutable)
@@ -379,12 +383,13 @@ tasks.register<Sync>("uiTestBundle") {
     val fortlsSitePackages = providers.gradleProperty("fortlsGuiSitePackages").orNull
     val wdlServer = providers.gradleProperty("sprocketExecutable").orNull
     val bentenRuntime = providers.gradleProperty("bentenGuiRuntimeDirectory").orNull
+    val haskellRuntime = providers.gradleProperty("haskellGuiServerDirectory").orNull
     val juliaRuntime = providers.gradleProperty("juliaGuiRuntimeDirectory").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
     if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
             !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() ||
             !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank() ||
-            !bentenRuntime.isNullOrBlank() || !juliaRuntime.isNullOrBlank()) {
+            !bentenRuntime.isNullOrBlank() || !juliaRuntime.isNullOrBlank() || !haskellRuntime.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -456,6 +461,23 @@ tasks.register<Sync>("uiTestBundle") {
                 "packaging/**", "packaging-*.dist-info/**")
             exclude("**/__pycache__/**", "**/*.pyc", "**/direct_url.json")
             into("fixtures/fortls")
+        }
+    }
+    if (!haskellRuntime.isNullOrBlank()) {
+        val server = file(haskellRuntime)
+        val ghc = providers.gradleProperty("haskellGhcDirectory").orNull?.let(::file)
+        require(server.resolve("haskell-language-server-wrapper.exe").isFile &&
+                server.listFiles().orEmpty().any { it.isFile && it.name.matches(Regex("haskell-language-server-[0-9.]+[.]exe")) } &&
+                ghc?.resolve("bin/ghc.exe")?.isFile == true) {
+            "Provide the Windows HLS wrapper, a versioned HLS server and the matching GHC directory."
+        }
+        from(server) {
+            include("haskell-language-server-*.exe", "LICENSE*")
+            into("fixtures/haskell/hls")
+        }
+        from(ghc) {
+            exclude("doc/**", "lib/doc/**")
+            into("fixtures/haskell/ghc")
         }
     }
     if (!juliaRuntime.isNullOrBlank()) {

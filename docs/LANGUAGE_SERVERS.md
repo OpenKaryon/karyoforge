@@ -133,6 +133,23 @@ version. Configure `incl_suffixes` in the project `.fortlsrc` when fortls
 needs to index additional source extensions such as `.f18`, `.pf`, or `.fypp`.
 [fortls configuration options](https://fortls.fortran-lang.org/options.html)
 
+## Haskell
+
+The bundled Haskell TextMate grammar covers `.hs`, `.hsig`, and `.hs-boot`
+files. It supplies syntax highlighting and native comment actions. The IDE
+uses this grammar in place of the platform's Haskell keyword highlighter.
+File type preferences are left as stored.
+
+In the optional **Haskell** profile, select an installed
+`haskell-language-server-wrapper` and enter `--lsp` in **Arguments**.
+Ensure the server process can find the project's compatible GHC on its
+`PATH`. Haskell Language Server uses the project's Cabal, Stack, or
+`hie.yaml` cradle to determine the compiler and options. A working server
+supplies navigation, symbols, and diagnostics. Install the external server
+and matching toolchain using [the HLS installation guide][hls-install].
+
+[hls-install]: https://haskell-language-server.readthedocs.io/en/stable/installation.html
+
 ## Julia
 
 Files ending in `.jl` use the bundled Julia TextMate grammar. The editor
@@ -287,6 +304,16 @@ Benten installed. The fixture verifies YAML parsing, settings, the
 ```sh
 ./gradlew test --tests '*CwlEditorTest' --tests '*BentenIntegrationTest' \
   -PbentenPythonExecutable="/absolute/path/to/python"
+```
+
+Run the Haskell editor and real-server tests with an installed HLS wrapper
+and compatible GHC. The test requests the document outline and checks that
+repairing an unresolved identifier clears the diagnostic.
+
+```sh
+./gradlew test --tests '*HaskellEditorTest' --tests '*HaskellLanguageServerIntegrationTest' \
+  -PhlsExecutable="/absolute/path/to/haskell-language-server-wrapper" \
+  -PhaskellGhcDirectory="/absolute/path/to/ghc"
 ```
 
 Run the Julia editor and real-server tests with an installed Julia

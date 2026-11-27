@@ -1,0 +1,24 @@
+{
+  "name": "karyoforge-haskell",
+  "version": "1.0.0",
+  "displayName": "KaryoForge Haskell",
+  "description": "Haskell grammar from haskell/vscode-haskell-syntax-highlighting 9bd1931.",
+  "license": "BSD-3-Clause",
+  "contributes": {
+    "languages": [
+      {
+        "id": "haskell",
+        "aliases": ["Haskell"],
+        "extensions": [".hs", ".hsig", ".hs-boot"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "haskell",
+        "scopeName": "source.haskell",
+        "path": "./syntaxes/haskell.tmLanguage.json"
+      }
+    ]
+  }
+}
