@@ -45,6 +45,7 @@ abstract class ScriptRunOptions(defaultCommand: String) : RunConfigurationOption
     var runTarget by string("LOCAL")
     var containerRuntime by string("docker")
     var containerImage by string()
+    var linuxWorkingDirectory by string()
 }
 
 abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFactory, name: String) :
@@ -158,9 +159,15 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private val targetKind = ComboBox(RunTargetKind.entries.toTypedArray()).apply { name = "scriptRunTarget" }
     private val runtimeCommand = JBTextField().apply { name = "scriptContainerRuntime" }
     private val image = JBTextField().apply { name = "scriptContainerImage" }
+    private val linuxDirectory = JBTextField().apply { name = "scriptLinuxWorkingDirectory" }
+    private val linuxPanel = FormBuilder.createFormBuilder()
+        .addLabeledComponent("Linux working directory (WSL bridge)", linuxDirectory)
+        .addComponent(JBLabel("Leave empty on native Linux; use an explicit Linux mapping for a bridge."))
+        .panel
     private val containerPanel = FormBuilder.createFormBuilder()
         .addLabeledComponent("Container runtime command", runtimeCommand)
-        .addLabeledComponent("Existing image", image)
+        .addLabeledComponent("Existing image or local SIF", image)
+        .addComponent(linuxPanel)
         .addComponent(JBLabel("Tools and environments must already exist in the selected image."))
         .panel
     private val discover = JButton("Find existing environments").apply { name = "findRunEnvironments" }
@@ -197,8 +204,9 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         }
         val target = targetKind.selectedItem as? RunTargetKind
         containerPanel.isVisible = target != RunTargetKind.LOCAL
+        linuxPanel.isVisible = target?.isSif() == true
         if (target != null && target != RunTargetKind.LOCAL &&
-            (runtimeCommand.text.isBlank() || runtimeCommand.text in setOf("docker", "podman"))) {
+            (runtimeCommand.text.isBlank() || runtimeCommand.text in setOf("docker", "podman", "apptainer", "singularity"))) {
             runtimeCommand.text = target.name.lowercase(Locale.ROOT)
         }
         discover.isEnabled = owner != null && !discoveryBusy && target == RunTargetKind.LOCAL
@@ -332,6 +340,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         targetKind.selectedItem = RunTargetKind.entries.find { it.name == options.runTarget }
         runtimeCommand.text = options.containerRuntime.orEmpty()
         image.text = options.containerImage.orEmpty()
+        linuxDirectory.text = options.linuxWorkingDirectory.orEmpty()
         updateEnvironmentFields()
     }
 
@@ -343,6 +352,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
                 ?: throw ConfigurationException("Select a supported run target.")).name
             containerRuntime = runtimeCommand.text
             containerImage = image.text
+            linuxWorkingDirectory = linuxDirectory.text
             this.environmentKind = selected.name
             this.environmentPrefix = this@ScriptRunEditor.environmentPrefix.text
             this.environmentManager = this@ScriptRunEditor.environmentManager.text

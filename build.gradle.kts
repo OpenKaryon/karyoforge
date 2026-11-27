@@ -184,6 +184,17 @@ tasks.test {
         systemProperty("karyoforge.container." + engine.lowercase() + ".command", command)
         systemProperty("karyoforge.container." + engine.lowercase() + ".image", image)
     }
+    val sifHostDirectory = providers.gradleProperty("sifHostDirectory").orElse("").get()
+    systemProperty("karyoforge.sif.host.directory", sifHostDirectory)
+    for (runtime in listOf("Apptainer", "Singularity")) {
+        val values = listOf("Command", "Image", "LinuxDirectory").map {
+            providers.gradleProperty("sif" + runtime + it).orElse("").get()
+        }
+        if (sifHostDirectory.isBlank() || values.any { it.isBlank() }) exclude("**/" + runtime + "RunIntegrationTest.class")
+        for ((index, field) in listOf("command", "image", "directory").withIndex()) {
+            systemProperty("karyoforge.sif." + runtime.lowercase() + "." + field, values[index])
+        }
+    }
     val containerJupyterImage = providers.gradleProperty("containerJupyterImage").orElse("").get()
     if (containerJupyterImage.isBlank()) exclude("**/ContainerJupyterIntegrationTest.class")
     systemProperty("karyoforge.container.jupyter.image", containerJupyterImage)

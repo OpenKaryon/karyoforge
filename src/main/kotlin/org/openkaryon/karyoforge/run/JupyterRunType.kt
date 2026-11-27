@@ -27,7 +27,7 @@ class JupyterRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
         require(options.port in 1..65535) { "Jupyter port must be between 1 and 65535." }
-        val address = if (ScriptRunTarget.kind(options) == RunTargetKind.LOCAL) "127.0.0.1" else "0.0.0.0"
+        val address = if (ScriptRunTarget.kind(options).isOci()) "0.0.0.0" else "127.0.0.1"
         return listOf(
             "lab", "--no-browser", "--ServerApp.ip=$address",
             "--ServerApp.port=${options.port}", "--ServerApp.port_retries=0", "--ServerApp.root_dir=."

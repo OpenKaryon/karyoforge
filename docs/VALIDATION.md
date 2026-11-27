@@ -119,6 +119,32 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Local SIF run acceptance
+
+A 263-test native regression passed with no failures, errors or skips.
+Nine additional checks on the final SIF environment encoding also passed:
+seven plan, path, persistence and Jupyter network checks, plus actual
+Apptainer 1.5.5 and SingularityCE 4.6.0 executions. The other scientific
+runner sources remained unchanged during that final refinement.
+
+Apptainer ran through an explicit WSL launcher; SingularityCE ran in a
+separate owned Ubuntu fixture. Both used the same existing local SIF
+and checked mounted input/output, empty and literal arguments, separate
+stdout/stderr, and exit status 7. Both ran a value containing commas,
+equals signs, quotes and a newline, and a single value ending in a quote
+through the runtime's no-evaluation CSV environment option. The fixtures
+install runtimes separately; the product does not install or download them.
+Enable these checks with sifHostDirectory and the sifApptainer/sifSingularity
+Command, Image and LinuxDirectory Gradle properties.
+
+Strict plugin verification and standalone Windows headless startup passed.
+Windows VM run `6ab1dc046761` used portable ZIP SHA-256 `80091f7919465f19dca9f07fa06b4364f5a607fb6196d974f240cb2c08d4d643`. Its native
+editor selected Apptainer, entered an explicit Linux mapping and local SIF,
+and delivered the literal command to an owned Python runtime probe.
+Actual SIF engines were exercised by the native cases above. Custom bridge
+processes outside the launcher's process tree are outside this target's
+cancellation guarantee.
+
 ## Container run acceptance
 
 The Community suite passed 254 native tests. Actual Docker 29.9.3 and

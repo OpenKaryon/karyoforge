@@ -9,7 +9,9 @@ import java.nio.file.Path
 import java.util.UUID
 
 internal enum class RunTargetKind(private val label: String) {
-    LOCAL("Local"), DOCKER("Docker"), PODMAN("Podman");
+    LOCAL("Local"), DOCKER("Docker"), PODMAN("Podman"), APPTAINER("Apptainer"), SINGULARITY("Singularity");
+    fun isOci() = this == DOCKER || this == PODMAN
+    fun isSif() = this == APPTAINER || this == SINGULARITY
     override fun toString() = label
 }
 
@@ -36,8 +38,9 @@ internal object ScriptRunTarget {
     }
 
     fun wrap(command: GeneralCommandLine, options: ScriptRunOptions, macros: PathMacroManager, work: Path): ScriptRunPlan {
-        if (kind(options) == RunTargetKind.LOCAL) return ScriptRunPlan(command)
-        require(',' !in work.toString()) { "Container bind paths containing commas are not supported by --mount." }
+        val target = kind(options)
+        if (target == RunTargetKind.LOCAL) return ScriptRunPlan(command)
+        require(!target.isOci() || ',' !in work.toString()) { "Container bind paths containing commas are not supported by --mount." }
         val engine = ParametersListUtil.parse(macros.expandPath(options.containerRuntime.orEmpty()), false, false, true).toMutableList()
         require(engine.isNotEmpty() && engine.first().isNotBlank()) { "Enter the container runtime command." }
         val executable = engine.first()
@@ -48,6 +51,13 @@ internal object ScriptRunTarget {
         }
         val image = macros.expandPath(options.containerImage.orEmpty().trim())
         require(image.isNotBlank() && !image.startsWith("-")) { "Choose an existing container image." }
+        if (target.isSif()) {
+            val argv = engine.drop(1) + SifRunTarget.arguments(command, options, macros, work, image)
+            require(engine.none { '\u0000' in it } && argv.none { '\u0000' in it }) { "Container arguments cannot contain NUL." }
+            return ScriptRunPlan(GeneralCommandLine(engine.first()).withParameters(argv).withWorkingDirectory(work)
+                .withEnvironment(command.environment).withParentEnvironmentType(command.parentEnvironmentType)
+                .withCharset(command.charset))
+        }
         val owner = UUID.randomUUID().toString()
         val name = "karyoforge-$owner"
         val argv = engine.drop(1) + listOf("run", "--rm", "--pull=never", "--init", "--name", name,

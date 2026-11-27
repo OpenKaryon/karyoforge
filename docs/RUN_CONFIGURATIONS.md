@@ -247,3 +247,37 @@ owned container, and terminates its CLI. CLI exit also triggers bounded
 cleanup retries for creation races. Cleanup checks the label before removal
 and confirms absence; failures are reported in the console. Other containers
 are retained.
+
+## Apptainer and Singularity targets
+
+All five native scientific configurations also support **Apptainer** and
+**Singularity**. Choose the installed runtime command and an existing local
+SIF in **Existing image or local SIF**. Download or build images separately;
+image download URIs and running instances are not accepted.
+
+The runner uses **exec --no-eval**, binds the selected directory at
+**/workspace**, and runs the configured executable with literal arguments.
+Explicit variables use the runtime's **--env** option with a CSV record
+that preserves commas, quotes, equals signs and newlines.
+Disabling parent-environment inheritance also adds **--cleanenv**.
+Image-defined environment defaults still apply.
+
+On native Linux, leave **Linux working directory (WSL bridge)** empty to
+use the selected working directory directly. With an explicit bridge such
+as **wsl --distribution Science --exec apptainer**, enter its absolute Linux
+mapping, for example **/mnt/d/project**. The IDE does not infer or create
+that mapping, install WSL, or synchronize files. Bind paths containing
+colons or commas are rejected. A project-relative SIF must already exist
+under the local working directory and maps under the Linux directory;
+otherwise enter the SIF's existing absolute Linux path.
+
+Script and environment paths use the same **/workspace** mapping and
+Linux-image tool requirements as Docker/Podman. Jupyter listens on
+loopback for these targets; no OCI port publishing is added.
+Output and exit status use the native Run console. **Stop** terminates the
+owned launcher process tree. A custom bridge may keep work outside that
+tree; this target does not manage persistent instances or provide a
+remote-session cancellation guarantee.
+
+See the official [Apptainer exec documentation](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
+and [SingularityCE exec documentation](https://docs.sylabs.io/guides/latest/user-guide/cli/singularity_exec.html).
