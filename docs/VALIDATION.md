@@ -119,6 +119,22 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Shell pipeline acceptance
+
+The Community suite passed 192 native tests. The Shell tests covered native
+settings serialization, independent configuration copies, and validation of
+the executable, script, and working directory. The registered runner
+preserved quoted and empty arguments, used the selected directory and
+environment, displayed both output streams, and reported the exit code.
+Stop terminated the owned parent process and its child on Windows. Strict
+plugin verification and Windows headless startup passed.
+
+Windows VM run `299250bab29a` used portable ZIP SHA-256 `b928db7a7915bf102c3085cb668dbc0cc33f56fe8f4dd278a258676fc5c81675`. The native
+Run/Debug Configurations dialog created the Shell configuration, launched an
+owned script from a path containing spaces, and opened its Run console.
+The script received the configured literal arguments and wrote its result
+in the project directory.
+
 ## Haskell editor acceptance
 
 The Community suite passed 188 native tests with the optional language servers

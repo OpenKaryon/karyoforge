@@ -30,3 +30,22 @@ previous limit if its value is still 25. Later manual values are kept.
 
 Saving a temporary configuration makes it permanent and keeps it outside the
 temporary limit.
+
+
+## Shell pipelines
+
+Choose **KaryoForge Shell pipeline** in **Run → Edit Configurations** to run a
+local script or an executable with explicit arguments in a trusted project.
+Defaults use `bash`, `pipeline.sh`, and the project directory. Choose an
+installed executable appropriate for the script. Quote paths and arguments
+that contain spaces.
+
+**Executable and options** supplies the program and its initial options.
+The IDE adds the optional **Script** and then **Arguments** as individual
+process arguments. A relative script path resolves against **Working
+directory**. With no script, supply explicit options or arguments.
+
+**Environment variables** controls explicit values and inheritance from
+the IDE. Output and exit status appear in the native **Run** tool window.
+**Stop** terminates the pipeline process and its child processes. A saved
+pipeline uses the same project or workspace storage as other native configurations.
