@@ -161,3 +161,23 @@ can initialize its library and cache according to renv settings.
 
 **Manager command** is disabled for this mode. The selected project and
 mode are saved with the native run configuration.
+
+## Python virtual environments
+
+Choose **Python venv** in **Run environment** to use an existing environment
+in a native Shell, Nextflow, Snakemake, R, or Jupyter configuration. Set
+**Environment prefix** to the directory containing **pyvenv.cfg** and a
+**Scripts** or **bin** directory. Relative paths resolve against the working
+directory. **Manager command** is disabled for this mode.
+
+The runner sets **VIRTUAL_ENV** and prepends the environment's executable
+directory to **PATH**. Explicit PATH values and the parent-environment
+inheritance preference are respected. Python executable names such as
+**python**, **python3**, and **python3.14** select the environment's Python.
+Other relative launcher names use an installed executable in that environment
+when available.
+
+Snakemake and Jupyter require their named launcher to exist inside the
+selected environment. An explicit Python module command can also use tools
+installed in that environment. Output, stopping, and exit status use the
+native Run console.

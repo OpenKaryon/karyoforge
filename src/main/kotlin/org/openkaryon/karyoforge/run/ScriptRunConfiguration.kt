@@ -123,7 +123,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
             .withEnvironment(variables)
             .withParentEnvironmentType(if (settings.inheritEnvironment) GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 else GeneralCommandLine.ParentEnvironmentType.NONE)
-        return CondaRunEnvironment.apply(prepared, settings, macros, work)
+        return ScriptRunEnvironment.apply(prepared, settings, macros, work)
     }
 
     private companion object {
@@ -149,7 +149,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private fun updateEnvironmentFields() {
         val managed = environmentKind.selectedItem != RunEnvironmentKind.LOCAL
         environmentPrefix.isEnabled = managed
-        environmentManager.isEnabled = managed && environmentKind.selectedItem != RunEnvironmentKind.RENV
+        environmentManager.isEnabled = environmentKind.selectedItem in setOf(RunEnvironmentKind.CONDA, RunEnvironmentKind.MAMBA, RunEnvironmentKind.MICROMAMBA)
     }
 
     override fun createEditor() = FormBuilder.createFormBuilder()

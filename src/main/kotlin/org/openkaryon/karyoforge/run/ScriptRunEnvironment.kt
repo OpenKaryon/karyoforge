@@ -3,17 +3,18 @@ package org.openkaryon.karyoforge.run
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.util.EnvironmentUtil
 import com.intellij.util.execution.ParametersListUtil
 import java.nio.file.Files
 import java.nio.file.Path
 
 internal enum class RunEnvironmentKind(private val label: String) {
-    LOCAL("Local"), CONDA("Conda"), MAMBA("Mamba"), MICROMAMBA("Micromamba"), RENV("R renv project");
+    LOCAL("Local"), VENV("Python venv"), CONDA("Conda"), MAMBA("Mamba"), MICROMAMBA("Micromamba"), RENV("R renv project");
 
     override fun toString(): String = label
 }
 
-internal object CondaRunEnvironment {
+internal object ScriptRunEnvironment {
     fun apply(
         command: GeneralCommandLine,
         options: ScriptRunOptions,
@@ -31,6 +32,7 @@ internal object CondaRunEnvironment {
         val prefixText = macros.expandPath(options.environmentPrefix.orEmpty().trim())
         require(prefixText.isNotBlank()) { "Choose an existing environment prefix." }
         val prefix = workingDirectory.resolve(prefixText).normalize()
+        if (kind == RunEnvironmentKind.VENV) return applyVenv(command, options, prefix)
         require(Files.isDirectory(prefix.resolve("conda-meta"))) {
             "Selected prefix is not an installed Conda environment: $prefix"
         }
@@ -55,4 +57,37 @@ internal object CondaRunEnvironment {
         command.addParameters(wrapper)
         return command
     }
+
+    private fun applyVenv(command: GeneralCommandLine, options: ScriptRunOptions, prefix: Path): GeneralCommandLine {
+        require(Files.isRegularFile(prefix.resolve("pyvenv.cfg"))) { "Selected environment has no pyvenv.cfg: $prefix" }
+        val scripts = prefix.resolve("Scripts")
+        val bin = if (Files.isDirectory(scripts)) scripts else prefix.resolve("bin")
+        require(Files.isDirectory(bin)) { "Selected venv has no Scripts or bin directory: $prefix" }
+
+        val variables = command.environment
+        val pathKey = variables.keys.firstOrNull { it.equals("PATH", ignoreCase = SystemInfo.isWindows) } ?: "PATH"
+        val inherited = if (options.inheritEnvironment) {
+            EnvironmentUtil.getEnvironmentMap().entries.firstOrNull { it.key.equals("PATH", ignoreCase = SystemInfo.isWindows) }?.value.orEmpty()
+        } else ""
+        val previous = variables[pathKey] ?: inherited
+        variables[pathKey] = bin.toString() + java.io.File.pathSeparator + previous
+        variables["VIRTUAL_ENV"] = prefix.toString()
+
+        val program = requireNotNull(command.exePath)
+        val name = Path.of(program).fileName.toString()
+        if (PYTHON_NAME.matches(name)) {
+            val interpreter = listOf(bin.resolve("python.exe"), bin.resolve("python")).firstOrNull { Files.isRegularFile(it) }
+            requireNotNull(interpreter) { "Selected venv has no Python interpreter: $prefix" }
+            command.exePath = interpreter.toString()
+        } else if (!Path.of(program).isAbsolute) {
+            val executable = listOf(bin.resolve(program), bin.resolve("$program.exe")).firstOrNull { Files.isRegularFile(it) }
+            require(executable != null || (options !is JupyterRunOptions && options !is SnakemakeRunOptions)) {
+                "Selected venv does not contain $program; install it explicitly or use the venv's Python module command."
+            }
+            if (executable != null) command.exePath = executable.toString()
+        }
+        return command
+    }
+
+    private val PYTHON_NAME = Regex("python(?:[0-9]+(?:\\.[0-9]+)*)?(?:\\.exe)?", RegexOption.IGNORE_CASE)
 }

@@ -119,6 +119,23 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Python venv run acceptance
+
+The Community suite passed 219 native tests. The venv checks covered saved
+selection, missing pyvenv.cfg or executable directories, missing Python,
+and missing named Jupyter launchers. An installed Python venv confirmed
+interpreter selection, sys.prefix, VIRTUAL_ENV, PATH ordering, explicit
+Path values on Windows, disabled parent-environment inheritance, quoted
+and empty arguments, output streams, and a nonzero exit status. Enable
+the runtime test with -PrunVenvPrefix. Strict plugin verification and
+Windows headless startup passed.
+
+Windows VM run `466f10aa799b` used portable ZIP SHA-256 `34f5b088eb7020f2901ad3c03621ebc23277fc679e63e6a6313b3a29137d9d71`. The scenario
+created an owned venv without pip, selected it through the native run
+editor, and launched its actual Python interpreter. The script verified
+its environment, PATH, and literal arguments before writing its result
+in the project directory.
+
 ## R renv run acceptance
 
 The Community suite passed 215 native tests. The renv checks covered saved
