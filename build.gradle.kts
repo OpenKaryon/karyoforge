@@ -165,6 +165,9 @@ tasks.test {
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orElse("").get()
     if (nextflowServerJar.isBlank()) exclude("**/NextflowServerIntegrationTest.class")
     systemProperty("karyoforge.nextflow.server.jar", nextflowServerJar)
+    val nextflowRunCommand = providers.gradleProperty("nextflowRunCommand").orElse("").get()
+    if (nextflowRunCommand.isBlank()) exclude("**/NextflowRuntimeIntegrationTest.class")
+    systemProperty("karyoforge.nextflow.command", nextflowRunCommand)
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)

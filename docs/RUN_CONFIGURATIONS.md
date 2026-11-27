@@ -49,3 +49,21 @@ directory**. With no script, supply explicit options or arguments.
 the IDE. Output and exit status appear in the native **Run** tool window.
 **Stop** terminates the pipeline process and its child processes. A saved
 pipeline uses the same project or workspace storage as other native configurations.
+
+## Nextflow workflows
+
+Choose **KaryoForge Nextflow** in **Run → Edit Configurations** to run a local
+workflow from a trusted project. The default launcher is **nextflow**, the
+workflow script is **main.nf**, and the working directory is the project
+directory. Set **Executable and options** to the installed launcher and any
+global options if needed. The IDE adds **run**, the resolved workflow script
+path, and the supplied **Arguments** as individual process arguments.
+
+Relative workflow paths resolve against **Working directory**. Quote launcher
+paths and arguments that contain spaces. The selected launcher needs access
+to the working directory and workflow file. On Windows, use a launcher that
+forwards the project paths to a POSIX runtime such as WSL.
+
+The native **Run** tool window displays logs and exit status. **Stop** ends
+the local launcher process and its directly managed child processes. The
+configuration uses the standard project or workspace run configuration storage.

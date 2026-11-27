@@ -1,12 +1,7 @@
 package org.openkaryon.karyoforge.uitest
 
 import com.intellij.driver.sdk.getRunContentManager
-import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.singleProject
-import com.intellij.driver.sdk.ui.components.elements.dialog
-import com.intellij.driver.sdk.ui.components.elements.accessibleTree
-import com.intellij.driver.sdk.ui.components.elements.textField
-import com.intellij.driver.sdk.ui.ui
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
 import org.junit.jupiter.api.Test
 import kotlin.io.path.createDirectories
@@ -30,20 +25,13 @@ class ShellPipelineUiTest {
         val result = project.resolve("launch-result.json")
         VmIde.context("shell-pipeline", project).runIdeWithDriver(runTimeout = 12.minutes).useDriverAndCloseIde {
             waitForPythonIndexing()
-            invokeAction("editRunConfigurations", now = false)
-            ui.dialog({ byTitle("Run/Debug Configurations") }) {
-                x { byAccessibleName("Add New Configuration") }.click()
-                ui.accessibleTree { byClass("MyTree") }.clickPath("KaryoForge Shell pipeline")
-
-                textField { or(byAttribute("name", "shellPipelineCommand"), byAccessibleName("Executable and options:")) }.text =
-                    "\"" + VmIde.python.toAbsolutePath() + "\" -B"
-                textField { or(byAttribute("name", "shellPipelineScript"), byAccessibleName("Script:")) }.text =
-                    "scripts with spaces/owned_probe.py"
-                textField { or(byAttribute("name", "shellPipelineArguments"), byAccessibleName("Arguments:")) }.text =
-                    "\"two words\" \"literal;\$()\" \"\""
-                x { and(byClass("MainButton"), byAccessibleName("Run")) }.click()
-            }
-
+            runLocalScriptFromSettings(
+                type = "KaryoForge Shell pipeline",
+                fieldPrefix = "shellPipeline",
+                command = "\"" + VmIde.python.toAbsolutePath() + "\" -B",
+                script = "scripts with spaces/owned_probe.py",
+                arguments = "\"two words\" \"literal;\$()\" \"\""
+            )
             val console = getRunContentManager(singleProject())
             awaitCondition("The selected Shell configuration runs in the native console") {
                 result.exists() && console.getSelectedContent()?.getProcessHandler()?.isProcessTerminated() == true

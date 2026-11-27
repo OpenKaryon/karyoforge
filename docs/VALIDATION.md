@@ -119,6 +119,21 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Nextflow workflow run acceptance
+
+The Community suite passed 195 native tests. It checked Nextflow defaults,
+saved settings, required workflow paths, the workflow path with spaces,
+and quoted argument handling through the registered runner. The same
+runner executed an owned workflow with Nextflow 26.10.0 in a Linux
+container with networking disabled. To use an installed runtime in this
+test, set `-PnextflowRunCommand` to the launcher command. Strict plugin verification
+and Windows headless startup passed.
+
+Windows VM run `dfcf59ff584b` used portable ZIP SHA-256 `c04dda58c2ed666ffad2665433abcb17542a9fd720d758ece9be5c4fd53e5ebf`. Both Nextflow
+and Shell opened the standard configuration editor and ran in the native
+Run console. The Nextflow scenario used a test launcher to confirm the
+run subcommand, the resolved workflow path, and the quoted argument.
+
 ## Shell pipeline acceptance
 
 The Community suite passed 192 native tests. The Shell tests covered native
