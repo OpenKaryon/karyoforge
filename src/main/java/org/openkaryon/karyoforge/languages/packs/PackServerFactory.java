@@ -95,6 +95,12 @@ public abstract class PackServerFactory implements LanguageServerFactory, Langua
         }
     }
 
+    public static final class Cwl extends PackServerFactory {
+        public Cwl() {
+            super(LanguagePack.CWL);
+        }
+    }
+
     public static final class Wdl extends PackServerFactory {
         public Wdl() {
             super(LanguagePack.WDL);

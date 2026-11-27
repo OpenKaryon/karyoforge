@@ -1,0 +1,6 @@
+<idea-plugin>
+    <depends optional="true" config-file="karyoforge-cwl-symbols.xml">com.redhat.devtools.lsp4ij</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="YAML" extensions="cwl"/>
+    </extensions>
+</idea-plugin>

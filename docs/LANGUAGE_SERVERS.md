@@ -147,6 +147,20 @@ requests in sequence and analyzes opened or changed text before parser-only
 features such as folding and Structure, preserving import resolution.
 [Sprocket releases](https://github.com/stjude-rust-labs/sprocket/releases)
 
+## CWL
+
+The bundled YAML editor opens Common Workflow Language files ending in
+`.cwl`. It provides syntax highlighting, indentation, and line comments.
+
+The optional **CWL** profile connects to the installed `benten-ls` executable
+over standard input and output. Leave **Arguments** empty to use its default
+standard I/O mode. To use a Python environment directly, select its Python
+executable and enter `-m`, `benten`, `--mode`, and `stdio` on separate
+lines. Structure uses Benten document symbols with the server active and
+shows the YAML tree when the profile is disabled.
+Benten 2021.1.5 can leave unsupported requests, such as code actions, unanswered.
+[Benten installation instructions](https://github.com/rabix/benten#server-installation)
+
 ## Verification
 
 The native editor suite checks the stock Go grammar and local profile
@@ -242,4 +256,13 @@ a fresh diagnostic result removes an unknown-name error after an edit.
 ```sh
 ./gradlew test --tests '*WdlEditorTest' --tests '*SprocketIntegrationTest' \
   -PsprocketExecutable="/absolute/path/to/sprocket"
+```
+
+Run the CWL editor and real-server tests with a Python runtime that has
+Benten installed. The fixture verifies YAML parsing, settings, the
+`baseCommand` symbol from Benten, and server shutdown.
+
+```sh
+./gradlew test --tests '*CwlEditorTest' --tests '*BentenIntegrationTest' \
+  -PbentenPythonExecutable="/absolute/path/to/python"
 ```

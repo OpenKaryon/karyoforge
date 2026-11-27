@@ -31,6 +31,12 @@ public abstract class PackDocumentMatcher extends AbstractDocumentMatcher {
         }
     }
 
+    public static final class Cwl extends PackDocumentMatcher {
+        public Cwl() {
+            super(LanguagePack.CWL);
+        }
+    }
+
     public static final class Wdl extends PackDocumentMatcher {
         public Wdl() {
             super(LanguagePack.WDL);

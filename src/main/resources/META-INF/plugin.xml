@@ -18,6 +18,7 @@
     <depends>org.jetbrains.plugins.terminal</depends>
     <depends optional="true" config-file="karyoforge-maven.xml">org.jetbrains.idea.maven</depends>
     <depends optional="true" config-file="karyoforge-textmate.xml">org.jetbrains.plugins.textmate</depends>
+    <depends optional="true" config-file="karyoforge-yaml.xml">org.jetbrains.plugins.yaml</depends>
     <depends optional="true" config-file="karyoforge-lsp.xml">com.redhat.devtools.lsp4ij</depends>
     <extensionPoints>
         <extensionPoint name="buildImportInitializer"

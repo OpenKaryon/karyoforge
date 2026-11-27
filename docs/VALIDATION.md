@@ -119,6 +119,20 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## CWL editor acceptance
+
+The Community suite passed 182 native tests with the optional language
+servers enabled. The CWL fixtures checked YAML parsing and commenting,
+file matching and the server language ID. Benten 2021.1.5 supplied the
+`baseCommand` document symbol through the registered profile and shut down
+after the fixture closed. Strict plugin checks and Windows headless startup
+passed. A Linux container also returned the symbol through standard I/O.
+
+Windows VM run `119cb907fc17` used portable ZIP SHA-256
+`b245618f868776577d8c202708e49c1165a6964f0c175814f647f1e7949ef1aa`.
+Opening File Structure requested document symbols from Benten in the
+ordinary editor. The editor then applied a YAML line comment to the CWL file.
+
 ## WDL editor acceptance
 
 The Community suite passed 179 native tests with the optional language

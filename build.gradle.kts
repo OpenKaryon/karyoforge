@@ -41,6 +41,7 @@ dependencies {
         plugin("R4Intellij", providers.gradleProperty("rEditorPluginVersion").get())
         plugin("com.redhat.devtools.lsp4ij", providers.gradleProperty("lsp4ijPluginVersion").get())
         bundledPlugin("org.jetbrains.plugins.textmate")
+        bundledPlugin("org.jetbrains.plugins.yaml")
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("org.intellij.intelliLang")
         testFramework(TestFrameworkType.Platform, providers.gradleProperty("platformBuild").get())
@@ -139,6 +140,9 @@ tasks.test {
     systemProperty("karyoforge.phpactor.phar", phpactorPhar)
     systemProperty("karyoforge.phpactor.docker", providers.gradleProperty("phpactorDockerExecutable").orElse("").get())
     systemProperty("karyoforge.phpactor.image", providers.gradleProperty("phpactorDockerImage").orElse("").get())
+    val bentenPythonExecutable = providers.gradleProperty("bentenPythonExecutable").orElse("").get()
+    if (bentenPythonExecutable.isBlank()) exclude("**/BentenIntegrationTest.class")
+    systemProperty("karyoforge.benten.python", bentenPythonExecutable)
     val sprocketExecutable = providers.gradleProperty("sprocketExecutable").orElse("").get()
     if (sprocketExecutable.isBlank()) exclude("**/SprocketIntegrationTest.class")
     systemProperty("karyoforge.sprocket.executable", sprocketExecutable)
@@ -369,10 +373,12 @@ tasks.register<Sync>("uiTestBundle") {
     val csharpDotnet = providers.gradleProperty("csharpGuiDotnetDirectory").orNull
     val fortlsSitePackages = providers.gradleProperty("fortlsGuiSitePackages").orNull
     val wdlServer = providers.gradleProperty("sprocketExecutable").orNull
+    val bentenRuntime = providers.gradleProperty("bentenGuiRuntimeDirectory").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
     if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
             !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() ||
-            !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank()) {
+            !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank() ||
+            !bentenRuntime.isNullOrBlank()) {
         from(configurations.named("intellijPlatformPlugin")) {
             include("lsp4ij/**")
             into("test-plugins")
@@ -444,6 +450,16 @@ tasks.register<Sync>("uiTestBundle") {
                 "packaging/**", "packaging-*.dist-info/**")
             exclude("**/__pycache__/**", "**/*.pyc", "**/direct_url.json")
             into("fixtures/fortls")
+        }
+    }
+    if (!bentenRuntime.isNullOrBlank()) {
+        val runtime = file(bentenRuntime)
+        require(runtime.resolve("python.exe").isFile && runtime.resolve("packages/benten/__main__.py").isFile) {
+            "Provide a self-contained Windows Python runtime with Benten for -PbentenGuiRuntimeDirectory."
+        }
+        from(runtime) {
+            exclude("**/__pycache__/**", "**/*.pyc")
+            into("fixtures/cwl")
         }
     }
     if (!wdlServer.isNullOrBlank()) {

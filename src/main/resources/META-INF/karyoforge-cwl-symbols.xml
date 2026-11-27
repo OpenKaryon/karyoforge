@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <yaml.customStructureViewFactory implementation="org.openkaryon.karyoforge.languages.packs.CwlStructureViewFactory"/>
+    </extensions>
+</idea-plugin>

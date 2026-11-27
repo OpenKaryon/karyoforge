@@ -63,29 +63,8 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
 
     protected final void verifyServer(LanguagePack pack, LanguagePackSettings.Profile profile,
                                       Fixture fixture, VirtualFile... sharedFiles) throws Exception {
-        profile.validate();
-        var settings = LanguagePackSettings.getInstance();
-        var previous = settings.getState();
-        String oldProgress = System.getProperty(ASYNC_PROGRESS);
-        settings.setProfile(pack, profile);
-        // Let the LSP dispatcher finish asynchronous progress notifications in a headless fixture.
-        System.setProperty(ASYNC_PROGRESS, "true");
-
         var file = fixture.caller();
-        LanguageServerWrapper wrapper = null;
-        ProcessHandle process = null;
-        try {
-            myFixture.configureFromExistingVirtualFile(file);
-            var psi = myFixture.getFile();
-            var servers = PlatformTestUtil.waitForFuture(LanguageServiceAccessor.getInstance(getProject())
-                    .getLanguageServers(psi, features -> true, features -> true), 60_000);
-            assertEquals(1, servers.size());
-            wrapper = servers.getFirst().getServerWrapper();
-            assertEquals(pack.serverId(), wrapper.getServerDefinition().getId());
-            var pid = wrapper.getCurrentProcessId();
-            assertNotNull(pid);
-            process = ProcessHandle.of(pid).orElseThrow();
-            assertTrue(process.isAlive());
+        withServer(pack, profile, file, (psi, wrapper) -> {
             for (var sharedFile : sharedFiles) {
                 var sharedPsi = PsiManager.getInstance(getProject()).findFile(sharedFile);
                 assertNotNull(sharedPsi);
@@ -146,6 +125,34 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
             }
             PlatformTestUtil.waitWithEventsDispatching("The server clears the diagnostic after editing",
                     () -> !reportsDiagnostic(psi, fixture.diagnostic()), 45);
+        });
+    }
+
+    protected final void withServer(LanguagePack pack, LanguagePackSettings.Profile profile,
+                                    VirtualFile file, ServerUse use) throws Exception {
+        profile.validate();
+        var settings = LanguagePackSettings.getInstance();
+        var previous = settings.getState();
+        String oldProgress = System.getProperty(ASYNC_PROGRESS);
+        settings.setProfile(pack, profile);
+        // Let the LSP dispatcher finish asynchronous progress notifications in a headless fixture.
+        System.setProperty(ASYNC_PROGRESS, "true");
+
+        LanguageServerWrapper wrapper = null;
+        ProcessHandle process = null;
+        try {
+            myFixture.configureFromExistingVirtualFile(file);
+            var psi = myFixture.getFile();
+            var servers = PlatformTestUtil.waitForFuture(LanguageServiceAccessor.getInstance(getProject())
+                    .getLanguageServers(psi, features -> true, features -> true), 60_000);
+            assertEquals(1, servers.size());
+            wrapper = servers.getFirst().getServerWrapper();
+            assertEquals(pack.serverId(), wrapper.getServerDefinition().getId());
+            var pid = wrapper.getCurrentProcessId();
+            assertNotNull(pid);
+            process = ProcessHandle.of(pid).orElseThrow();
+            assertTrue(process.isAlive());
+            use.run(psi, wrapper);
         } finally {
             settings.setEnabled(pack, false);
             try {
@@ -164,6 +171,11 @@ abstract class NativeLanguageServerTestCase extends BasePlatformTestCase {
                 else System.setProperty(ASYNC_PROGRESS, oldProgress);
             }
         }
+    }
+
+    @FunctionalInterface
+    protected interface ServerUse {
+        void run(PsiFile file, LanguageServerWrapper wrapper) throws Exception;
     }
 
     private static boolean hasSymbol(DocumentSymbol symbol, String name) {

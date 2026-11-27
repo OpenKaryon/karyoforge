@@ -89,6 +89,18 @@ Select `org.openkaryon.karyoforge.uitest.WdlEditorUiTest`. The scenario checks
 navigation to an imported task and observes fresh diagnostics after two
 successive edits and saves.
 
+The CWL GUI test uses a self-contained Windows Python fixture. Provide a
+directory with `python.exe` and Benten in `packages/benten`, with `packages`
+on the interpreter's import path.
+
+```powershell
+.\gradlew.bat uiTestBundle zipWindows "-PbentenGuiRuntimeDirectory=C:/path/to/benten-runtime"
+```
+
+Select `org.openkaryon.karyoforge.uitest.CwlEditorUiTest`. The scenario
+checks that the editor requests document symbols from Benten and applies a
+YAML line comment.
+
 `make test-gui` requires explicit VM connection settings:
 
 ```powershell
