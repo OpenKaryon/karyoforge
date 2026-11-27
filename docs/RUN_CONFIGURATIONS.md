@@ -181,3 +181,29 @@ Snakemake and Jupyter require their named launcher to exist inside the
 selected environment. An explicit Python module command can also use tools
 installed in that environment. Output, stopping, and exit status use the
 native Run console.
+
+## Find existing environments
+
+In a trusted project's native run editor, **Find existing environments**
+reads the selected **Working directory** in the background. Project path
+macros and relative working directories use the same resolution as execution.
+The scan recognizes **pyvenv.cfg**, **conda-meta**, and **renv.lock**, with
+renv results offered only for R script configurations.
+
+Project traversal has a depth limit of three and stops after 1024 visited
+directories. It skips generated build, package, Git, and renv library
+directories, and does not traverse directory links below the selected root. Deeper environments remain
+selectable by entering their paths manually.
+
+With **Conda**, **Mamba**, or **Micromamba** selected, discovery also runs
+the chosen **Manager command** with **env list --json**. Explicit variables
+and the parent-environment inheritance preference apply to that query.
+Installed prefixes from its **envs** array are combined with project results;
+duplicate entries are removed. The query has a ten-second timeout and can be
+cancelled. Closing the editor cancels its active query. A failed manager
+query leaves readable project results available.
+
+The results chooser requires an explicit selection. Closing it retains the
+current mode and prefix. Choosing a result fills the editor; normal
+**Apply**, **OK**, or **Run** stores the configuration. Discovery does not
+create, install, activate, or automatically choose an environment.

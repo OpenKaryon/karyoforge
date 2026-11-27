@@ -119,6 +119,22 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## Existing environment discovery acceptance
+
+The Community suite passed 231 native tests. Twelve discovery checks covered
+project markers, traversal limits, Windows junctions, manager selection,
+literal query arguments, explicit variables, duplicate and uninstalled
+prefixes, partial failures, timeout and cancellation, editor disposal,
+unchanged selection, and R-specific renv results. The installed Conda,
+Mamba, and Micromamba runtimes listed an owned installed prefix before
+executing it. Strict plugin verification and Windows headless startup passed.
+
+Windows VM run `bac3f3c062cb` used portable ZIP SHA-256 `a258071dde1a2bb2e28d2bd48216194eac6d5e85d74c18b7515ea20dcc27c362`. The native
+editor discovered an owned Python venv, retained Local mode and the empty
+prefix while the results were dismissed, and applied the prefix only after
+explicit selection. The selected environment then ran its actual Python
+and verified its process environment, PATH, and literal arguments.
+
 ## Python venv run acceptance
 
 The Community suite passed 219 native tests. The venv checks covered saved

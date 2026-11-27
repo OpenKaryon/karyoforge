@@ -4,6 +4,7 @@ outputs/
 build/
 out/
 .gradle/
+.kotlin/
 .intellijPlatform/
 .idea/
 .venv/

@@ -11,6 +11,8 @@ import java.nio.file.Path
 internal enum class RunEnvironmentKind(private val label: String) {
     LOCAL("Local"), VENV("Python venv"), CONDA("Conda"), MAMBA("Mamba"), MICROMAMBA("Micromamba"), RENV("R renv project");
 
+    fun isCondaFamily(): Boolean = this in setOf(CONDA, MAMBA, MICROMAMBA)
+
     override fun toString(): String = label
 }
 

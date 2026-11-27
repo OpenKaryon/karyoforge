@@ -1,6 +1,14 @@
 package org.openkaryon.karyoforge.run
 
 import com.intellij.openapi.ui.ComboBox
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
+import com.intellij.openapi.ui.popup.JBPopup
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.ui.components.JBLabel
+import javax.swing.JButton
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
@@ -131,7 +139,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
     }
 }
 
-internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String, allowRenv: Boolean = false) : SettingsEditor<ScriptRunConfiguration>() {
+internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel: String, private val allowRenv: Boolean = false) : SettingsEditor<ScriptRunConfiguration>() {
     private val command = JBTextField().apply { name = "${fieldPrefix}Command" }
     private val script = JBTextField().apply { name = "${fieldPrefix}Script" }
     private val arguments = JBTextField().apply { name = "${fieldPrefix}Arguments" }
@@ -140,8 +148,17 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private val environmentKind = ComboBox(RunEnvironmentKind.entries.filter { allowRenv || it != RunEnvironmentKind.RENV }.toTypedArray()).apply { name = "runEnvironmentKind" }
     private val environmentPrefix = JBTextField().apply { name = "runEnvironmentPrefix" }
     private val environmentManager = JBTextField().apply { name = "runEnvironmentManager" }
+    private val discover = JButton("Find existing environments").apply { name = "findRunEnvironments" }
+    private val discoveryStatus = JBLabel().apply { name = "runEnvironmentDiscoveryStatus" }
+    private var owner: Project? = null
+    private var discoveryBusy = false
+    private var discoveryPopup: JBPopup? = null
+    private val discoveryIndicators = ConcurrentHashMap.newKeySet<ProgressIndicator>()
+    @Volatile private var disposed = false
+    @Volatile private var generation = 0
 
     init {
+        discover.addActionListener { discoverEnvironments() }
         environmentKind.addActionListener { updateEnvironmentFields() }
         updateEnvironmentFields()
     }
@@ -149,7 +166,104 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     private fun updateEnvironmentFields() {
         val managed = environmentKind.selectedItem != RunEnvironmentKind.LOCAL
         environmentPrefix.isEnabled = managed
-        environmentManager.isEnabled = environmentKind.selectedItem in setOf(RunEnvironmentKind.CONDA, RunEnvironmentKind.MAMBA, RunEnvironmentKind.MICROMAMBA)
+        val selected = environmentKind.selectedItem as? RunEnvironmentKind
+        environmentManager.isEnabled = selected?.isCondaFamily() == true
+        if (environmentManager.isEnabled && (environmentManager.text.isBlank() ||
+                environmentManager.text in setOf("conda", "mamba", "micromamba"))) {
+            environmentManager.text = selected!!.name.lowercase(Locale.ROOT)
+        }
+        discover.isEnabled = owner != null && !discoveryBusy
+    }
+
+    private fun discoverEnvironments() {
+        val project = owner?.takeUnless { it.isDisposed } ?: return
+        if (!TrustedProjects.isProjectTrusted(project)) {
+            discoveryStatus.text = "Trust this project before discovering environments."
+            return
+        }
+        val macros = PathMacroManager.getInstance(project)
+        val directory = try {
+            val text = macros.expandPath(workingDirectory.text.trim())
+            require(text.isNotBlank() && !text.contains("\$PROJECT_DIR\$"))
+            val path = Path.of(text)
+            if (path.isAbsolute) path.normalize() else Path.of(requireNotNull(project.basePath)).resolve(path).normalize()
+        } catch (_: IllegalArgumentException) {
+            discoveryStatus.text = "Choose a valid working directory first."
+            return
+        }
+        val selected = environmentKind.selectedItem as? RunEnvironmentKind ?: return
+        val manager = macros.expandPath(environmentManager.text.trim())
+        val variables = environment.envs.toMap()
+        val inherit = environment.isPassParentEnvs
+        val request = ++generation
+        discoveryPopup?.cancel()
+        discoveryBusy = true
+        updateEnvironmentFields()
+        discoveryStatus.text = "Reading existing environments…"
+        object : Task.Backgroundable(project, discover, "Find KaryoForge environments", true,
+            null) {
+            private lateinit var inventory: EnvironmentInventory
+
+            override fun run(indicator: ProgressIndicator) {
+                discoveryIndicators.add(indicator)
+                try {
+                    if (disposed || generation != request) indicator.cancel()
+                    indicator.checkCanceled()
+                    inventory = RunEnvironmentDiscovery.discover(directory, selected, manager, variables, inherit)
+                    indicator.checkCanceled()
+                } finally {
+                    discoveryIndicators.remove(indicator)
+                }
+            }
+
+            override fun onSuccess() {
+                if (disposed || project.isDisposed || generation != request) return
+                val candidates = inventory.candidates.filter { allowRenv || it.kind != RunEnvironmentKind.RENV }
+                discoveryStatus.toolTipText = inventory.problems.joinToString("; ").ifBlank { null }
+                discoveryStatus.text = when {
+                    inventory.problems.isNotEmpty() -> inventory.problems.first()
+                    candidates.isEmpty() -> "No existing environments found; enter a path manually."
+                    else -> "Choose a result to select it."
+                }
+                if (candidates.isNotEmpty() && discover.isShowing) {
+                    discoveryPopup = JBPopupFactory.getInstance().createPopupChooserBuilder(candidates)
+                        .setTitle("Select an existing environment")
+                        .setAccessibleName("Existing run environments")
+                        .setRequestFocus(true)
+                        .setModalContext(true)
+                        .setItemChosenCallback { candidate ->
+                            if (!disposed && !project.isDisposed && generation == request) {
+                                environmentKind.selectedItem = candidate.kind
+                                environmentPrefix.text = candidate.path.toString()
+                                if (candidate.manager.isNotBlank()) environmentManager.text = candidate.manager
+                                discoveryStatus.text = "Selected ${candidate.kind}: ${candidate.path}"
+                            }
+                        }.createPopup().also { it.showUnderneathOf(discover) }
+                }
+            }
+
+            override fun onCancel() {
+                if (!disposed && generation == request) discoveryStatus.text = "Discovery cancelled."
+            }
+
+            override fun onThrowable(error: Throwable) {
+                if (!disposed && generation == request) discoveryStatus.text = "Discovery failed: ${error.message}"
+            }
+
+            override fun onFinished() {
+                if (!disposed && generation == request) {
+                    discoveryBusy = false
+                    updateEnvironmentFields()
+                }
+            }
+        }.queue()
+    }
+
+    override fun disposeEditor() {
+        disposed = true
+        ++generation
+        discoveryIndicators.forEach { it.cancel() }
+        discoveryPopup?.cancel()
     }
 
     override fun createEditor() = FormBuilder.createFormBuilder()
@@ -161,9 +275,18 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addLabeledComponent("Run environment", environmentKind)
         .addLabeledComponent("Environment prefix", environmentPrefix)
         .addLabeledComponent("Manager command", environmentManager)
+        .addComponent(discover)
+        .addComponent(discoveryStatus)
         .panel
 
     override fun resetEditorFrom(configuration: ScriptRunConfiguration) {
+        ++generation
+        discoveryIndicators.forEach { it.cancel() }
+        discoveryPopup?.cancel()
+        discoveryBusy = false
+        owner = configuration.project
+        discoveryStatus.text = ""
+        discoveryStatus.toolTipText = null
         val options = configuration.options
         command.text = options.command.orEmpty()
         script.text = options.script.orEmpty()

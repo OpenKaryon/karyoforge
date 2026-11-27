@@ -20,6 +20,16 @@ public final class CondaRuntimeIntegrationTest extends ScriptRunTestCase {
 
     private void verifyManager(String kind, String property) throws Exception {
         var prefix = Path.of(System.getProperty("karyoforge.conda.prefix")).toAbsolutePath().normalize();
+        var managerRoot = Files.createDirectories(work().resolve("mamba-root"));
+        String selectedManager = System.getProperty("karyoforge." + property + ".manager");
+        var inventory = com.intellij.util.concurrency.AppExecutorUtil.getAppExecutorService().submit(() ->
+                RunEnvironmentDiscovery.INSTANCE.discover(work(), RunEnvironmentKind.valueOf(kind), selectedManager,
+                        Map.of("CONDA_ENVS_PATH", prefix.getParent().toString(),
+                                "MAMBA_ROOT_PREFIX", managerRoot.toString()), true))
+                .get(20, java.util.concurrent.TimeUnit.SECONDS);
+        assertEmpty(inventory.getProblems());
+        assertTrue("The installed manager must discover the selected installed prefix",
+                inventory.getCandidates().stream().anyMatch(c -> c.getKind().name().equals(kind) && c.getPath().equals(prefix)));
         var probe = work().resolve("EnvironmentProbe.java");
         Files.writeString(probe, """
                 import java.nio.file.Path;
