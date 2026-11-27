@@ -119,6 +119,23 @@ executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
 
+## R script run acceptance
+
+The Community suite passed 201 native tests. R checks covered launcher
+defaults, saved settings, required script paths, and argument handling.
+The runtime test used Rscript 4.6.2 on Windows and verified a path with
+spaces, literal and empty arguments, an explicit environment value,
+a result file in the selected directory, both output streams, and a
+nonzero exit status. Set `-PrScriptCommand` to the installed launcher command
+to enable this test. Strict plugin verification and Windows headless
+startup passed.
+
+Windows VM run `4ee2c2be6202` used portable ZIP SHA-256 `4fba839dca7eab8b3af2289f43a921ea93252ce3579b8ab1169c892b3c3aeb89`. The native
+configuration editor launched the actual Windows Rscript 4.6.2 runtime
+from an isolated fixture. The script checked literal and empty arguments
+and wrote its result in the project directory. The runtime is supplied
+explicitly with -PrScriptGuiRuntimeDirectory when building GUI fixtures.
+
 ## Snakemake workflow run acceptance
 
 The Community suite passed 198 native tests. Snakemake checks covered the

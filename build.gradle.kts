@@ -171,6 +171,9 @@ tasks.test {
     val snakemakeRunCommand = providers.gradleProperty("snakemakeRunCommand").orElse("").get()
     if (snakemakeRunCommand.isBlank()) exclude("**/SnakemakeRuntimeIntegrationTest.class")
     systemProperty("karyoforge.snakemake.command", snakemakeRunCommand)
+    val rScriptCommand = providers.gradleProperty("rScriptCommand").orElse("").get()
+    if (rScriptCommand.isBlank()) exclude("**/RScriptRuntimeIntegrationTest.class")
+    systemProperty("karyoforge.rscript.command", rScriptCommand)
     val consentProfile = layout.buildDirectory.dir("test-profile").get().asFile
     environment("APPDATA", consentProfile.resolve("roaming").absolutePath)
     environment("LOCALAPPDATA", consentProfile.resolve("local").absolutePath)
@@ -381,6 +384,17 @@ tasks.register<Sync>("uiTestBundle") {
         from(configurations.named("intellijPlatformPlugin")) {
             include("r-plugin/**")
             into("test-plugins")
+        }
+    }
+    val rScriptRuntime = providers.gradleProperty("rScriptGuiRuntimeDirectory").orNull
+    if (!rScriptRuntime.isNullOrBlank()) {
+        val runtime = file(rScriptRuntime)
+        require(runtime.resolve("bin/x64/Rscript.exe").isFile && runtime.resolve("library/base").isDirectory) {
+            "Provide an extracted Windows R runtime with -PrScriptGuiRuntimeDirectory."
+        }
+        from(runtime) {
+            include("bin/**", "etc/**", "library/**", "share/**", "COPYING")
+            into("fixtures/r-runtime")
         }
     }
     val nextflowServerJar = providers.gradleProperty("nextflowServerJar").orNull

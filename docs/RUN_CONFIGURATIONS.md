@@ -83,3 +83,21 @@ spaces. **Environment variables** controls explicit values and inheritance.
 Output and exit status appear in the native **Run** tool window. **Stop**
 terminates the local launcher process and its directly managed child processes.
 Saved configurations use the standard project or workspace storage.
+
+## R scripts
+
+Choose **KaryoForge R script** in **Run → Edit Configurations** to run a local
+script from a trusted project. Defaults use **Rscript**, **main.R**, and the
+project working directory. Select an installed Rscript executable in
+**Executable and options**. Put interpreter options such as **--vanilla**
+in that field and script arguments in **Arguments**.
+
+The IDE resolves the **R script** path against **Working directory** and
+passes it to Rscript before the script arguments. Quote paths and arguments
+that contain spaces. **Environment variables** controls explicit values and
+inheritance from the IDE.
+
+The native **Run** tool window displays output, errors, and exit status.
+**Stop** terminates the local process and its directly managed children.
+Configurations use the standard project or workspace run configuration
+storage.
