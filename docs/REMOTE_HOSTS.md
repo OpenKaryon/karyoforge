@@ -17,3 +17,18 @@ TLS identity remain properties of the database source. PostgreSQL requires a
 direct SSH host address, explicit SSH user, absolute OpenSSH executable, and
 separate identity and known-hosts files.
 [PostgreSQL connection details](DATABASES.md#postgresql).
+
+## Native scientific runs
+
+Choose a shared profile in the **SSH** target of a native Shell, Nextflow,
+Snakemake, R or Jupyter run configuration. Configurations keep the profile
+ID and an optional remote directory override. Each launch takes a snapshot
+of the profile for execution, status and cancellation; editing the saved
+profile affects later launches. Removing a selected profile prevents a new
+launch instead of selecting another host automatically.
+
+The runner requires prepared files, noninteractive authentication and
+trusted host keys on a Linux destination. Its managed process group and
+execution receipts support native output, exit status and cancellation.
+See [SSH run targets](RUN_CONFIGURATIONS.md#ssh-targets) for path mapping,
+environment handling, host requirements and recovery limits.

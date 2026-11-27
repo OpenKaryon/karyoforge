@@ -184,6 +184,12 @@ tasks.test {
         systemProperty("karyoforge.container." + engine.lowercase() + ".command", command)
         systemProperty("karyoforge.container." + engine.lowercase() + ".image", image)
     }
+    val sshFixture = providers.gradleProperty("sshFixtureProfile").orElse("").get()
+    if (sshFixture.isBlank()) {
+        exclude("**/SshProtocolIntegrationTest.class")
+        exclude("**/SshRuntimeIntegrationTest.class")
+    }
+    systemProperty("karyoforge.ssh.fixture", sshFixture)
     val sifHostDirectory = providers.gradleProperty("sifHostDirectory").orElse("").get()
     systemProperty("karyoforge.sif.host.directory", sifHostDirectory)
     for (runtime in listOf("Apptainer", "Singularity")) {

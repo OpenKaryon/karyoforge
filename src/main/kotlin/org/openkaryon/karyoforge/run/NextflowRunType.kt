@@ -25,7 +25,7 @@ class NextflowRunConfiguration(project: Project, factory: ConfigurationFactory, 
 }
 
 class NextflowRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Nextflow", "Run a Nextflow workflow locally or in a container", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Nextflow", "Run a Nextflow workflow using the selected run target", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

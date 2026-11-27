@@ -36,7 +36,7 @@ class JupyterRunConfiguration(project: Project, factory: ConfigurationFactory, n
 }
 
 class JupyterRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Jupyter", "Start JupyterLab locally or in a container", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Jupyter", "Start JupyterLab using the selected run target", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

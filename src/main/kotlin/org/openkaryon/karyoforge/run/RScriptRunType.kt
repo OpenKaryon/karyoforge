@@ -21,7 +21,12 @@ class RScriptRunConfiguration(project: Project, factory: ConfigurationFactory, n
 
     public override fun getOptions(): RScriptRunOptions = super.getOptions() as RScriptRunOptions
 
-    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> {
+    override fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String> =
+        entryArguments(script, hasExplicitArguments, workingDirectory, ScriptRunTarget.ROOT)
+
+    override fun entryArguments(
+        script: String?, hasExplicitArguments: Boolean, workingDirectory: Path, targetRoot: String
+    ): List<String> {
         requireNotNull(script) { "Choose an R script." }
         if (options.environmentKind != RunEnvironmentKind.RENV.name) return listOf(script)
 
@@ -31,7 +36,7 @@ class RScriptRunConfiguration(project: Project, factory: ConfigurationFactory, n
             workingDirectory.resolve(selected).normalize().also {
                 require(Files.isRegularFile(it.resolve("renv.lock"))) { "Selected renv project has no renv.lock: $it" }
             }.toString()
-        } else ScriptRunTarget.targetPath(selected, workingDirectory)
+        } else ScriptRunTarget.targetPath(selected, workingDirectory, targetRoot)
         val json = Gson()
         val expression = "renv::load(project=" + json.toJson(directory.toString()) +
             ");source(" + json.toJson(script) + ",chdir=FALSE)"
@@ -40,7 +45,7 @@ class RScriptRunConfiguration(project: Project, factory: ConfigurationFactory, n
 }
 
 class RScriptRunType : ConfigurationTypeBase(
-    ID, "KaryoForge R script", "Run an R script locally or in a container", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge R script", "Run an R script using the selected run target", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

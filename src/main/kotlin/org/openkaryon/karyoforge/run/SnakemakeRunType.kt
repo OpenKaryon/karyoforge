@@ -25,7 +25,7 @@ class SnakemakeRunConfiguration(project: Project, factory: ConfigurationFactory,
 }
 
 class SnakemakeRunType : ConfigurationTypeBase(
-    ID, "KaryoForge Snakemake", "Run a Snakemake workflow locally or in a container", AllIcons.RunConfigurations.Application
+    ID, "KaryoForge Snakemake", "Run a Snakemake workflow using the selected run target", AllIcons.RunConfigurations.Application
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {

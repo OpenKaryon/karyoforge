@@ -1,6 +1,6 @@
 # Local validation evidence
 
-Updated: 2026-11-25 on Windows 11 x64, Temurin JDK 21.0.11+10.
+Updated: 2026-11-28 on Windows 11 x64, Temurin JDK 21.0.11+10.
 The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.0-SNAPSHOT`.
 
 ## Executed checks
@@ -118,6 +118,37 @@ until completion. Native Undo/Redo restores one completed result without
 executing code. Oversized output becomes an explicit bounded notice; saved/live
 HTML and JavaScript stay passive. GUI evidence below covers the same public
 notebook interactions on the separate Windows VM.
+
+## SSH run acceptance
+
+The full 283-test native regression passed with no failures, errors or skips.
+Twenty SSH checks cover all five native configuration types, saved profile
+and directory options, immutable launch snapshots, path mapping, remote venv
+and renv selection, bounded control requests, and session lifecycle behavior.
+Actual OpenSSH connects to an explicitly owned loopback Linux fixture with
+its own identity and pinned host key; user SSH keys and trust files are kept.
+
+The registered native runner verified remote input/output, literal arguments,
+explicit variables, clean remote PATH, a prepared venv and exit status 7.
+Protocol checks also cover a legitimate exit 255, pre-launch cancellation,
+TERM-resistant descendants, refusal to signal a foreign process identity,
+an independent execution continuing after Stop, project lifetime disposal,
+console detach, and unknown remote state on an unreachable destination.
+Shell job diagnostics cannot print the control script or its literal
+environment values into the command console. Control-request checks bound
+both output streams, close input and confirm owned local process-tree exit
+after timeout while an independent process remains alive.
+Enable actual SSH checks with the **sshFixtureProfile** Gradle property and
+an explicitly prepared loopback fixture profile.
+
+Strict plugin verification, plugin structure validation and standalone
+Windows headless startup passed. Windows VM run `ce404ab25069` used portable ZIP
+SHA-256 `2b38242ad2afb08c6da2f75b35c97cf7a0d0e8abd3b6b8101d6ceffecf47263d`. Its native run editor selected a shared SSH profile,
+saved an explicit remote working directory and verified the persisted
+configuration without connecting to its placeholder host. Real SSH
+execution is covered by the native cases above. See
+[SSH targets](RUN_CONFIGURATIONS.md#ssh-targets) for host prerequisites,
+receipt recovery and the boundary around deliberately detached work.
 
 ## Local SIF run acceptance
 

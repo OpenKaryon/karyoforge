@@ -7,17 +7,19 @@ import com.intellij.util.execution.ParametersListUtil
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
+import org.openkaryon.karyoforge.remote.SshExecutionPlan
 
 internal enum class RunTargetKind(private val label: String) {
-    LOCAL("Local"), DOCKER("Docker"), PODMAN("Podman"), APPTAINER("Apptainer"), SINGULARITY("Singularity");
+    LOCAL("Local"), DOCKER("Docker"), PODMAN("Podman"), APPTAINER("Apptainer"), SINGULARITY("Singularity"), SSH("SSH");
     fun isOci() = this == DOCKER || this == PODMAN
     fun isSif() = this == APPTAINER || this == SINGULARITY
+    fun isContainer() = isOci() || isSif()
     override fun toString() = label
 }
 
-internal data class ScriptRunPlan(
+internal data class ScriptRunPlan @JvmOverloads constructor(
     val command: GeneralCommandLine, val engine: List<String> = emptyList(),
-    val containerName: String = "", val owner: String = ""
+    val containerName: String = "", val owner: String = "", val ssh: SshExecutionPlan? = null
 )
 
 internal object ScriptRunTarget {
@@ -27,19 +29,23 @@ internal object ScriptRunTarget {
     fun kind(options: ScriptRunOptions): RunTargetKind =
         requireNotNull(RunTargetKind.entries.find { it.name == options.runTarget }) { "Select a supported run target." }
 
-    fun targetPath(text: String, work: Path): String {
+    fun targetPath(text: String, work: Path): String = targetPath(text, work, ROOT)
+
+    fun targetPath(text: String, work: Path, root: String): String {
+        require(root.startsWith('/') && '\u0000' !in root) { "Choose an absolute POSIX target directory." }
         require('\u0000' !in text) { "Target paths cannot contain NUL." }
         if (SystemInfo.isWindows && text.startsWith("/")) return text
         val path = Path.of(text)
         val absolute = work.resolve(path).normalize()
-        if (absolute.startsWith(work)) return ROOT + "/" + work.relativize(absolute).toString().replace('\\', '/')
+        if (absolute.startsWith(work)) return root.trimEnd('/') + "/" + work.relativize(absolute).toString().replace('\\', '/')
         if (text.startsWith("/")) return text
-        throw IllegalArgumentException("Selected target path is outside the mounted working directory: $text")
+        throw IllegalArgumentException("Selected target path is outside the selected working directory: $text")
     }
 
     fun wrap(command: GeneralCommandLine, options: ScriptRunOptions, macros: PathMacroManager, work: Path): ScriptRunPlan {
         val target = kind(options)
         if (target == RunTargetKind.LOCAL) return ScriptRunPlan(command)
+        if (target == RunTargetKind.SSH) return SshRunTarget.wrap(command, options, work, SshRunTarget.context(options, macros))
         require(!target.isOci() || ',' !in work.toString()) { "Container bind paths containing commas are not supported by --mount." }
         val engine = ParametersListUtil.parse(macros.expandPath(options.containerRuntime.orEmpty()), false, false, true).toMutableList()
         require(engine.isNotEmpty() && engine.first().isNotBlank()) { "Enter the container runtime command." }

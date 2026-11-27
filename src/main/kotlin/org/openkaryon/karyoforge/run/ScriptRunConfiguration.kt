@@ -20,6 +20,16 @@ import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RunConfigurationOptions
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.process.KillableProcessHandler
+import com.intellij.execution.process.ProcessHandler
+import com.intellij.openapi.options.ShowSettingsUtil
+import org.openkaryon.karyoforge.remote.ManagedSshProcessHandler
+import org.openkaryon.karyoforge.remote.RemoteHostProfile
+import org.openkaryon.karyoforge.remote.RemoteHosts
+import org.openkaryon.karyoforge.remote.RemoteHostsConfigurable
+import org.openkaryon.karyoforge.remote.RemoteShellArguments
+import java.util.UUID
+import javax.swing.DefaultComboBoxModel
+import javax.swing.DefaultListCellRenderer
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.PathMacroManager
@@ -46,6 +56,8 @@ abstract class ScriptRunOptions(defaultCommand: String) : RunConfigurationOption
     var containerRuntime by string("docker")
     var containerImage by string()
     var linuxWorkingDirectory by string()
+    var remoteProfileId by string()
+    var remoteWorkingDirectory by string()
 }
 
 abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFactory, name: String) :
@@ -62,6 +74,10 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
 
     protected abstract fun entryArguments(script: String?, hasExplicitArguments: Boolean, workingDirectory: Path): List<String>
 
+    protected open fun entryArguments(
+        script: String?, hasExplicitArguments: Boolean, workingDirectory: Path, targetRoot: String
+    ): List<String> = entryArguments(script, hasExplicitArguments, workingDirectory)
+
     override fun checkConfiguration() {
         try {
             commandLine()
@@ -77,10 +93,11 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
             throw ExecutionException(error.message ?: "Check the $toolName settings.", error)
         }
         return object : CommandLineState(environment) {
-            override fun startProcess(): KillableProcessHandler {
+            override fun startProcess(): ProcessHandler {
                 if (!TrustedProjects.isProjectTrusted(project)) {
                     throw ExecutionException("Trust this project before starting this configuration.")
                 }
+                command.ssh?.let { return ManagedSshProcessHandler.create(project, it) }
                 if (command.containerName.isNotEmpty()) return OwnedContainerProcessHandler(command)
                 return KillableProcessHandler(command.command).apply {
                     setShouldDestroyProcessRecursively(true)
@@ -93,8 +110,11 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
 
     private fun commandLine(): ScriptRunPlan {
         val settings = options
-        val local = ScriptRunTarget.kind(settings) == RunTargetKind.LOCAL
+        val target = ScriptRunTarget.kind(settings)
+        val local = target == RunTargetKind.LOCAL
         val macros = PathMacroManager.getInstance(project)
+        val remote = if (target == RunTargetKind.SSH) SshRunTarget.context(settings, macros) else null
+        val targetRoot = remote?.directory ?: ScriptRunTarget.ROOT
         val directory = macros.expandPath(settings.workingDirectory.orEmpty().trim())
         require(directory.isNotBlank() && !directory.contains("\$PROJECT_DIR\$")) { "Choose a working directory." }
         val specifiedDirectory = Path.of(directory)
@@ -113,7 +133,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         val script = entry.takeIf(String::isNotBlank)?.let {
             if (local) work.resolve(it).normalize().also { file ->
                 require(Files.isRegularFile(file)) { "Script file does not exist: $file" }
-            }.toString() else ScriptRunTarget.targetPath(it, work)
+            }.toString() else ScriptRunTarget.targetPath(it, work, targetRoot)
         }
         val program = command.first()
         val executable = if (local && ('/' in program || (SystemInfo.isWindows && '\\' in program))) {
@@ -123,7 +143,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         } else {
             program
         }
-        val argv = command.drop(1) + entryArguments(script, arguments.isNotEmpty() || command.size > 1, work) + arguments
+        val argv = command.drop(1) + entryArguments(script, arguments.isNotEmpty() || command.size > 1, work, targetRoot) + arguments
         require('\u0000' !in executable && argv.none { '\u0000' in it }) { "Command arguments cannot contain NUL." }
         val variables = settings.environment.toMap()
         for ((name, value) in variables) {
@@ -138,8 +158,9 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
             .withParentEnvironmentType(if (settings.inheritEnvironment) GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 else GeneralCommandLine.ParentEnvironmentType.NONE)
         val activated = if (local) ScriptRunEnvironment.apply(prepared, settings, macros, work)
-            else ScriptRunEnvironment.applyInContainer(prepared, settings, macros, work)
-        return ScriptRunTarget.wrap(activated, settings, macros, work)
+            else ScriptRunEnvironment.applyOnTarget(prepared, settings, macros, work, targetRoot)
+        return if (remote != null) SshRunTarget.wrap(activated, settings, work, remote)
+            else ScriptRunTarget.wrap(activated, settings, macros, work)
     }
 
     private companion object {
@@ -170,6 +191,19 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addComponent(linuxPanel)
         .addComponent(JBLabel("Tools and environments must already exist in the selected image."))
         .panel
+    private val sshProfile = ComboBox<RemoteHostProfile>().apply {
+        name = "scriptSshProfile"
+        renderer = DefaultListCellRenderer().apply { putClientProperty("html.disable", true) }
+    }
+    private val remoteDirectory = JBTextField().apply { name = "scriptSshWorkingDirectory" }
+    private val editHosts = JButton("Edit SSH hosts").apply { name = "editRunSshHosts" }
+    private val remotePanel = FormBuilder.createFormBuilder()
+        .addLabeledComponent("Saved SSH host", sshProfile)
+        .addComponent(editHosts)
+        .addLabeledComponent("Remote working directory (profile default if empty)", remoteDirectory)
+        .addComponent(JBLabel("Files and dependencies must already exist on the selected host."))
+        .addComponent(JBLabel("Environment inheritance uses the remote host."))
+        .panel
     private val discover = JButton("Find existing environments").apply { name = "findRunEnvironments" }
     private val discoveryStatus = JBLabel().apply { name = "runEnvironmentDiscoveryStatus" }
     private var owner: Project? = null
@@ -180,6 +214,11 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
     @Volatile private var generation = 0
 
     init {
+        editHosts.addActionListener {
+            val selected = (sshProfile.selectedItem as? RemoteHostProfile)?.id()
+            ShowSettingsUtil.getInstance().editConfigurable(sshProfile, RemoteHostsConfigurable())
+            reloadSshProfiles(selected)
+        }
         discover.addActionListener { discoverEnvironments() }
         targetKind.addActionListener {
             ++generation
@@ -193,6 +232,12 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         updateEnvironmentFields()
     }
 
+    private fun reloadSshProfiles(selected: UUID?) {
+        val profiles = RemoteHosts.getInstance().profiles()
+        sshProfile.model = DefaultComboBoxModel(profiles.toTypedArray())
+        sshProfile.selectedItem = profiles.find { it.id() == selected }
+    }
+
     private fun updateEnvironmentFields() {
         val managed = environmentKind.selectedItem != RunEnvironmentKind.LOCAL
         environmentPrefix.isEnabled = managed
@@ -203,9 +248,10 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
             environmentManager.text = selected!!.name.lowercase(Locale.ROOT)
         }
         val target = targetKind.selectedItem as? RunTargetKind
-        containerPanel.isVisible = target != RunTargetKind.LOCAL
+        containerPanel.isVisible = target?.isContainer() == true
         linuxPanel.isVisible = target?.isSif() == true
-        if (target != null && target != RunTargetKind.LOCAL &&
+        remotePanel.isVisible = target == RunTargetKind.SSH
+        if (target?.isContainer() == true &&
             (runtimeCommand.text.isBlank() || runtimeCommand.text in setOf("docker", "podman", "apptainer", "singularity"))) {
             runtimeCommand.text = target.name.lowercase(Locale.ROOT)
         }
@@ -312,6 +358,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addComponent(environment)
         .addLabeledComponent("Run target", targetKind)
         .addComponent(containerPanel)
+        .addComponent(remotePanel)
         .addLabeledComponent("Run environment", environmentKind)
         .addLabeledComponent("Environment prefix", environmentPrefix)
         .addLabeledComponent("Manager command", environmentManager)
@@ -341,15 +388,27 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         runtimeCommand.text = options.containerRuntime.orEmpty()
         image.text = options.containerImage.orEmpty()
         linuxDirectory.text = options.linuxWorkingDirectory.orEmpty()
+        remoteDirectory.text = options.remoteWorkingDirectory.orEmpty()
+        reloadSshProfiles(runCatching { UUID.fromString(options.remoteProfileId.orEmpty()) }.getOrNull())
         updateEnvironmentFields()
     }
 
     override fun applyEditorTo(configuration: ScriptRunConfiguration) {
         val selected = environmentKind.selectedItem as? RunEnvironmentKind
             ?: throw ConfigurationException("Select a supported run environment.")
+        val target = targetKind.selectedItem as? RunTargetKind
+            ?: throw ConfigurationException("Select a supported run target.")
+        val host = sshProfile.selectedItem as? RemoteHostProfile
+        if (target == RunTargetKind.SSH) {
+            if (host == null) throw ConfigurationException("Select a saved SSH host.")
+            try {
+                RemoteShellArguments.directory(remoteDirectory.text.trim().ifBlank { host.workingDirectory() })
+            } catch (failure: IllegalArgumentException) { throw ConfigurationException(failure.message.orEmpty()) }
+        }
         configuration.options.apply {
-            runTarget = (targetKind.selectedItem as? RunTargetKind
-                ?: throw ConfigurationException("Select a supported run target.")).name
+            runTarget = target.name
+            if (host != null) remoteProfileId = host.id().toString()
+            remoteWorkingDirectory = remoteDirectory.text
             containerRuntime = runtimeCommand.text
             containerImage = image.text
             linuxWorkingDirectory = linuxDirectory.text

@@ -62,6 +62,10 @@ internal object ScriptRunEnvironment {
 
     fun applyInContainer(
         command: GeneralCommandLine, options: ScriptRunOptions, macros: PathMacroManager, work: Path
+    ): GeneralCommandLine = applyOnTarget(command, options, macros, work, ScriptRunTarget.ROOT)
+
+    fun applyOnTarget(
+        command: GeneralCommandLine, options: ScriptRunOptions, macros: PathMacroManager, work: Path, targetRoot: String
     ): GeneralCommandLine {
         val kind = requireNotNull(RunEnvironmentKind.entries.find { it.name == options.environmentKind }) {
             "Select a supported run environment."
@@ -72,12 +76,12 @@ internal object ScriptRunEnvironment {
             return command
         }
         val selected = macros.expandPath(options.environmentPrefix.orEmpty().trim())
-        require(selected.isNotBlank()) { "Choose an existing environment prefix in the selected image." }
-        val prefix = ScriptRunTarget.targetPath(selected, work)
+        require(selected.isNotBlank()) { "Choose an existing environment prefix on the selected target." }
+        val prefix = ScriptRunTarget.targetPath(selected, work, targetRoot)
         var argv = listOf(requireNotNull(command.exePath)) + command.parametersList.list
         if (kind.isCondaFamily()) {
             val manager = ParametersListUtil.parse(macros.expandPath(options.environmentManager.orEmpty()), false, false, true)
-            require(manager.isNotEmpty() && manager.first().isNotBlank()) { "Enter the environment manager command in the selected image." }
+            require(manager.isNotEmpty() && manager.first().isNotBlank()) { "Enter the environment manager command on the selected target." }
             argv = manager + listOf("run") + (if (kind == RunEnvironmentKind.CONDA) listOf("--no-capture-output") else emptyList()) +
                 listOf("--prefix", prefix) + argv
         } else {

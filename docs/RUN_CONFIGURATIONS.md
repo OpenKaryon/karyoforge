@@ -281,3 +281,62 @@ remote-session cancellation guarantee.
 
 See the official [Apptainer exec documentation](https://apptainer.org/docs/user/latest/cli/apptainer_exec.html)
 and [SingularityCE exec documentation](https://docs.sylabs.io/guides/latest/user-guide/cli/singularity_exec.html).
+
+## SSH targets
+
+The native Shell, Nextflow, Snakemake, R, and Jupyter configurations can run
+on a saved [SSH host](REMOTE_HOSTS.md). Select **SSH** in **Run target**,
+choose **Saved SSH host**, and optionally override **Remote working directory
+(profile default if empty)**. **Edit SSH hosts** opens the shared profile
+settings. Applying the run editor saves the profile ID and directory; it
+does not connect.
+
+**Working directory** remains the local project path anchor. Relative script
+and environment paths map below the selected remote directory. Absolute
+local paths inside the anchor map to the same relative location on the host;
+absolute POSIX paths can refer to existing remote files. Local paths outside
+the anchor and relative paths escaping it are rejected. The remote directory
+must already exist and allow creation of execution receipts. Prepare scripts,
+tools, images and environments on the host separately: this target does not
+upload files, install tools, or synchronize projects. Environment discovery
+is available only for Local targets.
+
+The selected OpenSSH client uses noninteractive batch mode, strict host-key
+checking, and no shared control connection. Configure trusted host keys and
+key or agent authentication before running. An explicit identity restricts
+offered identities to the configured file and matching agent keys. No password
+or host-key acceptance prompt is opened by the runner. Remote commands and
+explicit variable values are delivered through standard input as quoted shell
+data rather than embedded in the local client command line.
+
+Environment inheritance refers to the remote login environment. Turning it
+off starts the remote tool with a minimal **PATH=/usr/bin:/bin** plus the
+explicit variables. The Windows or Linux IDE environment is not copied to
+the remote command. Existing Linux venv, Conda-family and renv selections
+are applied on the host; their interpreters and managers must be installed
+there. Jupyter binds to remote loopback. Arrange a separate SSH tunnel and
+an authenticated notebook connection if access from the IDE is needed.
+
+Output, errors and the verified remote exit status appear in the native
+**Run** console. Each launch snapshots its host profile: later profile edits
+do not redirect its status or cancellation requests. The console identifies
+the execution and its **.karyoforge-runs/ssh-<id>** receipt directory.
+A remote command that exits with code 255 is distinguished from an SSH
+transport failure by verifying its exit receipt through a second connection.
+
+**Stop**, console detach and project close request cancellation of the
+owned remote process group through a separate SSH connection, then close
+the owned local client. The remote Linux host needs **/bin/sh**, **setsid**,
+**/usr/bin/env**, **/bin/kill**, the usual shell file utilities and readable
+**/proc** process identity data. Cancellation validates the receipt owner,
+boot ID, process start time, group/session and execution marker before
+signalling; a resistant group is escalated from TERM to KILL. A writable
+receipt directory and reachable host are required for confirmation.
+
+If the host becomes unreachable or a receipt identity cannot be verified,
+the console reports unknown remote state and retains the receipt location
+for manual recovery. Closing the local client alone does not prove remote
+cancellation. Programs that deliberately start a separate session, submit
+scheduler jobs, or delegate work to another service are outside the owned
+process group. Completed receipts remain on the host; remove them separately
+after checking that the execution has ended.
