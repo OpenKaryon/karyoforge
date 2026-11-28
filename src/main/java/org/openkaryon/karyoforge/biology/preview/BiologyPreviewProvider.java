@@ -41,6 +41,9 @@ public final class BiologyPreviewProvider implements FileEditorProvider, DumbAwa
             case "fa", "fasta", "fna", "faa", "fas" -> Format.FASTA;
             case "fq", "fastq" -> Format.FASTQ;
             case "vcf" -> Format.VCF;
+            case "gff", "gff3" -> Format.GFF;
+            case "gtf" -> Format.GTF;
+            case "bed" -> Format.BED;
             default -> null;
         };
     }
@@ -48,7 +51,10 @@ public final class BiologyPreviewProvider implements FileEditorProvider, DumbAwa
     private enum Format {
         FASTA(FastaPreviewReader::new),
         FASTQ(FastqPreviewReader::new),
-        VCF(VcfPreviewReader::new);
+        VCF(VcfPreviewReader::new),
+        GFF(() -> new AnnotationPreviewReader(AnnotationPreviewReader.Format.GFF)),
+        GTF(() -> new AnnotationPreviewReader(AnnotationPreviewReader.Format.GTF)),
+        BED(() -> new AnnotationPreviewReader(AnnotationPreviewReader.Format.BED));
 
         private final Supplier<PreviewReader> reader;
 

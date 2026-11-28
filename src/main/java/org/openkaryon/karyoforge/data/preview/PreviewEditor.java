@@ -203,7 +203,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
 
     private void showPage() {
         var shown = page;
-        var headers = shown.start().header().metadata();
+        var headers = shown.header().metadata();
         metadataButton.setVisible(!headers.isEmpty());
         if (headers.isEmpty() && showingMetadata) toggleMetadata();
         metadata.setText(String.join("\n", headers));
@@ -227,11 +227,12 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
             table.setRowSelectionInterval(0, 0);
             long first = shown.rows().getFirst().number();
             long last = shown.rows().getLast().number();
-            report(format + " records " + first + "–" + last + (shown.next() == null ? " · End of file" : ""));
+            report(format + " records " + first + "–" + last + (shown.next() == null ? " · End of records" : ""));
         } else {
             details.setText("");
             report(format + " · No records");
         }
+        if (!shown.warnings().isEmpty()) report(status.getText() + " · " + String.join(" ", shown.warnings()));
     }
 
     private void showDetails() {
@@ -242,6 +243,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
         }
         var row = page.rows().get(selected);
         var text = new StringBuilder("Record " + row.number() + " · Byte " + row.offset());
+        if (!row.warnings().isEmpty()) text.append("\nWarnings: ").append(String.join("\n", row.warnings()));
         for (int index = 0; index < row.values().size(); index++) {
             text.append('\n').append(columnLabel(page, index)).append(": ").append(row.values().get(index));
             if (text.length() > DETAILS_LIMIT) {

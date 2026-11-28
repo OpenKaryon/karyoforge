@@ -1,7 +1,7 @@
 # Local data previews
 
-Open a supported local CSV, TSV, TAB, FASTA, FASTQ or VCF file to see its saved records in the **Preview**
-tab. The IDE's ordinary **Text** tab remains available for editing and uses the
+Open a supported local CSV, TSV, TAB, FASTA, FASTQ, VCF, GFF/GFF3, GTF or BED
+file to see its saved records in the **Preview** tab. The IDE's ordinary **Text** tab remains available for editing and uses the
 platform's large file editor when applicable. The preview neither loads a source
 document nor changes its bytes.
 
@@ -19,7 +19,9 @@ editor has unsaved changes, save them before reading the preview.
 Each page holds up to 200 records. A CSV/TSV or VCF field is limited to 16 KiB, a record
 to 128 KiB, and a record to 256 columns. A page can end early to bound its
 retained text, and selected-row details are clipped at 32 Ki UTF-16 code units.
-Oversized or malformed input produces a message with its source byte offset.
+The status identifies an early page boundary when more source data remains.
+Oversized or malformed CSV/TSV and VCF input produces a message with its source
+byte offset.
 The reader accepts UTF-8, including an optional byte order mark, with LF, CRLF or
 CR line endings. A previously loaded page stays visible if the next read fails.
 
@@ -53,3 +55,38 @@ further lines are available there.
 The preview checks the column header, field counts and the shape of POS and
 reports the location of a malformed row. Use Text to inspect or edit the full
 file.
+
+
+## Genomic feature annotations
+
+Local **.gff**, **.gff3** and **.gtf** previews show the nine literal feature
+fields, including the original attributes. GFF/GTF start and end remain
+1-based inclusive coordinates. Quoted GTF attributes and percent-encoded GFF
+values are shown as written. The reader does not infer annotation semantics
+or rewrite coordinates. Missing/extra fields and invalid coordinate intervals
+produce row warnings while retaining the original displayed values.
+
+Comments and directives appear under **Metadata / headers**, including those
+encountered between feature rows. Metadata belongs to the current page's
+snapshot: returning to a previous page does not inherit directives encountered
+later. An exact **##FASTA** directive in GFF/GFF3 ends the feature preview before
+embedded sequence records. The status identifies that boundary; Text retains
+the complete file.
+
+Local **.bed** previews accept whitespace-separated intervals, optional BED
+columns and additional fields. **chromStart** remains 0-based and **chromEnd**
+remains exclusive. Standard optional headings through **blockStarts** are used
+when present. Comments and **track**/**browser** directives are retained as
+metadata, while invalid coordinates and short rows have explicit row warnings.
+
+These annotation previews accept uncompressed UTF-8 text with the same BOM,
+line-ending, source-identity and cancellation behavior as other previews.
+Each displayed field is clipped to a complete UTF-8 prefix of at most 4 KiB;
+the rest of its source record is consumed without retaining it. BED line
+previews retain at most 64 KiB before splitting fields. Clipping and columns
+beyond the 256-column bound produce visible warnings. Metadata is bounded to
+256 entries and 64 Ki UTF-16 code units. A page retains at most 200 records,
+with early source/text budget boundaries and exact Next/Previous cursors.
+The shared 64 MiB per-request read ceiling still applies, including to a
+single very large annotation record. Source bytes are unchanged on success,
+warning, failure or cancellation.

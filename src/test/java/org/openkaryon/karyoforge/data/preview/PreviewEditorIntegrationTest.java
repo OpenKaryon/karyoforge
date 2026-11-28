@@ -141,6 +141,58 @@ public final class PreviewEditorIntegrationTest extends FileEditorManagerTestCas
         } finally { manager.closeFile(file); }
     }
 
+    public void testAnnotationFormatsKeepNativeTextAndOriginalCoordinates() throws Exception {
+        String[] names = {"actual.gff3", "actual.gtf", "actual.bed"};
+        String[] sources = {"##gff-version 3\nchr1\ts\tgene\t1\t9\t.\t+\t.\tID=gene1\n",
+                "# retained GTF\nchr1\ts\texon\t0004\t9\t.\t+\t0\tgene_id \"g1\";\n", "track name=owned\nchr1 0 9 interval\n"};
+        String[] coordinates = {"1", "0004", "0"};
+        var manager = FileEditorManager.getInstance(getProject());
+        for (int index = 0; index < names.length; index++) {
+            var file = myFixture.getTempDirFixture().createFile(names[index], sources[index]);
+            try {
+                var editors = manager.openFile(file, true);
+                assertTrue(Arrays.stream(editors).anyMatch(TextEditor.class::isInstance));
+                var preview = Arrays.stream(editors).filter(PreviewEditor.class::isInstance).map(PreviewEditor.class::cast).findFirst().orElseThrow();
+                manager.setSelectedEditor(file, BiologyPreviewProvider.ID);
+                var table = (JTable) preview.getPreferredFocusedComponent();
+                PlatformTestUtil.waitWithEventsDispatching("The native annotation provider loads its record", () -> table.getRowCount() == 1, 20);
+                assertEquals(coordinates[index], table.getValueAt(0, index == 2 ? 1 : 3));
+                assertFalse(table.isCellEditable(0, 0));
+                assertTrue(button(preview, "Metadata / headers").isVisible());
+                assertEquals(sources[index], Files.readString(file.toNioPath()));
+            } finally { manager.closeFile(file); }
+        }
+    }
+
+    public void testAnnotationWarningsAndHeadersStayLiteralWithoutCreatingADocument() throws Exception {
+        try (var listener = new java.net.ServerSocket(0)) {
+            listener.setSoTimeout(150);
+        String header = "# <html><img src=\"http://127.0.0.1:" + listener.getLocalPort() + "/never\"> literal header\n";
+        String source = header + "chr1\ts\tgene\t0\t-1\t.\t+\t.\tliteral=value\n##FASTA\n>seq\nACGT\n";
+        var file = myFixture.getTempDirFixture().createFile("warning.gff", source);
+        var preview = (PreviewEditor) new BiologyPreviewProvider().createEditor(getProject(), file);
+        try {
+            assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("The feature warning appears", () -> table.getRowCount() == 1, 20);
+            assertEquals("0", table.getValueAt(0, 3));
+            var details = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview record details".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(details.getText(), details.getText().contains("Invalid coordinate interval"));
+            assertTrue(status(preview), status(preview).contains("Embedded GFF FASTA"));
+            button(preview, "Metadata / headers").doClick();
+            var metadata = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview metadata".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(metadata.getText().contains("<html><img"));
+            assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+            assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(preview));
+            assertEquals(source, Files.readString(file.toNioPath()));
+        } finally { Disposer.dispose(preview); }
+            assertThrows(java.net.SocketTimeoutException.class, listener::accept);
+        }
+    }
+
     private static JButton button(PreviewEditor editor, String name) {
         return find(editor.getComponent(), JButton.class).filter(button -> name.equals(button.getText())).findFirst().orElseThrow();
     }

@@ -85,6 +85,26 @@ public final class PreviewInput implements Closeable {
         return bytes.toString(StandardCharsets.UTF_8);
     }
 
+    public record Line(String text, boolean clipped) {}
+
+    /** Consume a complete validated source line while retaining only a bounded UTF-8 prefix. */
+    public Line readPreviewLine(int limit) throws IOException {
+        if (limit < 0) throw new IllegalArgumentException("Invalid line preview limit.");
+        var bytes = new ByteArrayOutputStream(Math.min(limit, 4096));
+        boolean clipped = false;
+        int value;
+        while ((value = peek()) != -1 && value != '\r' && value != '\n') {
+            value = take();
+            if (bytes.size() < limit) bytes.write(value);
+            else clipped = true;
+        }
+        if (value != -1) endLine();
+        String text = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.IGNORE)
+                .decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString();
+        return new Line(text, clipped);
+    }
+
     public void endLine() throws IOException {
         int end = take();
         if (end == '\r' && peek() == '\n') take();

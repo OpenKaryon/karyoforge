@@ -141,6 +141,31 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Annotation preview acceptance
+
+The configured 338-test native regression passed without failures, errors or skips.
+Thirty focused preview checks include thirteen new annotation-reader checks and
+two new native editor-manager checks. They cover literal GFF/GTF attributes,
+unchanged 1-based GFF/GTF and 0-based BED coordinates, exact byte cursors,
+interleaved comments/directives, optional BED columns and the GFF FASTA boundary.
+
+Checks verified per-page header snapshots across Next/Previous, clipped UTF-8
+fields, bounded metadata and columns, visible page-budget warnings with exact
+continuation, malformed-row warnings, strict validation beyond retained text,
+source changes, cancellation and concurrent reads without shared page state.
+The registered editors coexist with native Text, retain original file bytes,
+and show row/page warnings without loading a source Document or supplying an
+Undo context. An owned loopback listener confirms that HTML-looking metadata
+does not fetch a resource. Existing CSV/TSV, FASTA/FASTQ and VCF checks also pass.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `52e1baa02c02`
+used portable ZIP SHA-256 `507758b3303406e4a3f14dd21fafaeecb6342432b7e63775968b5a0a93a80e04`. It opened all three annotation formats,
+paged GFF to its embedded FASTA boundary and back, checked literal metadata and
+GTF attributes, inspected BED coordinates/optional fields and an invalid-row
+warning, switched to native Text and verified all source files unchanged.
+See [Genomic feature annotations](DATA_PREVIEWS.md#genomic-feature-annotations).
+
 ## Slurm jobs acceptance
 
 The full 323-test native regression passed without failures, errors or skips.
