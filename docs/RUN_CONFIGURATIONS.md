@@ -343,3 +343,58 @@ cancellation. Programs that deliberately start a separate session, submit
 scheduler jobs, or delegate work to another service are outside the owned
 process group. Completed receipts remain on the host; remove them separately
 after checking that the execution has ended.
+
+
+## Slurm targets
+
+The native Shell, Nextflow, Snakemake, R, and Jupyter configurations support
+**Slurm** in **Run target**. Select a saved SSH host and an existing remote
+working directory as for [SSH targets](#ssh-targets). The editor also saves
+**Slurm job name**, optional **Partition**, **Time limit**, **CPUs per task**, optional
+**Memory**, and **Remote log directory**. Applying or reopening a configuration
+does not connect or submit work.
+
+The default request is one CPU for thirty minutes. An empty partition uses
+the scheduler default; empty memory leaves memory selection to the scheduler.
+Time uses Slurm's numeric day/hour/minute/second form, and memory accepts a
+numeric size with an optional K, M, G, T, or P suffix. The log
+directory is an absolute remote POSIX path or a path relative to the remote
+working directory; its default is **.karyoforge-slurm**. It is created before
+submission. Literal percent characters in log paths are escaped for Slurm.
+
+Run submits a single batch job through **sbatch --parsable**. The batch script
+and explicit variables travel over SSH standard input; arguments retain their
+literal values. Relative script and environment paths, remote environment
+inheritance, installed tool requirements and explicit project synchronization
+have the same meaning as for SSH. The target does not upload files, request
+interactive allocations, submit job arrays or expose arbitrary scheduler flags.
+Jupyter binds to remote loopback; access requires separately arranged forwarding.
+
+The native Run console follows the scheduler job rather than the short-lived
+SSH submission client. It shows scheduler state, separate stdout/stderr and
+the verified final command exit status. It queries **squeue**, then **sacct**
+and the controller's retained job record when accounting is unavailable.
+Disappeared or ambiguous records and final records without a verified exit
+status remain unknown rather than reporting success.
+
+Each submission has a unique ownership comment and a server receipt under
+**.karyoforge-runs/slurm-<id>**. The project workspace retains the original host
+profile, working directory, log paths and submission identity. Later host
+profile edits do not redirect status, log or cancellation requests. A lost
+submission acknowledgement is recovered from the original server receipt;
+recovery never submits a replacement job. Loading workspace history makes
+no connection and does not resume monitoring automatically.
+
+**Stop**, console detach and project close request cancellation through a
+separate SSH connection. A cancellation marker covers the interval while
+**sbatch** is still running. Cancellation checks the scheduler's dedicated
+job ID and ownership comment before sending **scancel**; matching text in a
+job name does not establish ownership. A sent request alone does not prove
+cancellation. If the host or controller is unreachable, the console retains
+the receipt and reports that the job may still be running.
+
+Live log reads retain independent byte offsets and UTF-8 character fragments.
+Each SSH response is bounded to 2 MiB; bursts beyond that limit produce an
+explicit console warning. Complete files remain at the recorded remote log
+paths. Receipts, logs and workspace history are retained after completion;
+remove remote files separately after verifying that the job has ended.

@@ -36,7 +36,7 @@ public final class ManagedSshProcessHandler extends ProcessHandler {
 
     public static ManagedSshProcessHandler create(Project project, SshExecutionPlan plan) {
         var handler = new ManagedSshProcessHandler(plan);
-        SshProcessLifetime.getInstance(project).own(handler);
+        RemoteProcessLifetime.getInstance(project).own(handler, handler::requestCancellation);
         return handler;
     }
 

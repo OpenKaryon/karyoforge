@@ -86,6 +86,7 @@ def loopback_port(item: dict) -> int:
 def native_arguments(profile: Path, offline: bool) -> list[str]:
     selected = [
         "org.openkaryon.karyoforge.remote.*",
+        "org.openkaryon.karyoforge.run.Slurm*",
         "org.openkaryon.karyoforge.run.SshRunConfigurationTest",
         "org.openkaryon.karyoforge.run.SshRuntimeIntegrationTest",
         "org.openkaryon.karyoforge.run.RemoteRequestProcessTest",
@@ -98,6 +99,13 @@ def native_arguments(profile: Path, offline: bool) -> list[str]:
     if offline:
         args.append("--offline")
     return args
+
+
+def native_environment(directory: Path) -> dict[str, str]:
+    environment = os.environ.copy()
+    # These tests use an owned key; never query the user's agent or its prompts.
+    environment["SSH_AUTH_SOCK"] = str(directory / ("unused-agent-" + uuid.uuid4().hex))
+    return environment
 
 
 def native_command(profile: Path, offline: bool) -> list[str]:
@@ -296,7 +304,7 @@ class Fixture:
             raise ValueError("The fixture profile does not match the owned container.")
         trust = (known or Path(profile["knownHosts"])).as_posix().replace("\\", "\\\\").replace('"', '\\"')
         argv = [str(self.executable), "-T", "-F", "none", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-                "-o", "IdentitiesOnly=yes", "-o", "ConnectTimeout=10", "-o", "ControlPath=none",
+                "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "ConnectTimeout=10", "-o", "ControlPath=none",
                 "-o", "GlobalKnownHostsFile=none", "-o", 'UserKnownHostsFile="' + trust + '"',
                 "-p", str(profile["port"]), "-l", "fixture", "-i", profile["identity"], "--", "127.0.0.1", "/bin/sh -s"]
         return checked(argv, timeout=40, data=script.encode("utf-8"), success=success)
@@ -430,7 +438,7 @@ def main() -> int:
                 fixture.start()
                 fixture.smoke()
                 command = native_command(fixture.profile_file, args.offline_gradle)
-                return subprocess.run(command, cwd=ROOT, check=False).returncode
+                return subprocess.run(command, cwd=ROOT, check=False, env=native_environment(fixture.directory)).returncode
             finally:
                 if not existed:
                     fixture.stop()

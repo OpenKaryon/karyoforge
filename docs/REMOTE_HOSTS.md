@@ -61,7 +61,7 @@ under [SSH targets](RUN_CONFIGURATIONS.md#ssh-targets).
 
 ## Native scientific runs
 
-Choose a shared profile in the **SSH** target of a native Shell, Nextflow,
+Choose a shared profile in the **SSH** or **Slurm** target of a native Shell, Nextflow,
 Snakemake, R or Jupyter run configuration. Configurations keep the profile
 ID and an optional remote directory override. Each launch takes a snapshot
 of the profile for execution, status and cancellation; editing the saved
@@ -72,6 +72,6 @@ The runner requires prepared files, noninteractive authentication and
 trusted host keys on a Linux destination. Its managed process group and
 execution receipts support native output, exit status and cancellation.
 See [SSH run targets](RUN_CONFIGURATIONS.md#ssh-targets) for path mapping,
-environment handling, host requirements and recovery limits.
+environment handling, host requirements and recovery limits. The [Slurm target](RUN_CONFIGURATIONS.md#slurm-targets) also provides scheduler resources, persisted submission receipts and owned job cancellation.
 
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for the owned Docker fixture and Make commands.

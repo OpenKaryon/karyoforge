@@ -1,32 +1,33 @@
 package org.openkaryon.karyoforge.remote;
 
 import com.intellij.execution.process.ProcessEvent;
+import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service(Service.Level.PROJECT)
-public final class SshProcessLifetime implements Disposable {
-    private final Set<ManagedSshProcessHandler> handlers = ConcurrentHashMap.newKeySet();
+public final class RemoteProcessLifetime implements Disposable {
+    private final Map<ProcessHandler, Runnable> handlers = new ConcurrentHashMap<>();
     private volatile boolean disposed;
 
-    public static SshProcessLifetime getInstance(Project project) { return project.getService(SshProcessLifetime.class); }
+    public static RemoteProcessLifetime getInstance(Project project) { return project.getService(RemoteProcessLifetime.class); }
 
-    public void own(ManagedSshProcessHandler handler) {
+    public void own(ProcessHandler handler, Runnable cancellation) {
         handler.addProcessListener(new ProcessListener() {
             @Override public void processTerminated(ProcessEvent event) { handlers.remove(handler); }
         });
-        handlers.add(handler);
+        handlers.put(handler, cancellation);
         if (handler.isProcessTerminated()) handlers.remove(handler);
-        if (disposed) handler.requestCancellation();
+        if (disposed) cancellation.run();
     }
 
     @Override public void dispose() {
         disposed = true;
-        for (var handler : handlers) handler.requestCancellation();
+        for (var cancellation : handlers.values()) cancellation.run();
         handlers.clear();
     }
 }

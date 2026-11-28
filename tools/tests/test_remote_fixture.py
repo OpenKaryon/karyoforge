@@ -122,6 +122,16 @@ class RemoteFixtureTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 remote_fixture.loopback_port(item)
 
+    def test_native_environment_isolates_the_owned_identity_without_changing_the_parent(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"SSH_AUTH_SOCK": "user-agent", "OPENKARYON_FIXTURE": "retain"}):
+            first = remote_fixture.native_environment(Path(root))
+            second = remote_fixture.native_environment(Path(root))
+            self.assertEqual("user-agent", os.environ["SSH_AUTH_SOCK"])
+            self.assertEqual("retain", first["OPENKARYON_FIXTURE"])
+            self.assertEqual(Path(root), Path(first["SSH_AUTH_SOCK"]).parent)
+            self.assertFalse(Path(first["SSH_AUTH_SOCK"]).exists())
+            self.assertNotEqual(first["SSH_AUTH_SOCK"], second["SSH_AUTH_SOCK"])
+
     def test_native_wrapper_avoids_windows_batch_path_interpretation(self):
         profile = Path("owned & literal profile.json")
         command = remote_fixture.native_command(profile, True)
@@ -140,7 +150,7 @@ class RemoteFixtureTest(unittest.TestCase):
         self.assertIn("--offline", args)
         self.assertNotIn("runIde", args)
         patterns = [args[index + 1] for index, value in enumerate(args) if value == "--tests"]
-        self.assertEqual(5, len(patterns))
+        self.assertEqual(6, len(patterns))
         self.assertTrue(all(value.startswith("org.openkaryon.karyoforge.") for value in patterns))
         self.assertIn("org.openkaryon.karyoforge.remote.*", patterns)
 

@@ -22,6 +22,7 @@ import com.intellij.execution.process.KillableProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.openapi.options.ShowSettingsUtil
 import org.openkaryon.karyoforge.remote.ManagedSshProcessHandler
+import org.openkaryon.karyoforge.remote.SlurmProcessHandler
 import org.openkaryon.karyoforge.remote.RemoteHostProfile
 import org.openkaryon.karyoforge.remote.RemoteHosts
 import org.openkaryon.karyoforge.remote.RemoteHostsConfigurable
@@ -57,6 +58,12 @@ abstract class ScriptRunOptions(defaultCommand: String) : RunConfigurationOption
     var linuxWorkingDirectory by string()
     var remoteProfileId by string()
     var remoteWorkingDirectory by string()
+    var slurmName by string("KaryoForge")
+    var slurmPartition by string()
+    var slurmTime by string("00:30:00")
+    var slurmCpus by property(1)
+    var slurmMemory by string()
+    var slurmLogs by string()
 }
 
 abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFactory, name: String) :
@@ -97,6 +104,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
                     throw ExecutionException("Trust this project before starting this configuration.")
                 }
                 command.ssh?.let { return ManagedSshProcessHandler.create(project, it) }
+                command.slurm?.let { return SlurmProcessHandler.create(project, it) }
                 if (command.containerName.isNotEmpty()) return OwnedContainerProcessHandler(command)
                 return KillableProcessHandler(command.command).apply {
                     setShouldDestroyProcessRecursively(true)
@@ -112,7 +120,7 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
         val target = ScriptRunTarget.kind(settings)
         val local = target == RunTargetKind.LOCAL
         val macros = PathMacroManager.getInstance(project)
-        val remote = if (target == RunTargetKind.SSH) SshRunTarget.context(settings, macros) else null
+        val remote = if (target == RunTargetKind.SSH || target == RunTargetKind.SLURM) SshRunTarget.context(settings, macros) else null
         val targetRoot = remote?.directory ?: ScriptRunTarget.ROOT
         val directory = macros.expandPath(settings.workingDirectory.orEmpty().trim())
         require(directory.isNotBlank() && !directory.contains("\$PROJECT_DIR\$")) { "Choose a working directory." }
@@ -158,8 +166,10 @@ abstract class ScriptRunConfiguration(project: Project, factory: ConfigurationFa
                 else GeneralCommandLine.ParentEnvironmentType.NONE)
         val activated = if (local) ScriptRunEnvironment.apply(prepared, settings, macros, work)
             else ScriptRunEnvironment.applyOnTarget(prepared, settings, macros, work, targetRoot)
-        return if (remote != null) SshRunTarget.wrap(activated, settings, work, remote)
-            else ScriptRunTarget.wrap(activated, settings, macros, work)
+        return if (remote != null) {
+            if (target == RunTargetKind.SLURM) SlurmRunTarget.wrap(activated, settings, work, remote)
+            else SshRunTarget.wrap(activated, settings, work, remote)
+        } else ScriptRunTarget.wrap(activated, settings, macros, work)
     }
 
     private companion object {
@@ -202,6 +212,20 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addLabeledComponent("Remote working directory (profile default if empty)", remoteDirectory)
         .addComponent(JBLabel("Files and dependencies must already exist on the selected host."))
         .addComponent(JBLabel("Environment inheritance uses the remote host."))
+        .panel
+    private val slurmName = JBTextField().apply { name = "slurmJobName" }
+    private val slurmPartition = JBTextField().apply { name = "slurmPartition" }
+    private val slurmTime = JBTextField().apply { name = "slurmTime" }
+    private val slurmCpus = JBTextField().apply { name = "slurmCpus" }
+    private val slurmMemory = JBTextField().apply { name = "slurmMemory" }
+    private val slurmLogs = JBTextField().apply { name = "slurmLogs" }
+    private val slurmPanel = FormBuilder.createFormBuilder()
+        .addLabeledComponent("Slurm job name", slurmName)
+        .addLabeledComponent("Partition (cluster default if empty)", slurmPartition)
+        .addLabeledComponent("Time limit", slurmTime)
+        .addLabeledComponent("CPUs per task", slurmCpus)
+        .addLabeledComponent("Memory (optional)", slurmMemory)
+        .addLabeledComponent("Remote log directory (optional)", slurmLogs)
         .panel
     private val discover = JButton("Find existing environments").apply { name = "findRunEnvironments" }
     private val discoveryStatus = JBLabel().apply { name = "runEnvironmentDiscoveryStatus" }
@@ -249,7 +273,8 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         val target = targetKind.selectedItem as? RunTargetKind
         containerPanel.isVisible = target?.isContainer() == true
         linuxPanel.isVisible = target?.isSif() == true
-        remotePanel.isVisible = target == RunTargetKind.SSH
+        remotePanel.isVisible = target == RunTargetKind.SSH || target == RunTargetKind.SLURM
+        slurmPanel.isVisible = target == RunTargetKind.SLURM
         if (target?.isContainer() == true &&
             (runtimeCommand.text.isBlank() || runtimeCommand.text in setOf("docker", "podman", "apptainer", "singularity"))) {
             runtimeCommand.text = target.name.lowercase(Locale.ROOT)
@@ -358,6 +383,7 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         .addLabeledComponent("Run target", targetKind)
         .addComponent(containerPanel)
         .addComponent(remotePanel)
+        .addComponent(slurmPanel)
         .addLabeledComponent("Run environment", environmentKind)
         .addLabeledComponent("Environment prefix", environmentPrefix)
         .addLabeledComponent("Manager command", environmentManager)
@@ -388,6 +414,12 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         image.text = options.containerImage.orEmpty()
         linuxDirectory.text = options.linuxWorkingDirectory.orEmpty()
         remoteDirectory.text = options.remoteWorkingDirectory.orEmpty()
+        slurmName.text = options.slurmName.orEmpty()
+        slurmPartition.text = options.slurmPartition.orEmpty()
+        slurmTime.text = options.slurmTime.orEmpty()
+        slurmCpus.text = options.slurmCpus.toString()
+        slurmMemory.text = options.slurmMemory.orEmpty()
+        slurmLogs.text = options.slurmLogs.orEmpty()
         reloadSshProfiles(runCatching { UUID.fromString(options.remoteProfileId.orEmpty()) }.getOrNull())
         updateEnvironmentFields()
     }
@@ -398,16 +430,29 @@ internal open class ScriptRunEditor(fieldPrefix: String, private val scriptLabel
         val target = targetKind.selectedItem as? RunTargetKind
             ?: throw ConfigurationException("Select a supported run target.")
         val host = sshProfile.selectedItem as? RemoteHostProfile
-        if (target == RunTargetKind.SSH) {
+        if (target == RunTargetKind.SSH || target == RunTargetKind.SLURM) {
             if (host == null) throw ConfigurationException("Select a saved SSH host.")
             try {
                 RemoteShellArguments.directory(remoteDirectory.text.trim().ifBlank { host.workingDirectory() })
+            } catch (failure: IllegalArgumentException) { throw ConfigurationException(failure.message.orEmpty()) }
+        }
+        val cpus = slurmCpus.text.toIntOrNull() ?: 0
+        if (target == RunTargetKind.SLURM) {
+            try {
+                org.openkaryon.karyoforge.remote.SlurmOptions(slurmName.text, slurmPartition.text, slurmTime.text,
+                    cpus, slurmMemory.text, slurmLogs.text)
             } catch (failure: IllegalArgumentException) { throw ConfigurationException(failure.message.orEmpty()) }
         }
         configuration.options.apply {
             runTarget = target.name
             if (host != null) remoteProfileId = host.id().toString()
             remoteWorkingDirectory = remoteDirectory.text
+            this.slurmName = this@ScriptRunEditor.slurmName.text
+            this.slurmPartition = this@ScriptRunEditor.slurmPartition.text
+            this.slurmTime = this@ScriptRunEditor.slurmTime.text
+            slurmCpus = if (cpus > 0) cpus else 1
+            this.slurmMemory = this@ScriptRunEditor.slurmMemory.text
+            this.slurmLogs = this@ScriptRunEditor.slurmLogs.text
             containerRuntime = runtimeCommand.text
             containerImage = image.text
             linuxWorkingDirectory = linuxDirectory.text

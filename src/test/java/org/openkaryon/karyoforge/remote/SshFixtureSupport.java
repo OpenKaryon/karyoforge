@@ -85,17 +85,36 @@ public final class SshFixtureSupport implements AutoCloseable {
                 if parent.exists():
                     assert not parent.is_symlink()
                     for folder in parent.iterdir():
-                        assert not folder.is_symlink() and re.fullmatch('ssh-[a-f0-9-]{36}', folder.name)
-                        token=folder.name[4:]
+                        assert not folder.is_symlink() and re.fullmatch('(?:ssh|slurm)-[a-f0-9-]{36}', folder.name)
+                        kind,token=folder.name.split('-',1)
                         assert (folder/'owner').read_text().strip()==token
-                        ids.append(token)
+                        ids.append({'kind':kind,'token':token})
                 print(json.dumps(ids))
                 """;
         var scanned = python(listing);
         scanned.requireSuccess("List owned native SSH receipts");
-        for (var token : JsonParser.parseString(scanned.stdout().text()).getAsJsonArray()) {
-            capture(SshRequest.create(profile, null, SshScripts.cancel(cwd, UUID.fromString(token.getAsString()).toString())))
-                    .requireSuccess("Confirm owned native SSH cancellation");
+        for (var item : JsonParser.parseString(scanned.stdout().text()).getAsJsonArray()) {
+            var entry = item.getAsJsonObject();
+            String token = UUID.fromString(entry.get("token").getAsString()).toString();
+            if (entry.get("kind").getAsString().equals("ssh")) {
+                capture(SshRequest.create(profile, null, SshScripts.cancel(cwd, token))).requireSuccess("Confirm owned native SSH cancellation");
+            } else {
+                var receipt = new SlurmReceipt(token, profile, cwd, "Owned fixture cleanup", cwd + "/" + token + ".out",
+                        cwd + "/" + token + ".err", "", "", "UNKNOWN", null, "", 0);
+                var recovered = capture(SlurmCommands.recover(receipt, null));
+                recovered.requireSuccess("Recover the owned fixture scheduler receipt");
+                if (recovered.stdout().text().contains("KARYOFORGE_SLURM_PREEMPTED " + token)) continue;
+                var known = receipt.withJob(SlurmCommands.acknowledgement(recovered.stdout().text(), receipt), "");
+                capture(SlurmCommands.cancelSubmission(known, null)).requireSuccess("Cancel the owned fixture scheduler job");
+                boolean ended = false;
+                for (int attempt = 0; attempt < 20; attempt++) {
+                    var status = PlatformTestUtil.waitForFuture(AppExecutorUtil.getAppExecutorService().submit(
+                            () -> SlurmJobService.query(known, null)), 25_000);
+                    if (status.terminal()) { ended = true; break; }
+                    Thread.sleep(100);
+                }
+                require(ended, "The owned fixture scheduler job is still active.");
+            }
         }
         String removal = """
                 import shutil

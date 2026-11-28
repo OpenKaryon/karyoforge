@@ -16,8 +16,8 @@ public final class SshLifecycleTest extends BasePlatformTestCase {
                     listener.getLocalPort(), "", "ssh", null, null, "/unused");
             var plan = SshExecutionPlan.create(profile, null, "/unused", List.of("python3"), Map.of(), false);
             var handler = new ManagedSshProcessHandler(plan);
-            var lifetime = new SshProcessLifetime();
-            lifetime.own(handler);
+            var lifetime = new RemoteProcessLifetime();
+            lifetime.own(handler, handler::requestCancellation);
             lifetime.dispose();
             handler.startNotify();
             PlatformTestUtil.waitWithEventsDispatching("The never-started SSH execution is cancelled", handler::isProcessTerminated, 5);

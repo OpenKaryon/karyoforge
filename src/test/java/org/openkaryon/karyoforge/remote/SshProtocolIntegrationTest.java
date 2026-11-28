@@ -188,8 +188,8 @@ public final class SshProtocolIntegrationTest extends BasePlatformTestCase {
             var plan = fixture.plan("from pathlib import Path;import time;Path('ready').write_text('ready');time.sleep(120)");
             fixture.plans.add(plan);
             var handler = new ManagedSshProcessHandler(plan);
-            var lifetime = new SshProcessLifetime();
-            lifetime.own(handler);
+            var lifetime = new RemoteProcessLifetime();
+            lifetime.own(handler, handler::requestCancellation);
             handler.startNotify();
             try {
                 boolean ready = false;

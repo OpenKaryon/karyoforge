@@ -141,6 +141,37 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Slurm run acceptance
+
+The full 315-test native regression passed without failures, errors or skips.
+Twenty Slurm checks cover resource validation, detached workspace persistence,
+shared-host snapshots, all five native scientific configuration types, literal
+batch arguments and multiline variables, log paths containing percent and pipe
+characters, bounded UTF-8 decoding, result files and actual command exit status 7.
+
+The owned runtime used pinned-key OpenSSH and Slurm 22.05.8 with a real
+single-node controller and worker. Tests verified lost-acknowledgement recovery
+without duplicate submission, replay rejection, Stop, console detach, project
+lifetime disposal and cancellation during the actual sbatch call. Foreign IDs,
+ownership text in job names and malformed multiline server receipts could not
+redirect cancellation. An independent job remained running. A deliberately
+unreachable destination retained an unknown, recoverable workspace receipt.
+
+Native Shell execution used the registered program runner, and a separate
+actual batch selected an existing remote Python venv. Final status used the
+controller's retained wait status because this owned fixture has no SlurmDBD;
+accounting parsing, ambiguous records and missing final records also have
+deterministic coverage. The fixture client used only its isolated identity,
+with the test process detached from the user's SSH agent.
+
+Strict plugin verification, plugin structure validation, 68 tool checks,
+lint, audit and standalone Windows headless startup passed. Windows VM run
+`4ac0dd39ac19` used portable ZIP SHA-256 `acc0af4da3bcb3c59811247c9ffc5289727b9d000d73e51adebf46e4f5876ab9`. It saved the shared host,
+remote directory and explicit scheduler resources through the native run
+editor, then verified their persisted values without submitting GUI work.
+Actual batch execution is covered by the native checks above.
+See [Slurm targets](RUN_CONFIGURATIONS.md#slurm-targets).
+
 ## Remote tools acceptance
 
 The full 295-test native regression passed with no failures, errors or skips.

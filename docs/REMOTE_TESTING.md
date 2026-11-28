@@ -89,3 +89,7 @@ submission comments bind each status and cancellation request to that
 self-check's job. Generated logs remain inside the owned container for
 inspection until it is removed. This is an acceptance runtime with Linux
 process tracking and no cgroup task/accounting plugin.
+
+The owned SSH checks disable agent lookup and authenticate with their generated
+identity. Native test processes inherit an isolated unused agent-socket path;
+the parent environment and normal SSH-agent configuration remain unchanged.
