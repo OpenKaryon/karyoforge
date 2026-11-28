@@ -141,6 +141,41 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Indexed BAM acceptance
+
+All 200 focused native biology, preview and icon checks passed without
+failures, errors or skips. The 16 new checks cover real BAM with BAI and CSI,
+complete and alternate index names, overlap spans, strand and CIGAR details,
+empty loci and dictionary bounds, the 2,000-read display cap, cancellation,
+changed inputs and missing/stale/oversized indexes. Fourteen transport and
+actual owned-Java-process checks also passed with a 32 MiB test heap. Native
+editor checks verified no implicit helper on open, source Document or Undo,
+unchanged source bytes and preservation of the last completed track after
+index deletion. Independent samtools 1.16.1 output verified the two-read and
+2,001-read datasets.
+
+Malformed index and source CRC checks ran through the owned helper. In
+particular, a corrupted header member was rejected before vendor inflation;
+physical-read budgets remain cumulative across seeks. Sparse source checks
+performed direct reads without scanning their preceding data.
+
+The pinned HTSJDK runtime was checked against Maven Central's published
+SHA-512. Its full immutable release source archive, including build scripts,
+was checksum checked and retained alongside original source license notices.
+BAM uses JDK inflation without optional native HTS codecs. Strict plugin
+verification, structure validation, 76 tool checks, lint, audit and standalone
+Windows headless startup passed. The process suite separately verified the
+configured HotSpot heap cap and the usable heap reported by the selected
+garbage collector. Original dependency source and license files remain outside
+the decoder runtime classpath.
+
+Windows VM run `88adb34d22c0` used portable ZIP SHA-256 `6dca9aa9e8097b34b2805b396af5d90f985195297be8f69a1840db5878ee94ae`. Its GUI scenario
+opened BAI and alternate-name CSI BAM sources, queried real read tracks,
+inspected selected CIGAR details and retained the last result after deletion
+of the selected CSI. Source bytes were unchanged and no replacement index
+was created. The interactive test task used normal scheduling priority and
+the existing limited user account. See [Local indexed genome view](GENOME_VIEW.md).
+
 ## Indexed genomic text acceptance
 
 All 184 focused native biology, preview and icon checks passed without

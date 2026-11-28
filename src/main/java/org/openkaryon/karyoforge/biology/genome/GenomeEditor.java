@@ -60,9 +60,11 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JBScrollPane(tracks), new JBScrollPane(details));
         split.setResizeWeight(.75); panel.add(split, BorderLayout.CENTER);
         status.setRows(3); panel.add(status, BorderLayout.SOUTH);
-        String required = GenomeSourceKind.detect(file.getName()) == GenomeSourceKind.FASTA
-                ? "An existing .fai index is required; BGZF sources also need .gzi."
-                : "An existing .tbi or text .csi index is required.";
+        String required = switch (GenomeSourceKind.detect(file.getName())) {
+            case FASTA -> "An existing .fai index is required; BGZF sources also need .gzi.";
+            case BAM -> "An existing .bai or .csi BAM index is required.";
+            default -> "An existing .tbi or text .csi index is required.";
+        };
         report("Enter contig:start-end (1-based inclusive, up to 1,000,000 bases), then Query locus. " + required);
     }
 

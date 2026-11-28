@@ -1,0 +1,1259 @@
+HTSJDK 5.0.2 original source copyright and license notices
+Source: https://github.com/samtools/htsjdk/tree/5.0.2
+
+Files: htsjdk/samtools/AbstractBAMFileIndex.java, htsjdk/samtools/AbstractSAMHeaderRecord.java, htsjdk/samtools/AlignmentBlock.java, htsjdk/samtools/BAMFileConstants.java, htsjdk/samtools/BAMFileReader.java, htsjdk/samtools/BAMFileSpan.java, htsjdk/samtools/BAMFileWriter.java, htsjdk/samtools/BAMIndex.java, htsjdk/samtools/BAMRecord.java, htsjdk/samtools/BAMRecordCodec.java, htsjdk/samtools/Bin.java, htsjdk/samtools/BinList.java, htsjdk/samtools/BinaryCigarCodec.java, htsjdk/samtools/BinaryTagCodec.java, htsjdk/samtools/CachingBAMFileIndex.java, htsjdk/samtools/Cigar.java, htsjdk/samtools/CigarElement.java, htsjdk/samtools/CigarOperator.java, htsjdk/samtools/ComparableSamRecordIterator.java, htsjdk/samtools/DiskBasedBAMFileIndex.java, htsjdk/samtools/FileTruncatedException.java, htsjdk/samtools/LinearIndex.java, htsjdk/samtools/MergingSamRecordIterator.java, htsjdk/samtools/NotPrimarySkippingIterator.java, htsjdk/samtools/ReservedTagConstants.java, htsjdk/samtools/SAMBinaryTagAndUnsignedArrayValue.java, htsjdk/samtools/SAMBinaryTagAndValue.java, htsjdk/samtools/SAMException.java, htsjdk/samtools/SAMFileHeader.java, htsjdk/samtools/SAMFileSpan.java, htsjdk/samtools/SAMFileWriter.java, htsjdk/samtools/SAMFileWriterFactory.java, htsjdk/samtools/SAMFileWriterImpl.java, htsjdk/samtools/SAMFormatException.java, htsjdk/samtools/SAMProgramRecord.java, htsjdk/samtools/SAMReadGroupRecord.java, htsjdk/samtools/SAMRecord.java, htsjdk/samtools/SAMRecordComparator.java, htsjdk/samtools/SAMRecordCoordinateComparator.java, htsjdk/samtools/SAMRecordQueryNameComparator.java, htsjdk/samtools/SAMRecordSetBuilder.java, htsjdk/samtools/SAMSequenceDictionary.java, htsjdk/samtools/SAMSequenceRecord.java, htsjdk/samtools/SAMSortOrderChecker.java, htsjdk/samtools/SAMTag.java, htsjdk/samtools/SAMTagUtil.java, htsjdk/samtools/SAMTestUtil.java, htsjdk/samtools/SAMTextHeaderCodec.java, htsjdk/samtools/SAMTextReader.java, htsjdk/samtools/SAMTextWriter.java, htsjdk/samtools/SAMUtils.java, htsjdk/samtools/SAMValidationError.java, htsjdk/samtools/SQTagUtil.java, htsjdk/samtools/SamFileHeaderMerger.java, htsjdk/samtools/SamPairUtil.java, htsjdk/samtools/SecondaryAlignmentSkippingIterator.java, htsjdk/samtools/TextCigarCodec.java, htsjdk/samtools/TextTagCodec.java, htsjdk/samtools/example/ExampleSamUsage.java, htsjdk/samtools/fastq/BasicFastqWriter.java, htsjdk/samtools/fastq/FastqConstants.java, htsjdk/samtools/fastq/FastqReader.java, htsjdk/samtools/fastq/FastqRecord.java, htsjdk/samtools/filter/AggregateFilter.java, htsjdk/samtools/filter/AlignedFilter.java, htsjdk/samtools/filter/DuplicateReadFilter.java, htsjdk/samtools/filter/FailsVendorReadQualityFilter.java, htsjdk/samtools/filter/InvertFilter.java, htsjdk/samtools/filter/NotPrimaryAlignmentFilter.java, htsjdk/samtools/filter/ReadNameFilter.java, htsjdk/samtools/filter/SamRecordFilter.java, htsjdk/samtools/filter/SolexaNoiseFilter.java, htsjdk/samtools/filter/TagFilter.java, htsjdk/samtools/filter/WholeReadClippedFilter.java, htsjdk/samtools/liftover/Chain.java, htsjdk/samtools/liftover/LiftOver.java, htsjdk/samtools/metrics/Header.java, htsjdk/samtools/metrics/MetricBase.java, htsjdk/samtools/metrics/MetricsFile.java, htsjdk/samtools/metrics/StringHeader.java, htsjdk/samtools/metrics/VersionHeader.java, htsjdk/samtools/reference/AbstractFastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceIndex.java, htsjdk/samtools/reference/FastaSequenceIndexEntry.java, htsjdk/samtools/reference/IndexedFastaSequenceFile.java, htsjdk/samtools/reference/ReferenceSequence.java, htsjdk/samtools/reference/ReferenceSequenceFile.java, htsjdk/samtools/reference/ReferenceSequenceFileFactory.java, htsjdk/samtools/seekablestream/SeekableBufferedStream.java, htsjdk/samtools/util/AsciiWriter.java, htsjdk/samtools/util/BinaryCodec.java, htsjdk/samtools/util/BlockCompressedInputStream.java, htsjdk/samtools/util/BlockCompressedOutputStream.java, htsjdk/samtools/util/BlockCompressedStreamConstants.java, htsjdk/samtools/util/BlockGunzipper.java, htsjdk/samtools/util/BufferedLineReader.java, htsjdk/samtools/util/CloseableIterator.java, htsjdk/samtools/util/CloserUtil.java, htsjdk/samtools/util/CoordMath.java, htsjdk/samtools/util/FastLineReader.java, htsjdk/samtools/util/FastqQualityFormat.java, htsjdk/samtools/util/FileAppendStreamLRUCache.java, htsjdk/samtools/util/FormatUtil.java, htsjdk/samtools/util/Histogram.java, htsjdk/samtools/util/IOUtil.java, htsjdk/samtools/util/IntervalTree.java, htsjdk/samtools/util/IntervalTreeMap.java, htsjdk/samtools/util/Iso8601Date.java, htsjdk/samtools/util/LineReader.java, htsjdk/samtools/util/ListMap.java, htsjdk/samtools/util/Log.java, htsjdk/samtools/util/PeekIterator.java, htsjdk/samtools/util/PeekableIterator.java, htsjdk/samtools/util/ProcessExecutor.java, htsjdk/samtools/util/QualityUtil.java, htsjdk/samtools/util/ResourceLimitedMap.java, htsjdk/samtools/util/ResourceLimitedMapFunctor.java, htsjdk/samtools/util/RuntimeEOFException.java, htsjdk/samtools/util/RuntimeIOException.java, htsjdk/samtools/util/SequenceUtil.java, htsjdk/samtools/util/SolexaQualityConverter.java, htsjdk/samtools/util/SortingLongCollection.java, htsjdk/samtools/util/StopWatch.java, htsjdk/samtools/util/StringLineReader.java, htsjdk/samtools/util/StringUtil.java, htsjdk/utils/ValidationUtils.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2009 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/BAMIndexContent.java, htsjdk/samtools/BAMIndexMetaData.java, htsjdk/samtools/BAMIndexWriter.java, htsjdk/samtools/BAMIndexer.java, htsjdk/samtools/BamIndexValidator.java, htsjdk/samtools/BinaryBAMIndexWriter.java, htsjdk/samtools/CoordinateSortedPairInfoMap.java, htsjdk/samtools/SAMFileSource.java, htsjdk/samtools/SAMRecordIterator.java, htsjdk/samtools/TextualBAMIndexWriter.java, htsjdk/samtools/filter/IntervalFilter.java, htsjdk/samtools/util/BlockCompressedFilePointerUtil.java, htsjdk/samtools/util/CigarUtil.java, htsjdk/samtools/util/CollectionUtil.java, htsjdk/samtools/util/Interval.java, htsjdk/samtools/util/IntervalListReferenceSequenceMask.java, htsjdk/samtools/util/IntervalUtil.java, htsjdk/samtools/util/Locus.java, htsjdk/samtools/util/LocusComparator.java, htsjdk/samtools/util/LocusImpl.java, htsjdk/samtools/util/Md5CalculatingInputStream.java, htsjdk/samtools/util/Md5CalculatingOutputStream.java, htsjdk/samtools/util/OverlapDetector.java, htsjdk/samtools/util/ReferenceSequenceMask.java, htsjdk/samtools/util/SamLocusIterator.java, htsjdk/samtools/util/SamRecordIntervalIteratorFactory.java, htsjdk/samtools/util/TestUtil.java, htsjdk/samtools/util/WholeGenomeReferenceSequenceMask.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2010 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/BAMIndexMerger.java, htsjdk/samtools/BAMSBIIndexer.java, htsjdk/samtools/IndexMerger.java, htsjdk/samtools/SBIIndex.java, htsjdk/samtools/SBIIndexMerger.java, htsjdk/samtools/SBIIndexWriter.java, htsjdk/samtools/reference/FastaReferenceWriter.java, htsjdk/samtools/reference/FastaReferenceWriterBuilder.java, htsjdk/samtools/util/SortingCollection.java, htsjdk/tribble/index/tabix/StreamBasedTabixIndexCreator.java, htsjdk/tribble/index/tabix/TabixIndexMerger.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2018 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/BAMStartingAtIteratorFilter.java, htsjdk/samtools/BAMStreamWriter.java, htsjdk/samtools/util/CodeUtil.java, htsjdk/samtools/util/FileExtensions.java, htsjdk/samtools/util/SamConstants.java, htsjdk/samtools/util/TerminatorlessBlockCompressedOutputStream.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2019 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/BinningIndexBuilder.java, htsjdk/samtools/BinningIndexContent.java, htsjdk/samtools/DuplicateScoringStrategy.java, htsjdk/samtools/GenomicIndexUtil.java, htsjdk/samtools/util/DiskBackedQueue.java, htsjdk/samtools/util/IntervalList.java, htsjdk/samtools/util/IntervalListWriter.java, htsjdk/samtools/util/SamRecordTrackingBuffer.java, htsjdk/samtools/util/SamRecordWithOrdinal.java, htsjdk/tribble/index/MutableIndex.java, htsjdk/tribble/index/TribbleIndexCreator.java, htsjdk/tribble/index/tabix/AllRefsTabixIndexCreator.java, htsjdk/tribble/index/tabix/TabixFormat.java, htsjdk/tribble/index/tabix/TabixIndex.java, htsjdk/tribble/index/tabix/TabixIndexCreator.java, htsjdk/variant/utils/SAMSequenceDictionaryExtractor.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2014 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/CRAMBAIIndexer.java, htsjdk/samtools/CRAMFileWriter.java
+
+/*******************************************************************************
+ * Copyright 2013 EMBL-EBI
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ ******************************************************************************/
+
+Files: htsjdk/samtools/CRAMBAIIndexer.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2014 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sub-license, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/CRAMFileReader.java
+
+/*******************************************************************************
+ * Copyright 2013-2016 EMBL-EBI
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ ******************************************************************************/
+
+Files: htsjdk/samtools/CRAMIterator.java
+
+/*******************************************************************************
+ * Copyright 2013-2016 EMBL-EBI
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License countingInputStream distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ ******************************************************************************/
+
+Files: htsjdk/samtools/ChainedDownsamplingIterator.java, htsjdk/samtools/ConstantMemoryDownsamplingIterator.java, htsjdk/samtools/DownsamplingIteratorFactory.java, htsjdk/samtools/HighAccuracyDownsamplingIterator.java, htsjdk/samtools/SAMRecordQueryHashComparator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2015 Tim Fennell
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/CustomReaderFactory.java, htsjdk/samtools/seekablestream/SeekableHTTPStream.java, htsjdk/samtools/seekablestream/SeekableStream.java, htsjdk/samtools/seekablestream/SeekableStreamFactory.java, htsjdk/samtools/seekablestream/UserPasswordInput.java, htsjdk/samtools/util/zip/DeflaterFactory.java, htsjdk/samtools/util/zip/InflaterFactory.java, htsjdk/tribble/AbstractFeatureCodec.java, htsjdk/tribble/Feature.java, htsjdk/tribble/FeatureCodecHeader.java, htsjdk/tribble/TabixFeatureReader.java, htsjdk/tribble/Tribble.java, htsjdk/tribble/TribbleException.java, htsjdk/tribble/TribbleIndexedFeatureReader.java, htsjdk/tribble/annotation/Strand.java, htsjdk/tribble/bed/BEDCodec.java, htsjdk/tribble/bed/BEDFeature.java, htsjdk/tribble/bed/FullBEDFeature.java, htsjdk/tribble/bed/SimpleBEDFeature.java, htsjdk/tribble/example/CountRecords.java, htsjdk/tribble/example/ExampleBinaryCodec.java, htsjdk/tribble/example/IndicesAreEqual.java, htsjdk/tribble/exception/CodecLineParsingException.java, htsjdk/tribble/exception/UnsortedFileException.java, htsjdk/tribble/index/Block.java, htsjdk/tribble/index/ChrIndex.java, htsjdk/tribble/index/Index.java, htsjdk/tribble/index/IndexCreator.java, htsjdk/tribble/index/IndexFactory.java, htsjdk/tribble/index/linear/LinearIndexCreator.java, htsjdk/tribble/readers/LineReader.java, htsjdk/tribble/readers/LongLineBufferedReader.java, htsjdk/tribble/readers/Positional.java, htsjdk/tribble/readers/TabixIteratorLineReader.java, htsjdk/tribble/readers/TabixReader.java, htsjdk/tribble/util/MathUtils.java, htsjdk/tribble/util/ParsingUtils.java, htsjdk/tribble/util/TabixUtils.java, htsjdk/variant/vcf/VCFFileReader.java, htsjdk/variant/vcf/VCFReader.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2013 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/DownsamplingIterator.java, htsjdk/samtools/DuplicateSet.java, htsjdk/samtools/DuplicateSetIterator.java, htsjdk/samtools/SAMRecordDuplicateComparator.java, htsjdk/samtools/filter/OverclippedReadFilter.java, htsjdk/samtools/seekablestream/ByteArraySeekableStream.java, htsjdk/variant/variantcontext/filter/CompoundFilter.java, htsjdk/variant/variantcontext/filter/FilteringVariantContextIterator.java, htsjdk/variant/variantcontext/filter/GenotypeQualityFilter.java, htsjdk/variant/variantcontext/filter/HeterozygosityFilter.java, htsjdk/variant/variantcontext/filter/PassingVariantFilter.java, htsjdk/variant/variantcontext/filter/SnpFilter.java, htsjdk/variant/variantcontext/filter/VariantContextFilter.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2015 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SAMFlag.java
+
+/*
+ * The MIT License
+ *
+ * Author: Pierre Lindenbaum PhD @yokofakun
+ *  Institut du Thorax - Nantes - France
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SAMLineParser.java, htsjdk/samtools/util/MergingIterator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2012 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SAMSequenceDictionaryCodec.java, htsjdk/samtools/SamInputResource.java, htsjdk/samtools/SamReader.java, htsjdk/samtools/SamReaderFactory.java, htsjdk/samtools/filter/FilteringIterator.java, htsjdk/samtools/filter/FilteringSamIterator.java, htsjdk/samtools/filter/IntervalKeepPairFilter.java, htsjdk/samtools/util/AbstractLocusInfo.java, htsjdk/samtools/util/AbstractLocusIterator.java, htsjdk/samtools/util/AbstractRecordAndOffset.java, htsjdk/samtools/util/EdgeReadIterator.java, htsjdk/samtools/util/EdgingRecordAndOffset.java, htsjdk/tribble/readers/SynchronousLineReader.java, htsjdk/variant/variantcontext/filter/FilteringIterator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SamFileValidator.java, htsjdk/samtools/reference/ReferenceSequenceFileWalker.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2009-2016 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SamFlagField.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 Nils Homer
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/TagValueAndUnsignedArrayFlag.java, htsjdk/samtools/util/AbstractIterator.java, htsjdk/samtools/util/SnappyLoader.java, htsjdk/samtools/util/TempStreamFactory.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2011 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/apps/TimeChannel.java, htsjdk/samtools/apps/TimeRandomAccessFile.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2010 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ */
+
+Files: htsjdk/samtools/cram/BAIEntry.java, htsjdk/samtools/cram/build/CRAMReferenceRegion.java, htsjdk/samtools/cram/build/SliceFactory.java, htsjdk/samtools/cram/compression/BZIP2ExternalCompressor.java, htsjdk/samtools/cram/compression/GZIPExternalCompressor.java, htsjdk/samtools/cram/compression/LZMAExternalCompressor.java, htsjdk/samtools/cram/compression/RANS4x8ExternalCompressor.java, htsjdk/samtools/cram/compression/RAWExternalCompressor.java, htsjdk/samtools/cram/compression/rans/RANSDecodingSymbol.java, htsjdk/samtools/cram/compression/rans/RANSEncodingSymbol.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanCanoncialCodeGenerator.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanParams.java, htsjdk/samtools/cram/ref/CRAMLazyReferenceSource.java, htsjdk/samtools/cram/structure/AlignmentContext.java, htsjdk/samtools/cram/structure/CRAMCompressionRecord.java, htsjdk/samtools/cram/structure/CRAMEncodingStrategy.java, htsjdk/samtools/cram/structure/CRAMRecordReadFeatures.java, htsjdk/samtools/cram/structure/CompressionHeaderEncodingMap.java, htsjdk/samtools/cram/structure/CompressorCache.java, htsjdk/samtools/cram/structure/ContainerHeader.java, htsjdk/samtools/cram/structure/SliceBlocks.java
+
+/*
+ * Copyright (c) 2019 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/cram/build/CompressionHeaderFactory.java, htsjdk/samtools/cram/build/ContainerFactory.java, htsjdk/samtools/cram/build/CramIO.java, htsjdk/samtools/cram/build/Utils.java, htsjdk/samtools/cram/common/MutableInt.java, htsjdk/samtools/cram/encoding/ByteArrayLenEncoding.java, htsjdk/samtools/cram/encoding/CRAMEncoding.java, htsjdk/samtools/cram/encoding/EncodingFactory.java, htsjdk/samtools/cram/encoding/core/BetaIntegerCodec.java, htsjdk/samtools/cram/encoding/core/BetaIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/CanonicalHuffmanByteCodec.java, htsjdk/samtools/cram/encoding/core/CanonicalHuffmanByteEncoding.java, htsjdk/samtools/cram/encoding/core/CanonicalHuffmanIntegerCodec.java, htsjdk/samtools/cram/encoding/core/CanonicalHuffmanIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/GammaIntegerCodec.java, htsjdk/samtools/cram/encoding/core/GammaIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/SubexponentialIntegerCodec.java, htsjdk/samtools/cram/encoding/core/SubexponentialIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/experimental/GolombIntegerCodec.java, htsjdk/samtools/cram/encoding/core/experimental/GolombIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/experimental/GolombLongCodec.java, htsjdk/samtools/cram/encoding/core/experimental/GolombLongEncoding.java, htsjdk/samtools/cram/encoding/core/experimental/GolombRiceIntegerCodec.java, htsjdk/samtools/cram/encoding/core/experimental/GolombRiceIntegerEncoding.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanBitCode.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanLeaf.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanNode.java, htsjdk/samtools/cram/encoding/core/huffmanUtils/HuffmanTree.java, htsjdk/samtools/cram/encoding/external/ExternalByteArrayEncoding.java, htsjdk/samtools/cram/encoding/external/ExternalByteEncoding.java, htsjdk/samtools/cram/encoding/external/ExternalIntegerEncoding.java, htsjdk/samtools/cram/encoding/external/ExternalLongEncoding.java, htsjdk/samtools/cram/encoding/reader/CramRecordReader.java, htsjdk/samtools/cram/encoding/reader/DataSeriesReader.java, htsjdk/samtools/cram/encoding/readfeatures/BaseQualityScore.java, htsjdk/samtools/cram/encoding/readfeatures/Bases.java, htsjdk/samtools/cram/encoding/readfeatures/Deletion.java, htsjdk/samtools/cram/encoding/readfeatures/HardClip.java, htsjdk/samtools/cram/encoding/readfeatures/InsertBase.java, htsjdk/samtools/cram/encoding/readfeatures/Insertion.java, htsjdk/samtools/cram/encoding/readfeatures/Padding.java, htsjdk/samtools/cram/encoding/readfeatures/ReadBase.java, htsjdk/samtools/cram/encoding/readfeatures/ReadFeature.java, htsjdk/samtools/cram/encoding/readfeatures/RefSkip.java, htsjdk/samtools/cram/encoding/readfeatures/Scores.java, htsjdk/samtools/cram/encoding/readfeatures/SoftClip.java, htsjdk/samtools/cram/encoding/readfeatures/Substitution.java, htsjdk/samtools/cram/encoding/writer/CramRecordWriter.java, htsjdk/samtools/cram/encoding/writer/DataSeriesWriter.java, htsjdk/samtools/cram/io/BitInputStream.java, htsjdk/samtools/cram/io/BitOutputStream.java, htsjdk/samtools/cram/io/CountingInputStream.java, htsjdk/samtools/cram/io/DefaultBitInputStream.java, htsjdk/samtools/cram/io/DefaultBitOutputStream.java, htsjdk/samtools/cram/io/InputStreamUtils.java, htsjdk/samtools/cram/ref/ReferenceSource.java, htsjdk/samtools/cram/structure/CompressionHeader.java, htsjdk/samtools/cram/structure/Container.java, htsjdk/samtools/cram/structure/CramHeader.java, htsjdk/samtools/cram/structure/DataSeries.java, htsjdk/samtools/cram/structure/DataSeriesType.java, htsjdk/samtools/cram/structure/EncodingDescriptor.java, htsjdk/samtools/cram/structure/EncodingID.java, htsjdk/samtools/cram/structure/ReadTag.java, htsjdk/samtools/cram/structure/SubstitutionMatrix.java, htsjdk/samtools/cram/structure/block/Block.java, htsjdk/samtools/cram/structure/block/BlockCompressionMethod.java, htsjdk/samtools/cram/structure/block/BlockContentType.java
+
+/**
+ * ****************************************************************************
+ * Copyright 2013 EMBL-EBI
+ * <p/>
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p/>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p/>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ****************************************************************************
+ */
+
+Files: htsjdk/samtools/cram/encoding/external/ByteArrayStopEncoding.java
+
+/**
+ * ****************************************************************************
+ * Copyright 2013 EMBL-EBI
+ * <p/>
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p/>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p/>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License inputStream distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ****************************************************************************
+ */
+
+Files: htsjdk/samtools/cram/structure/Slice.java
+
+/**
+ * ****************************************************************************
+ * Copyright 2013 EMBL-EBI
+ * <p/>
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at4
+ * <p/>
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * <p/>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ****************************************************************************
+ */
+
+Files: htsjdk/samtools/example/PrintReadsExample.java, htsjdk/variant/example/PrintVariantsExample.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ */
+
+Files: htsjdk/samtools/fastq/FastqEncoder.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 Daniel Gomez-Sanchez
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/filter/AbstractJavascriptFilter.java, htsjdk/samtools/filter/JavascriptSamRecordFilter.java, htsjdk/variant/variantcontext/filter/JavascriptVariantFilter.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2015 Pierre Lindenbaum @yokofakun Institut du Thorax - Nantes - France
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/reference/AbstractIndexedFastaSequenceFile.java, htsjdk/samtools/reference/BlockCompressedIndexedFastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceIndexCreator.java, htsjdk/samtools/util/GZIIndex.java
+
+/*
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2017 Daniel Gomez-Sanchez
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+Files: htsjdk/samtools/reference/SamLocusAndReferenceIterator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2009-2018 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/seekablestream/SeekableFTPStream.java, htsjdk/samtools/seekablestream/SeekableFTPStreamHelper.java, htsjdk/samtools/util/ftp/FTPReply.java, htsjdk/samtools/util/ftp/FTPStream.java, htsjdk/samtools/util/ftp/FTPUtils.java, htsjdk/tribble/util/HTTPHelper.java, htsjdk/tribble/util/URLHelper.java
+
+/*
+ * Copyright (c) 2007-2011 by The Broad Institute of MIT and Harvard.  All Rights Reserved.
+ *
+ * This software is licensed under the terms of the GNU Lesser General Public License (LGPL),
+ * Version 2.1 which is available at http://www.opensource.org/licenses/lgpl-2.1.php.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS." THE BROAD AND MIT MAKE NO REPRESENTATIONS OR
+ * WARRANTES OF ANY KIND CONCERNING THE SOFTWARE, EXPRESS OR IMPLIED, INCLUDING,
+ * WITHOUT LIMITATION, WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+ * PURPOSE, NONINFRINGEMENT, OR THE ABSENCE OF LATENT OR OTHER DEFECTS, WHETHER
+ * OR NOT DISCOVERABLE.  IN NO EVENT SHALL THE BROAD OR MIT, OR THEIR RESPECTIVE
+ * TRUSTEES, DIRECTORS, OFFICERS, EMPLOYEES, AND AFFILIATES BE LIABLE FOR ANY DAMAGES
+ * OF ANY KIND, INCLUDING, WITHOUT LIMITATION, INCIDENTAL OR CONSEQUENTIAL DAMAGES,
+ * ECONOMIC DAMAGES OR INJURY TO PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER
+ * THE BROAD OR MIT SHALL BE ADVISED, SHALL HAVE OTHER REASON TO KNOW, OR IN FACT
+ * SHALL KNOW OF THE POSSIBILITY OF THE FOREGOING.
+ */
+
+Files: htsjdk/samtools/seekablestream/SeekableFileStream.java, htsjdk/tribble/readers/AsciiLineReader.java, htsjdk/tribble/readers/PositionalBufferedStream.java
+
+/*
+ * Copyright (c) 2007-2009 by The Broad Institute, Inc. and the Massachusetts Institute of Technology.
+ * All Rights Reserved.
+ *
+ * This software is licensed under the terms of the GNU Lesser General Public License (LGPL), Version 2.1 which
+ * is available at http://www.opensource.org/licenses/lgpl-2.1.php.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS." THE BROAD AND MIT MAKE NO REPRESENTATIONS OR WARRANTIES OF
+ * ANY KIND CONCERNING THE SOFTWARE, EXPRESS OR IMPLIED, INCLUDING, WITHOUT LIMITATION, WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NONINFRINGEMENT, OR THE ABSENCE OF LATENT
+ * OR OTHER DEFECTS, WHETHER OR NOT DISCOVERABLE.  IN NO EVENT SHALL THE BROAD OR MIT, OR THEIR
+ * RESPECTIVE TRUSTEES, DIRECTORS, OFFICERS, EMPLOYEES, AND AFFILIATES BE LIABLE FOR ANY DAMAGES OF
+ * ANY KIND, INCLUDING, WITHOUT LIMITATION, INCIDENTAL OR CONSEQUENTIAL DAMAGES, ECONOMIC
+ * DAMAGES OR INJURY TO PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER THE BROAD OR MIT SHALL
+ * BE ADVISED, SHALL HAVE OTHER REASON TO KNOW, OR IN FACT SHALL KNOW OF THE POSSIBILITY OF THE
+ * FOREGOING.
+ */
+
+Files: htsjdk/samtools/util/AsyncBlockCompressedInputStream.java, htsjdk/samtools/util/AsyncBufferedIterator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 Daniel Cameron
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/DateParser.java
+
+/*
+W3C IPR SOFTWARE NOTICE
+
+Copyright 1995-1998 World Wide Web Consortium, (Massachusetts Institute of
+Technology, Institut National de Recherche en Informatique et en
+Automatique, Keio University). All Rights Reserved.
+http://www.w3.org/Consortium/Legal/
+
+This W3C work (including software, documents, or other related items) is
+being provided by the copyright holders under the following license. By
+obtaining, using and/or copying this work, you (the licensee) agree that you
+have read, understood, and will comply with the following terms and
+conditions:
+
+Permission to use, copy, and modify this software and its documentation,
+with or without modification,  for any purpose and without fee or royalty is
+hereby granted, provided that you include the following on ALL copies of the
+software and documentation or portions thereof, including modifications,
+that you make:
+
+  1. The full text of this NOTICE in a location viewable to users of the
+     redistributed or derivative work.
+  2. Any pre-existing intellectual property disclaimers, notices, or terms
+     and conditions. If none exist, a short notice of the following form
+     (hypertext is preferred, text is permitted) should be used within the
+     body of any redistributed or derivative code: "Copyright World Wide
+     Web Consortium, (Massachusetts Institute of Technology, Institut
+     National de Recherche en Informatique et en Automatique, Keio
+     University). All Rights Reserved. http://www.w3.org/Consortium/Legal/"
+  3. Notice of any changes or modifications to the W3C files, including the
+     date changes were made. (We recommend you provide URIs to the location
+     from which the code is derived).
+
+In addition, creators of derivitive works must include the full text of this
+NOTICE in a location viewable to users of the derivitive work.
+
+THIS SOFTWARE AND DOCUMENTATION IS PROVIDED "AS IS," AND COPYRIGHT HOLDERS
+MAKE NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO, WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR
+PURPOSE OR THAT THE USE OF THE SOFTWARE OR DOCUMENTATION WILL NOT INFRINGE
+ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+COPYRIGHT HOLDERS WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL OR
+CONSEQUENTIAL DAMAGES ARISING OUT OF ANY USE OF THE SOFTWARE OR
+DOCUMENTATION.
+
+The name and trademarks of copyright holders may NOT be used in advertising
+or publicity pertaining to the software without specific, written prior
+permission. Title to copyright in this software and any associated
+documentation will at all times remain with copyright holders.
+
+____________________________________
+
+This formulation of W3C's notice and license became active on August 14
+1998. See the older formulation for the policy prior to this date. Please
+see our Copyright FAQ for common questions about using materials from our
+site, including specific terms and conditions for packages like libwww,
+Amaya, and Jigsaw. Other questions about this notice can be directed to
+site-policy@w3.org .
+
+
+
+
+webmaster
+(last updated 14-Aug-1998)
+
+ */
+
+Files: htsjdk/samtools/util/GzipCodec.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2024 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/IntervalCodec.java, htsjdk/samtools/util/IntervalCoordinateComparator.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2019 Nils Homer
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/Murmur3.java
+
+/*
+ * Copyright (C) 2011 The Guava Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ *
+ * MurmurHash3 was written by Austin Appleby, and is placed in the public
+ * domain. The author hereby disclaims copyright to this source code.
+ *
+ * Source:
+ * http://code.google.com/p/smhasher/source/browse/trunk/MurmurHash3.cpp
+ * (Modified to adapt to Guava coding conventions and to use the HashFunction interface)
+ *
+ * Modified to remove stuff Clojure doesn't need, placed under clojure.lang namespace,
+ * all fns made static, added hashOrdered/Unordered
+ *
+ * Modified again by Tim Fennell to remove code not needed by HTSJDK, to make methods non-static (so that different uses can
+ * supply different seed values without colliding) and to comform to HTSJDK coding conventions where possible.
+ *
+ * @author Austin Appleby
+ * @author Dimitris Andreou
+ * @author Kurt Alfred Kluever
+ */
+
+Files: htsjdk/samtools/util/PositionalOutputStream.java, htsjdk/variant/bcf2/BCF2Codec.java, htsjdk/variant/bcf2/BCF2Decoder.java, htsjdk/variant/bcf2/BCF2GenotypeFieldDecoders.java, htsjdk/variant/bcf2/BCF2LazyGenotypesDecoder.java, htsjdk/variant/bcf2/BCF2Type.java, htsjdk/variant/bcf2/BCF2Utils.java, htsjdk/variant/bcf2/BCFVersion.java, htsjdk/variant/utils/GeneralUtils.java, htsjdk/variant/variantcontext/Allele.java, htsjdk/variant/variantcontext/CommonInfo.java, htsjdk/variant/variantcontext/FastGenotype.java, htsjdk/variant/variantcontext/Genotype.java, htsjdk/variant/variantcontext/GenotypeBuilder.java, htsjdk/variant/variantcontext/GenotypeLikelihoods.java, htsjdk/variant/variantcontext/GenotypeType.java, htsjdk/variant/variantcontext/GenotypesContext.java, htsjdk/variant/variantcontext/LazyGenotypesContext.java, htsjdk/variant/variantcontext/SimpleAllele.java, htsjdk/variant/variantcontext/VariantContext.java, htsjdk/variant/variantcontext/VariantContextBuilder.java, htsjdk/variant/variantcontext/VariantContextUtils.java, htsjdk/variant/variantcontext/VariantJEXLContext.java, htsjdk/variant/variantcontext/writer/BCF2Encoder.java, htsjdk/variant/variantcontext/writer/BCF2FieldEncoder.java, htsjdk/variant/variantcontext/writer/BCF2FieldWriter.java, htsjdk/variant/variantcontext/writer/BCF2FieldWriterManager.java, htsjdk/variant/variantcontext/writer/BCF2Writer.java, htsjdk/variant/variantcontext/writer/IndexingVariantContextWriter.java, htsjdk/variant/variantcontext/writer/IntGenotypeFieldAccessors.java, htsjdk/variant/variantcontext/writer/Options.java, htsjdk/variant/variantcontext/writer/SortingVariantContextWriter.java, htsjdk/variant/variantcontext/writer/SortingVariantContextWriterBase.java, htsjdk/variant/variantcontext/writer/VCFWriter.java, htsjdk/variant/variantcontext/writer/VariantContextWriter.java, htsjdk/variant/vcf/AbstractVCFCodec.java, htsjdk/variant/vcf/VCF3Codec.java, htsjdk/variant/vcf/VCFCodec.java, htsjdk/variant/vcf/VCFCompoundHeaderLine.java, htsjdk/variant/vcf/VCFConstants.java, htsjdk/variant/vcf/VCFContigHeaderLine.java, htsjdk/variant/vcf/VCFFilterHeaderLine.java, htsjdk/variant/vcf/VCFFormatHeaderLine.java, htsjdk/variant/vcf/VCFHeader.java, htsjdk/variant/vcf/VCFHeaderLine.java, htsjdk/variant/vcf/VCFHeaderLineCount.java, htsjdk/variant/vcf/VCFHeaderLineTranslator.java, htsjdk/variant/vcf/VCFHeaderLineType.java, htsjdk/variant/vcf/VCFHeaderVersion.java, htsjdk/variant/vcf/VCFIDHeaderLine.java, htsjdk/variant/vcf/VCFInfoHeaderLine.java, htsjdk/variant/vcf/VCFSimpleHeaderLine.java, htsjdk/variant/vcf/VCFStandardHeaderLines.java, htsjdk/variant/vcf/VCFUtils.java
+
+/*
+ * Copyright (c) 2012 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/RuntimeScriptException.java
+
+/*
+ * The MIT License
+ *
+ * Pierre Lindenbaum PhD @yokofakun
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/TrimmingUtil.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 Tim Fennell
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/util/ftp/FTPClient.java
+
+/*
+ * Copyright (c) 2007-2011 by The Broad Institute of MIT and Harvard.  All Rights Reserved.
+ *
+ * This software is licensed under the terms of the GNU Lesser General Public License (LGPL),
+ * Version 2.1 which is available at http://www.opensource.org/licenses/lgpl-2.1.php.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS." THE BROAD AND MIT MAKE NO REPRESENTATIONS OR
+ * WARRANTIES OF ANY KIND CONCERNING THE SOFTWARE, EXPRESS OR IMPLIED, INCLUDING,
+ * WITHOUT LIMITATION, WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+ * PURPOSE, NONINFRINGEMENT, OR THE ABSENCE OF LATENT OR OTHER DEFECTS, WHETHER
+ * OR NOT DISCOVERABLE.  IN NO EVENT SHALL THE BROAD OR MIT, OR THEIR RESPECTIVE
+ * TRUSTEES, DIRECTORS, OFFICERS, EMPLOYEES, AND AFFILIATES BE LIABLE FOR ANY DAMAGES
+ * OF ANY KIND, INCLUDING, WITHOUT LIMITATION, INCIDENTAL OR CONSEQUENTIAL DAMAGES,
+ * ECONOMIC DAMAGES OR INJURY TO PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER
+ * THE BROAD OR MIT SHALL BE ADVISED, SHALL HAVE OTHER REASON TO KNOW, OR IN FACT
+ * SHALL KNOW OF THE POSSIBILITY OF THE FOREGOING.
+ */
+
+Files: htsjdk/samtools/util/zip/LibdeflateDeflater.java, htsjdk/samtools/util/zip/LibdeflateInflater.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2026 Tim Fennell
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/tribble/AbstractFeatureReader.java, htsjdk/tribble/AsciiFeatureCodec.java, htsjdk/tribble/FeatureCodec.java, htsjdk/tribble/FeatureReader.java, htsjdk/tribble/index/AbstractIndex.java, htsjdk/tribble/index/interval/Interval.java, htsjdk/tribble/index/interval/IntervalIndexCreator.java, htsjdk/tribble/index/interval/IntervalTree.java, htsjdk/tribble/index/interval/IntervalTreeIndex.java
+
+/*
+ * Copyright (c) 2007-2010 by The Broad Institute, Inc. and the Massachusetts Institute of Technology.
+ * All Rights Reserved.
+ *
+ * This software is licensed under the terms of the GNU Lesser General Public License (LGPL), Version 2.1 which
+ * is available at http://www.opensource.org/licenses/lgpl-2.1.php.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS." THE BROAD AND MIT MAKE NO REPRESENTATIONS OR WARRANTIES OF
+ * ANY KIND CONCERNING THE SOFTWARE, EXPRESS OR IMPLIED, INCLUDING, WITHOUT LIMITATION, WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NONINFRINGEMENT, OR THE ABSENCE OF LATENT
+ * OR OTHER DEFECTS, WHETHER OR NOT DISCOVERABLE.  IN NO EVENT SHALL THE BROAD OR MIT, OR THEIR
+ * RESPECTIVE TRUSTEES, DIRECTORS, OFFICERS, EMPLOYEES, AND AFFILIATES BE LIABLE FOR ANY DAMAGES OF
+ * ANY KIND, INCLUDING, WITHOUT LIMITATION, INCIDENTAL OR CONSEQUENTIAL DAMAGES, ECONOMIC
+ * DAMAGES OR INJURY TO PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER THE BROAD OR MIT SHALL
+ * BE ADVISED, SHALL HAVE OTHER REASON TO KNOW, OR IN FACT SHALL KNOW OF THE POSSIBILITY OF THE
+ * FOREGOING.
+ */
+
+Files: htsjdk/tribble/CloseableTribbleIterator.java, htsjdk/tribble/index/linear/LinearIndex.java
+
+/*
+ * Copyright (c) 2009-2010 by The Broad Institute, Inc.
+ * All Rights Reserved.
+ *
+ * This software is licensed under the terms of the GNU Lesser General Public License (LGPL), Version 2.1 which
+ * is available at http://www.opensource.org/licenses/lgpl-2.1.php.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS." THE BROAD AND MIT MAKE NO REPRESENTATIONS OR WARRANTIES OF
+ * ANY KIND CONCERNING THE SOFTWARE, EXPRESS OR IMPLIED, INCLUDING, WITHOUT LIMITATION, WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NONINFRINGEMENT, OR THE ABSENCE OF LATENT
+ * OR OTHER DEFECTS, WHETHER OR NOT DISCOVERABLE.  IN NO EVENT SHALL THE BROAD OR MIT, OR THEIR
+ * RESPECTIVE TRUSTEES, DIRECTORS, OFFICERS, EMPLOYEES, AND AFFILIATES BE LIABLE FOR ANY DAMAGES OF
+ * ANY KIND, INCLUDING, WITHOUT LIMITATION, INCIDENTAL OR CONSEQUENTIAL DAMAGES, ECONOMIC
+ * DAMAGES OR INJURY TO PROPERTY AND LOST PROFITS, REGARDLESS OF WHETHER THE BROAD OR MIT SHALL
+ * BE ADVISED, SHALL HAVE OTHER REASON TO KNOW, OR IN FACT SHALL KNOW OF THE POSSIBILITY OF THE
+ * FOREGOING.
+ */
+
+Files: htsjdk/tribble/IntervalList/IntervalListCodec.java
+
+/*
+ * Copyright (c) 2019, The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/tribble/NameAwareCodec.java, htsjdk/tribble/example/IndexToTable.java, htsjdk/tribble/example/ProfileIndexReading.java, htsjdk/tribble/index/DynamicIndexCreator.java
+
+/*
+ * Copyright (c) 2010, The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/tribble/NamedFeature.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2023 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/tribble/util/popgen/HardyWeinbergCalculation.java
+
+/*
+ * Copyright (c) 2009 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/variant/variantcontext/StructuralVariantType.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2016 Pierre Lindenbaum @yokofakun Institut du Thorax - Nantes - France
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/variant/variantcontext/writer/VariantContextWriterBuilder.java
+
+/*
+ * Copyright (c) 2014 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/variant/vcf/VCFIterator.java, htsjdk/variant/vcf/VCFIteratorBuilder.java
+
+/*
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+

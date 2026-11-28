@@ -26,7 +26,7 @@ public final class GenomeProbe {
             case "exit" -> { System.err.print("owned decoder failure"); System.exit(7); }
             default -> {
                 if (args[0].equals("wrong")) region = new GenomeRegion("chr2", 1, 4);
-                String text = "heap=" + Runtime.getRuntime().maxMemory() + ";ambient=" + System.getProperty("org.openkaryon.karyoforge.genome.ambient") + ";ambient2=" + System.getProperty("org.openkaryon.karyoforge.genome.ambient2")
+                String text = "heap=" + Runtime.getRuntime().maxMemory() + ";configuredHeap=" + java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class).getVMOption("MaxHeapSize").getValue() + ";ambient=" + System.getProperty("org.openkaryon.karyoforge.genome.ambient") + ";ambient2=" + System.getProperty("org.openkaryon.karyoforge.genome.ambient2")
                         + ";args=" + String.join("|", Arrays.copyOfRange(args, 1, args.length)) + ";flags=" + String.join(" ", java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments());
                 GenomeWire.write(System.out, new GenomeResult(region, "owned process fixture", List.of(new GenomeResult.Item("reference", "owned", 1, 4, false, text)), List.of(), false, 0, 0));
             }

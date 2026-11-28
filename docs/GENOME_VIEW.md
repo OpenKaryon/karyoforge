@@ -1,7 +1,8 @@
 # Local indexed genome view
 
 Local FASTA and BGZF-compressed VCF, BED, GFF/GFF3 and GTF files offer an
-additional **Genome** tab alongside **Preview**. Uncompressed sources also retain their ordinary **Text** editor.
+additional **Genome** tab alongside **Preview**. Local BAM files open the native
+Genome editor. Uncompressed FASTA also retains its ordinary **Text** editor.
 Opening or selecting Genome performs no
 query, source scan, helper startup, index generation or download. Prepare a
 consistent `source.fa.fai` index explicitly before querying the saved source.
@@ -96,11 +97,46 @@ source text. These are indexed tracks, without annotation expansion or
 variant interpretation. Data and selected index identities are checked
 again before returning from the decoder and before UI publication.
 
+## Indexed BAM alignments
+
+Local `.bam` files, including uppercase names, use existing BAI or CSI indexes.
+For each family, the complete filename is tried before the name with `.bam`
+removed; BAI is preferred to CSI. A stale preferred index is reported rather
+than bypassed. Index creation, sorting, scans without an index and network
+retrieval never occur. An explicit locus must exist in the alignment sequence
+dictionary and remain within its contig length.
+
+Overlapping reads display their 1-based alignment span and strand, with read
+name, CIGAR, mapping quality, flags and a prefix of at most 1,024 read bases.
+CIGAR text retains at most 1,024 UTF-8 bytes and names 256 bytes. A 2,001st
+overlapping record marks the 2,000-item result limited. Missing or changed
+indexes and decode errors leave the last completed track available.
+
+HTSJDK 5.0.2 runs only in the owned query worker, with strict validation,
+asynchronous I/O disabled and explicit local seekable source/index streams.
+The BAM source has a cumulative 128 MiB physical-read budget; its selected
+index has a cumulative 64 MiB physical-read budget and a 64 MiB file limit.
+Canonical BGZF source members are bounded to 64 KiB before vendor decoding,
+and their deflate stream, decoded size and CRC are checked, including header
+members. Only the current raw member and an 8 KiB validation buffer are kept.
+All physical seeks preserve the same budget and cancellation checks.
+
+JDK inflation is selected inside the owned worker before HTSJDK initializes;
+optional HTS native compression libraries are not bundled or loaded. Other
+indexed formats retain their standard Java decoders. The unmodified HTSJDK
+runtime JAR ships with its checksum-pinned full release source archive
+(including build scripts), original source notices and referenced license
+text under `licenses/htsjdk` in the plugin directory, separate from the runtime
+classpath. See the repository `NOTICE` for
+upstream attribution. No HTS runtime or source archive is committed here.
+
 ## Owned decoder runtime
 
 Each explicit query owns a child of the current IDE Java runtime, with an
 explicit plugin classpath and ambient Java options removed. The helper has a
 192 MiB heap, 64 MiB metaspace, 32 MiB direct-memory and 32 MiB code-cache caps.
+Serial garbage collection, compilation limited to tier 1 and a 512 KiB
+thread stack reduce startup work for the short-lived decoder.
 At most two queries run concurrently, with cancellation-aware waiting and a
 30-second deadline including queue time. Its length-checked UTF-8 binary
 response is limited to 9 MiB and stderr to 64 KiB. The track model bounds its
@@ -113,4 +149,5 @@ uppercase names and `.gz`, `.bgz` or `.bgzip` suffixes. Indexed compressed
 queries require BGZF with FAI/GZI. Ordinary gzip and BGZF FASTA retain their
 separate record preview behavior independently of any genomic index. BGZF
 VCF/BED/GFF/GTF additionally offer indexed text tracks with TBI/CSI; other
-source formats retain their currently registered editors.
+source formats retain their currently registered editors. Local BAM additionally
+uses existing BAI/CSI indexes through its native read-only Genome editor.

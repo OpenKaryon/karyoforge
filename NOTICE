@@ -61,3 +61,11 @@ project's v9.1.0 tag: https://github.com/gradle/gradle/tree/v9.1.0
 The JAR SHA-256 is 76805e32c009c0cf0dd5d206bddc9fb22ea42e84db904b764f3047de095493f3,
 as published at https://services.gradle.org/distributions/gradle-9.1.0-wrapper.jar.sha256.
 The Gradle distribution itself is downloaded separately and is not committed.
+
+HTSJDK 5.0.2 is bundled as an unmodified runtime JAR for indexed BAM queries.
+Its published artifact declares MIT; original source headers also retain
+Apache-2.0, LGPL-2.1 and W3C notices. The complete corresponding source archive,
+original source notices and LGPL-2.1 text ship in the KaryoForge plugin directory
+under licenses/htsjdk, separately from its runtime JARs. The separate HTSJDK library JAR can be replaced with a
+compatible version. Optional native compression libraries are not bundled.
+Source: https://github.com/samtools/htsjdk/tree/5.0.2

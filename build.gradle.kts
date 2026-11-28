@@ -1,6 +1,7 @@
 import groovy.json.JsonOutput
 import java.security.MessageDigest
 import org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask
+import org.jetbrains.intellij.platform.gradle.tasks.PrepareSandboxTask
 
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
@@ -20,17 +21,32 @@ sourceSets { create("uiTest") }
 tasks.named<Copy>("processUiTestResources") {
     from("src/test/resources/genome") { into("genome") }
 }
+val htsjdkSources by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+    attributes.attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+}
 val uiTestImplementation by configurations.getting
 val uiTestRuntimeOnly by configurations.getting
 
 repositories {
     mavenCentral()
+    ivy {
+        name = "htsjdkReleaseSource"
+        url = uri("https://codeload.github.com")
+        patternLayout { artifact("samtools/htsjdk/zip/[revision]") }
+        metadataSources { artifact() }
+        content { includeModule("org.openkaryon.thirdparty", "htsjdk-source") }
+    }
     intellijPlatform {
         defaultRepositories()
     }
 }
 
 dependencies {
+    // BAM uses JDK inflation in its owned helper; optional HTS runtime codecs are not required.
+    implementation("com.github.samtools:htsjdk:5.0.2") { isTransitive = false }
+    add(htsjdkSources.name, "org.openkaryon.thirdparty:htsjdk-source:eb031846ecfff60b15c1ebf9b80afc61b49896c3@zip")
     compileOnly("org.jetbrains:annotations:26.0.2")
     testImplementation("junit:junit:4.13.2")
     uiTestImplementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.20")
@@ -66,6 +82,34 @@ java {
 }
 
 kotlin { jvmToolchain(21) }
+
+val stageHtsjdkLegal by tasks.registering(Sync::class) {
+    into(layout.buildDirectory.dir("legal/htsjdk"))
+    from(layout.projectDirectory.dir("licenses/htsjdk"))
+    val expectedHtsjdkSource = "45ec8051ee6f53b8bfc01fa37d45f244d8a696bcee6d3386391eab59214f506a"
+    inputs.property("htsjdkFullSourceSHA256", expectedHtsjdkSource)
+    doFirst {
+        val digest = MessageDigest.getInstance("SHA-256")
+        htsjdkSources.singleFile.inputStream().use { stream ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        check(digest.digest().joinToString("") { "%02x".format(it) } == expectedHtsjdkSource) {
+            "The pinned HTSJDK release source checksum differs"
+        }
+    }
+    from(htsjdkSources) {
+        rename { "htsjdk-5.0.2-full-source.zip" }
+    }
+ }
+
+tasks.withType<PrepareSandboxTask>().configureEach {
+    from(stageHtsjdkLegal) { into(pluginName.map { "$it/licenses/htsjdk" }) }
+}
 
 tasks.processResources {
     exclude("**/__pycache__", "**/__pycache__/**", "**/*.pyc", "**/*.pyo")

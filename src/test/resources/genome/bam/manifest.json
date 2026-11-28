@@ -1,0 +1,15 @@
+{
+  "generator": "samtools 1.16.1",
+  "locus": "chr1:10-12",
+  "alignmentRecords": 2,
+  "manyRecords": 2001,
+  "sha256": {
+    "alignment.bam": "22d5588173625361965ccd862b2c47e53a49cfac085c9b533209a6bfe89846e2",
+    "alignment.bam.bai": "a9a94c5022f133e95f1b7ce86549f7baab3f6c30d5158553f9d9b6882dcfd654",
+    "alignment.bam.csi": "7aa5c938b5d9df31f888dd9598815897175dc8ba64147162ccf2dec313ffc360",
+    "alignment.expected.sam": "f4d7d5bf35037f93bf75963d5b725bfb0ba21026fa6d4d3118c277e3d058d454",
+    "many.bam": "c4c3e6162f8761307d74f0c7eacb855ad47af48b38f736b15af9055e613536ff",
+    "many.bam.bai": "e81ccd76c862f7a21af89f70858b1783485bc0755f9c2510651d5bd3e7da0a85",
+    "README.md": "cfdf5ced2354fece1e53c38ca8d1f1cb289acba44141126a8692acdaa88d2740"
+  }
+}

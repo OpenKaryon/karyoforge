@@ -241,4 +241,39 @@ public final class GenomeEditorIntegrationTest extends FileEditorManagerTestCase
             assertFalse(new GenomeEditorProvider().accept(getProject(), plain));
         } finally { Disposer.dispose(genome); }
     }
+    private VirtualFile indexedBam(String name, String kind, boolean alternate) throws Exception {
+        var file = myFixture.getTempDirFixture().createFile(name, "");
+        byte[] bytes = LocalHtsInputTest.resource("alignment.bam");
+        com.intellij.openapi.application.WriteAction.run(() -> file.setBinaryContent(bytes));
+        Path index = alternate ? file.toNioPath().resolveSibling(name.replaceFirst("\\.[^.]+$", "") + "." + kind) : Path.of(file.toNioPath() + "." + kind);
+        Files.write(index, LocalHtsInputTest.resource("alignment.bam." + kind));Files.setLastModifiedTime(index, Files.getLastModifiedTime(file.toNioPath()));return file;
+    }
+    public void testActualBamQueriesUseOnlyTheOwnedVendorRuntimeAndCreateNoSourceDocuments() throws Exception {
+        var manager = FileEditorManager.getInstance(getProject());
+        for (String kind : java.util.List.of("bai", "csi")) {
+            var file = indexedBam("reads-" + kind + ".bam", kind, kind.equals("csi"));byte[] before = Files.readAllBytes(file.toNioPath());
+            try {
+                var editors = manager.openFile(file, true);
+                var genome = Arrays.stream(editors).filter(GenomeEditor.class::isInstance).map(GenomeEditor.class::cast).findFirst().orElseThrow();
+                assertTrue(manager.getSelectedEditor(file) instanceof GenomeEditor);
+                assertFalse(genome.isQuerying());assertEquals(0, GenomeProcess.activeChildren());assertEquals(0, genome.tracks().getRecordCount());
+                assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+                var result = completed(genome.queryLocus("chr1:10-12"));assertEquals(2, result.items().size());assertEquals("BAM index overlap query", result.access());
+                assertEquals("read1", genome.tracks().getSelectedName());assertFalse(result.items().getFirst().reverse());assertTrue(result.items().getLast().reverse());
+                assertEquals("CIGAR=4M; MAPQ=60; FLAGS=0; bases=CGTA", result.items().getFirst().detail());
+                assertNull(FileDocumentManager.getInstance().getCachedDocument(file));assertEquals(0, genome.getDocuments().length);
+                assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(genome));assertTrue(Arrays.equals(before, Files.readAllBytes(file.toNioPath())));
+                assertFalse(Files.exists(Path.of(file.toNioPath() + ".fai")));assertEquals(0, GenomeProcess.activeChildren());
+            } finally { manager.closeFile(file); }
+        }
+    }
+    public void testMissingBamIndexRetainsTheLastTrackWithoutCreatingAnotherIndex() throws Exception {
+        var file = indexedBam("missing-index.bam", "bai", false);var genome = new GenomeEditor(getProject(), file);
+        try {
+            assertEquals(2, completed(genome.queryLocus("chr1:10-12")).items().size());Path index = Path.of(file.toNioPath() + ".bai");Files.delete(index);
+            failed(genome.queryLocus("chr1:11-12"));assertTrue(genome.statusText(), genome.statusText().contains("existing .bai or .csi BAM"));
+            assertEquals("chr1:10-12", genome.tracks().getLocusText());assertEquals(2, genome.tracks().getRecordCount());
+            assertFalse(Files.exists(index));assertFalse(Files.exists(Path.of(file.toNioPath() + ".csi")));
+        } finally { Disposer.dispose(genome); }
+    }
 }

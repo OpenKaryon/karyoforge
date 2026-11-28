@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Every explicit query owns a current-Java child; no helper starts merely by opening an editor. */
 final class GenomeProcess {
+    private static final System.Logger LOG = System.getLogger(GenomeProcess.class.getName());
     private static final Semaphore SLOTS = new Semaphore(2, true);
     private static final AtomicInteger ACTIVE = new AtomicInteger();
     private static final int MAX_STDERR = 64 * 1024;
@@ -33,15 +34,21 @@ final class GenomeProcess {
         var before = GenomeFiles.snapshot(source);
         var indexes = new LinkedHashMap<Path, GenomeFiles.Snapshot>();
         for (var index : GenomeFiles.indexes(source)) indexes.put(index, GenomeFiles.snapshot(index));
-        var result = execute(GenomeWorker.class, List.of(source.toAbsolutePath().toString(), region.toString()), region, cancellation, Duration.ofSeconds(30));
+        var dependencies = GenomeSourceKind.detect(source.getFileName().toString()) == GenomeSourceKind.BAM
+                ? List.<Class<?>>of(htsjdk.samtools.SamReaderFactory.class) : List.<Class<?>>of();
+        var result = execute(GenomeWorker.class, List.of(source.toAbsolutePath().toString(), region.toString()), region, cancellation, Duration.ofSeconds(30), dependencies);
         GenomeFiles.unchanged(source, before);
         for (var entry : indexes.entrySet()) GenomeFiles.unchanged(entry.getKey(), entry.getValue());
         return result;
     }
 
     static GenomeResult execute(Class<?> main, List<String> args, GenomeRegion expected, Runnable cancellation, Duration timeout) throws IOException {
+        return execute(main, args, expected, cancellation, timeout, List.of());
+    }
+    private static GenomeResult execute(Class<?> main, List<String> args, GenomeRegion expected, Runnable cancellation, Duration timeout, List<Class<?>> dependencies) throws IOException {
         if (timeout.isZero() || timeout.isNegative() || timeout.compareTo(Duration.ofMinutes(5)) > 0) throw new IllegalArgumentException("Invalid local decoder deadline.");
-        long deadline = System.nanoTime() + timeout.toNanos();
+        long started = System.nanoTime(), deadline = started + timeout.toNanos();
+        LOG.log(System.Logger.Level.INFO, "Preparing owned genomic decoder; active workers: {0}", ACTIVE.get());
         boolean slot = false, counted = false;
         Process process = null;
         Read<GenomeResult> response = null;
@@ -54,12 +61,17 @@ final class GenomeProcess {
             String executable = System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java";
             Path java = Path.of(System.getProperty("java.home"), "bin", executable);
             if (!Files.isRegularFile(java)) throw new IOException("The current IDE Java runtime is unavailable; no alternate runtime is used.");
-            var command = new ArrayList<>(List.of(java.toString(), "-Xms16m", "-Xmx192m", "-XX:MaxMetaspaceSize=64m", "-XX:MaxDirectMemorySize=32m", "-XX:ReservedCodeCacheSize=32m",
-                    "-cp", GenomeClasspath.build(main, List.of()), main.getName()));
+            LOG.log(System.Logger.Level.INFO, "Resolving owned genomic decoder code after {0} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+            String classpath = GenomeClasspath.build(main, dependencies);
+            LOG.log(System.Logger.Level.INFO, "Owned genomic decoder code ready after {0} ms: {1}", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), classpath);
+            var command = new ArrayList<>(List.of(java.toString(), "-Xms16m", "-Xmx192m", "-Xss512k", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-XX:MaxMetaspaceSize=64m", "-XX:MaxDirectMemorySize=32m", "-XX:ReservedCodeCacheSize=32m",
+                    "-cp", classpath, main.getName()));
             command.addAll(args);
             var builder = new ProcessBuilder(command);
             builder.environment().keySet().removeIf(GenomeProcess::ambientJava);
+            LOG.log(System.Logger.Level.INFO, "Starting owned genomic decoder: {0}", java);
             process = builder.start();
+            LOG.log(System.Logger.Level.INFO, "Owned genomic decoder pid {0} started after {1} ms", process.pid(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             ACTIVE.incrementAndGet(); counted = true;
             process.getOutputStream().close();
             var owned = process;
@@ -72,6 +84,7 @@ final class GenomeProcess {
                 if (exited) break;
                 failed(response); failed(errors);
             }
+            LOG.log(System.Logger.Level.INFO, "Owned genomic decoder pid {0} exited after {1} ms", owned.pid(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             String stderr = get(errors, deadline);
             if (owned.exitValue() != 0) throw new IOException("The owned genomic decoder exited with code " + owned.exitValue() + (stderr.isBlank() ? "." : ": " + stderr));
             var result = get(response, deadline);

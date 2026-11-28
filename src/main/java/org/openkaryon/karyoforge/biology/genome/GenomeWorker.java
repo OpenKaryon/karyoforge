@@ -16,7 +16,10 @@ public final class GenomeWorker {
             };
             var kind = GenomeSourceKind.detect(source.getFileName().toString());
             if (kind == null) throw new IOException("A supported indexed local genomic source is required.");
+            // This vendor option is confined to the owned decoder, before HTSJDK initialization.
+            if (kind == GenomeSourceKind.BAM) System.setProperty("samjdk.use_libdeflate", "false");
             result = switch (kind) {
+                case BAM -> new BamLocusReader().query(source, region, cancellation);
                 case FASTA -> new FastaLocusReader().query(source, region, cancellation);
                 case VCF_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.VCF, cancellation);
                 case BED_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.BED, cancellation);

@@ -28,9 +28,11 @@ public final class GenomeProcessTest {
     }
     @Test public void literalArgumentsAndHeapCapsReachTheActualChild() throws Exception {
         var result=run("describe","two words","","literal;$()");var detail=result.items().getFirst().detail();
-        assertTrue(detail,detail.startsWith("heap="+(192L*1024*1024)));
+        long usable = Long.parseLong(detail.substring("heap=".length(), detail.indexOf(';')));
+        assertTrue(detail, usable > 0 && usable <= 192L * 1024 * 1024);
+        assertTrue(detail, detail.contains(";configuredHeap=" + (192L * 1024 * 1024) + ";"));
         assertTrue(detail,detail.contains("args=two words||literal;$()"));
-        for(String option:List.of("-XX:MaxMetaspaceSize=64m","-XX:MaxDirectMemorySize=32m","-XX:ReservedCodeCacheSize=32m"))assertTrue(detail,detail.contains(option));
+        for(String option:List.of("-Xmx192m","-Xss512k","-XX:+UseSerialGC","-XX:TieredStopAtLevel=1","-XX:MaxMetaspaceSize=64m","-XX:MaxDirectMemorySize=32m","-XX:ReservedCodeCacheSize=32m"))assertTrue(detail,detail.contains(option));
         assertEquals(0,GenomeProcess.activeChildren());
     }
     @Test public void actualNestedLaunchRemovesAmbientJavaOptionsAndClasspath() throws Exception {
