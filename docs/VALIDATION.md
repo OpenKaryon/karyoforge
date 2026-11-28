@@ -141,6 +141,36 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Plain VCF IDX acceptance
+
+All 243 focused biology, preview and icon checks passed without failures,
+errors or skips. Nineteen new checks cover bounded Tribble metadata, actual
+owned plain VCF queries and three native editor scenarios. Thirty-six IDX
+and TBI/CSI checks also passed with a 32 MiB test heap; spawned decoders keep
+their existing 192 MiB cap.
+
+HTSJDK 5.0.2 generated real linear and interval version 3 indexes; separate
+VCFFileReader queries verified the overlapping variant IDs before portable
+source metadata was substituted. Structural fixtures check legacy versions
+1 and 2. Checks cover REF spans and INFO/END, literal annotations and samples,
+missing/stale/oversized preferred indexes, malformed counts/offsets, duplicate
+chunks, row boundaries and UTF-8 limits. An 8 GiB sparse source was queried
+directly without reading its prefix. Empty selections read no source bytes;
+source/index changes and cancellation prevent publishing obsolete results.
+
+Native editor checks retained Text, Preview, source Document/Undo isolation,
+the passive opening behavior and the last completed track after unsaved Text
+or stale-index failures. Strict plugin and structure verification, 76 tool
+checks, lint, audit and standalone Windows headless startup passed.
+
+Windows VM run `61dde9e1e2e1` used portable ZIP SHA-256
+`2eb0d4dadaa9e9d5afb02639eefa8a9a69da09aededf558b942ba59420b7614d` and GUI payload
+`16d8a8f00d96907d1affe2c6cb087f2925df25512328f713024f7c5ca1ec59e1`. The native GUI queried both real layouts,
+including an alternate-name index, displayed literal variant details, retained
+Text and Preview, and preserved completed variants after index deletion.
+Source and remaining index bytes stayed unchanged. See
+[Local indexed genome view](GENOME_VIEW.md).
+
 ## Indexed CRAM acceptance
 
 All 224 focused native biology, preview and icon checks passed without

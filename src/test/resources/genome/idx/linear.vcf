@@ -1,0 +1,11 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=200000>
+##contig=<ID=chr2,length=200000>
+##INFO=<ID=END,Number=1,Type=Integer,Description="End coordinate">
+##INFO=<ID=NOTE,Number=1,Type=String,Description="Literal annotation">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC
+chr1	5	span	A	<DEL>	.	PASS	END=20;NOTE=literal%3Bvalue	GT	0/1
+chr1	11	deletion	AC	A	60	PASS	.	GT	1|0
+chr1	50000	far	A	C	.	.	.	GT	./.
+chr2	10	other	A	G	.	PASS	.	GT	0/0

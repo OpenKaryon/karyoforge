@@ -1,0 +1,18 @@
+{
+  "generator": "HTSJDK 5.0.2 IndexFactory linear/interval; actual VCFFileReader query before relocating opaque metadata",
+  "locus": "chr1:10-12",
+  "expectedIds": [
+    "span",
+    "deletion"
+  ],
+  "sourceNamesReplacedWithPortableMetadata": true,
+  "fixtureSHA256": {
+    "interval.expected.txt": "45e4b0cf8d590256f7f8442174491b14f3cf648f8023bbd55797462d17c9dbdf",
+    "interval.vcf": "438329be33e705cf9d60bd3fd70fa27fb688fd34cd9bff3ea80c66c60371f636",
+    "interval.vcf.idx": "4a6db8b7c5d0756d03c5cfd91c9dc15bc8070c58138a62eb3e9b5c6501e494c1",
+    "linear.expected.txt": "45e4b0cf8d590256f7f8442174491b14f3cf648f8023bbd55797462d17c9dbdf",
+    "linear.vcf": "438329be33e705cf9d60bd3fd70fa27fb688fd34cd9bff3ea80c66c60371f636",
+    "linear.vcf.idx": "1c24fbb736c7d7ffef81e9b14999a5834ff651163f07681ed948873fa35c9286"
+  },
+  "stdout": "HTSJDK 5.0.2 generated and independently queried both existing IDX layouts.\n"
+}

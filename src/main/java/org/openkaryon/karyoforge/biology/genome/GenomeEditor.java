@@ -93,6 +93,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
         String required = switch (GenomeSourceKind.detect(file.getName())) {
             case FASTA -> "An existing .fai index is required; BGZF sources also need .gzi.";
             case BAM -> "An existing .bai or .csi BAM index is required.";
+            case VCF_PLAIN -> "An existing .idx index is required for plain VCF.";
             case CRAM -> "An existing .crai index and an explicitly selected local FASTA reference are required.";
             default -> "An existing .tbi or text .csi index is required.";
         };

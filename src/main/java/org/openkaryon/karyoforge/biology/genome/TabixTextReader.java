@@ -46,27 +46,10 @@ final class TabixTextReader {
                     while (input.virtualOffset() < chunk.end()) {
                         cancellation.run();String line = line(input, decoded, cancellation);if (line == null) break;
                         if (line.isEmpty() || line.startsWith("#")) continue;
-                        String[] fields = line.split("\t", 13);
-                        int required = format == Format.VCF ? 8 : format == Format.BED ? 3 : 9;
-                        if (fields.length < required) throw new IOException("Malformed indexed text row; expected at least " + required + " columns.");
-                        if (!fields[0].equals(region.contig())) continue;
-                        int start, end;
-                        try {
-                            int position = Integer.parseInt(fields[format == Format.ANNOTATION ? 3 : 1]);
-                            start = format == Format.BED ? Math.addExact(position, 1) : position;
-                            end = format == Format.VCF ? Math.addExact(start, fields[3].length() - 1)
-                                    : Integer.parseInt(fields[format == Format.BED ? 2 : 4]);
-                            if (format == Format.VCF) for (String value : fields[7].split(";"))
-                                if (value.startsWith("END=")) end = Integer.parseInt(value.substring(4));
-                        } catch (NumberFormatException | ArithmeticException invalid) { throw new IOException("Invalid indexed genomic coordinate.", invalid); }
-                        if (format == Format.BED && end == start - 1 && end >= 0) continue;
-                        if (start < 1 || end < start) throw new IOException("Invalid indexed genomic interval.");
-                        if (start > region.end() || end < region.start()) continue;
+                        var item = item(line, region, format);
+                        if (item == null) continue;
                         if (items.size() == GenomeResult.MAX_ITEMS) { limited = true;break; }
-                        String name = fields[format == Format.VCF ? 2 : format == Format.ANNOTATION ? 2 : Math.min(3, fields.length - 1)];
-                        boolean reverse = format != Format.VCF && fields.length > (format == Format.BED ? 5 : 6)
-                                && fields[format == Format.BED ? 5 : 6].equals("-");
-                        items.add(new GenomeResult.Item(format == Format.VCF ? "variant" : "feature", prefix(name, GenomeResult.MAX_NAME_BYTES), start, end, reverse, prefix(line, GenomeResult.MAX_DETAIL_BYTES)));
+                        items.add(item);
                     }
                     if (limited) break;
                 }
@@ -78,6 +61,29 @@ final class TabixTextReader {
                 List.of("Raw UTF-8 rows limited to 64 KiB; detail previews limited to 4 KiB.",
                         format == Format.BED ? "BED starts converted from 0-based to 1-based display; empty intervals have no overlapping bases." : "1-based inclusive coordinates retained.",
                         "Decoded indexed text bytes: " + decoded.consumed + "; decoded index bytes: " + selection.decodedBytes()), limited, rawBytes, selection.rawBytes());
+    }
+    static GenomeResult.Item item(String line, GenomeRegion region, Format format) throws IOException {
+        if (line.isEmpty() || line.startsWith("#")) return null;
+        String[] fields = line.split("\t", 13);
+        int required = format == Format.VCF ? 8 : format == Format.BED ? 3 : 9;
+        if (fields.length < required) throw new IOException("Malformed indexed text row; expected at least " + required + " columns.");
+        if (!fields[0].equals(region.contig())) return null;
+        int start, end;
+        try {
+            int position = Integer.parseInt(fields[format == Format.ANNOTATION ? 3 : 1]);
+            start = format == Format.BED ? Math.addExact(position, 1) : position;
+            end = format == Format.VCF ? Math.addExact(start, fields[3].length() - 1)
+                    : Integer.parseInt(fields[format == Format.BED ? 2 : 4]);
+            if (format == Format.VCF) for (String value : fields[7].split(";"))
+                if (value.startsWith("END=")) end = Integer.parseInt(value.substring(4));
+        } catch (NumberFormatException | ArithmeticException invalid) { throw new IOException("Invalid indexed genomic coordinate.", invalid); }
+        if (format == Format.BED && end == start - 1 && end >= 0) return null;
+        if (start < 1 || end < start) throw new IOException("Invalid indexed genomic interval.");
+        if (start > region.end() || end < region.start()) return null;
+        String name = fields[format == Format.VCF ? 2 : format == Format.ANNOTATION ? 2 : Math.min(3, fields.length - 1)];
+        boolean reverse = format != Format.VCF && fields.length > (format == Format.BED ? 5 : 6)
+                && fields[format == Format.BED ? 5 : 6].equals("-");
+        return new GenomeResult.Item(format == Format.VCF ? "variant" : "feature", prefix(name, GenomeResult.MAX_NAME_BYTES), start, end, reverse, prefix(line, GenomeResult.MAX_DETAIL_BYTES));
     }
     private static String line(IndexedBgzfInput input, DecodeBudget decoded, Runnable cancellation) throws IOException {
         var bytes = new ByteArrayOutputStream(1024);int value;

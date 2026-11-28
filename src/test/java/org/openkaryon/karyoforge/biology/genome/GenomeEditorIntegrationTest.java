@@ -238,7 +238,7 @@ public final class GenomeEditorIntegrationTest extends FileEditorManagerTestCase
             assertEquals("chr1:10-12", genome.tracks().getLocusText()); assertEquals(2, genome.tracks().getRecordCount());
             assertFalse(Files.exists(index)); assertFalse(Files.exists(Path.of(file.toNioPath() + ".csi")));
             var plain = myFixture.getTempDirFixture().createFile("plain.vcf", "");
-            assertFalse(new GenomeEditorProvider().accept(getProject(), plain));
+            assertTrue(new GenomeEditorProvider().accept(getProject(), plain));
         } finally { Disposer.dispose(genome); }
     }
     private VirtualFile indexedBam(String name, String kind, boolean alternate) throws Exception {

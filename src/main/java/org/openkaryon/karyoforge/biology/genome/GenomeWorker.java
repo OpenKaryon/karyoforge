@@ -23,6 +23,7 @@ public final class GenomeWorker {
                 case BAM -> new BamLocusReader().query(source, region, cancellation);
                 case CRAM -> new CramLocusReader().query(source, region, Path.of(args[2]), cancellation);
                 case FASTA -> new FastaLocusReader().query(source, region, cancellation);
+                case VCF_PLAIN -> new PlainVcfLocusReader().query(source, region, cancellation);
                 case VCF_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.VCF, cancellation);
                 case BED_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.BED, cancellation);
                 case ANNOTATION_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.ANNOTATION, cancellation);

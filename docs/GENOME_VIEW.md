@@ -187,3 +187,30 @@ VCF/BED/GFF/GTF additionally offer indexed text tracks with TBI/CSI; other
 source formats retain their currently registered editors. Local BAM additionally
 uses existing BAI/CSI indexes through its native read-only Genome editor.
 Local CRAM uses CRAI and the explicit local FASTA reference selected in Genome.
+
+## Plain VCF with Tribble IDX
+
+An uncompressed `.vcf` offers an explicit Genome tab alongside Text and Preview.
+Opening or selecting the tab starts no query and creates no index. Query locus
+requires an existing `file.vcf.idx`, or `file.idx` when the complete name is
+absent. A stale, malformed or oversized preferred index is reported directly.
+Prepare a consistent file/index pair with existing tools; the IDE never
+builds an index or scans the data to replace it.
+
+Tribble linear and interval indexes, versions 1–3, locate byte ranges in the
+selected local file. Embedded source names are opaque metadata: they never
+select another file, provider or network address. Recorded source size, index
+geometry, counts, offsets, row boundaries and UTF-8 are checked. Overlapping
+chunks are merged before reading. Linear longest-feature metadata preserves
+variants that begin before the locus and overlap it; REF length and explicit
+INFO/END determine the displayed 1-based inclusive interval. Details retain
+literal VCF columns, including percent-encoded annotations and sample values.
+
+The existing owned Java decoder applies its 30-second deadline, 192 MiB heap,
+two-worker limit and cancellation. Physical source reads are cumulatively
+limited to 128 MiB, index files to 64 MiB, index strings and source rows to
+64 KiB, and selected disjoint chunks to 16,384. Details retain at most 4 KiB
+per record and names 256 bytes; one additional overlap marks the 2,000-record
+cap. Empty index selections read no source bytes. Source and index identity
+are checked before publishing results. Unsaved Text edits must be saved first;
+query failures preserve the last completed track and its locus.
