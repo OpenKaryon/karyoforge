@@ -141,6 +141,31 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Binary biological file identity acceptance
+
+All 246 focused native biology, preview and icon checks passed without
+failures, errors or skips. Three additional checks cover actual binary VFS
+file types and glyph tooltips, registered passive filename recognition with
+source reads forbidden, and explicit user associations, folders, remote
+virtual files and unrelated names. The original three icon painting/provider
+checks also passed. Existing BAM/CRAM, plain VCF and TBI/CSI editor and decoder
+regressions remained green.
+
+Actual BAM, CRAM and BCF fixtures receive their format glyphs through native
+binary file types without allocating source Documents. The H5AD identity
+probe uses an eight-byte HDF5 signature and makes no matrix-decoding claim.
+An explicit plain-text association takes precedence and is restored after
+the native check. Source bytes and the existing filename association policy
+remain unchanged by icon resolution.
+
+Strict plugin and structure verification, 76 tool checks, lint, audit and
+standalone Windows headless startup passed. Windows VM run `2d9e99b640a6` used
+portable ZIP SHA-256 `28bead8c7be2055ef722b423dd59b29f54c2d03799f6a3fe396d4dbf48fe1473` and GUI payload
+`1167700991a03cc0ec4744830bee84e05a46a6b0f5237d7a95e8ed538a6a7a62`. Its native project-tree renderer verified each
+filename's tooltip across real BAM/CRAM/BCF, the HDF5 signature, plain and BGZF
+FASTA, FASTQ, VCF, GFF and BED. Every source retained its original bytes and
+no genomic indexes were created. See [Biological file icons](FILE_ICONS.md).
+
 ## Plain VCF IDX acceptance
 
 All 243 focused biology, preview and icon checks passed without failures,
@@ -270,6 +295,28 @@ BED/TBI, VCF/CSI, GFF/TBI and GTF/CSI tracks, inspected literal selected rows,
 retained Preview, verified unchanged source bytes and preserved the last
 track after deletion of an alternate-name CSI index. No replacement index
 was created. See [Local indexed genome view](GENOME_VIEW.md).
+
+## Native biological file icon acceptance
+
+All 162 focused native biology and preview checks passed without failures,
+errors or skips. Three new checks verify the registered icon provider with
+case-insensitive compressed text formats and terminal binary-format suffixes,
+without source reads or Documents. They preserve language-owned icons,
+directories and unrelated files, and verify that eight distinct format glyphs
+remain visible and inside their bounds on light/dark backgrounds at 1x/2x UI
+scales. The native contact sheet was visually inspected. The previous 159
+reader, editor and action-context checks also passed.
+
+The glyphs use newly drawn native vector geometry, system fonts, text color
+and UI scaling. Icon recognition does not add readers or indexed-query support
+for additional formats; those capabilities are documented separately.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `9ef5926d618a`
+used portable ZIP SHA-256 `e03bc12158147278f1ce9c98b53772344f3cecdefaed183d237dd814c1918c42`. Its GUI scenario inspected the actual
+project-tree renderer and confirmed format icon tooltips for FASTA, FASTQ,
+VCF/BCF, GFF/GTF, BED, BAM, CRAM and H5AD. Source bytes remained unchanged and
+no genomic indexes were created. See [Biological file icons](FILE_ICONS.md).
 
 ## Native viewer file context acceptance
 

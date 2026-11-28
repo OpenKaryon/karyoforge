@@ -201,3 +201,5 @@ Compressed source size, timestamps and file identity are checked before and
 after each page. Changed snapshots, malformed streams and cancelled reads keep
 the last completed page visible. Reload explicitly starts from the current
 saved source. Closing an editor releases its read without publishing a late page.
+
+See [Biological file icons](FILE_ICONS.md) for native project-tree format glyphs.

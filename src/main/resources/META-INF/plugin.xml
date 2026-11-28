@@ -49,6 +49,8 @@
         <gotoDeclarationHandler implementation="org.openkaryon.karyoforge.database.sql.DatabaseSqlDeclaration"/>
         <editorFactoryListener implementation="org.openkaryon.karyoforge.database.sql.DatabaseSqlEditorShortcuts"/>
         <fileTypeOverrider implementation="org.openkaryon.karyoforge.biology.preview.BiologyPreviewProvider$TextType"/>
+        <fileTypeOverrider implementation="org.openkaryon.karyoforge.biology.icons.BiologyBinaryFileTypeOverrider"/>
+        <fileIconProvider implementation="org.openkaryon.karyoforge.biology.icons.BiologyFileIconProvider"/>
         <fileEditorProvider implementation="org.openkaryon.karyoforge.biology.preview.BiologyPreviewProvider"/>
         <fileEditorProvider implementation="org.openkaryon.karyoforge.biology.genome.GenomeEditorProvider"/>
         <fileEditorProvider implementation="org.openkaryon.karyoforge.database.ui.DatabaseTableEditorProvider"/>
