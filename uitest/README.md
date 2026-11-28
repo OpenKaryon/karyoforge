@@ -9,6 +9,23 @@ do not include it. No GUI task runs an IDE on the development desktop.
 Notebook scenarios cover the public local Python implementation. The SQLite
 scenario uses a driver supplied with the test bundle.
 
+## VMware command and completion transport
+
+VMware Tools commands start hidden PowerShell without waiting for Tools to
+observe process exit. The guest publishes each JSON response atomically;
+launch, response observation and transfer share a deadline. Temporary RPC
+timeouts can be retried while observing a response, without launching its
+command twice. A cleanup failure retains the completed response for later
+cleanup and does not replace its actual output or guest error.
+
+The interactive GUI task runs as the limited test account with normal
+scheduling priority. During acceptance, the controller observes the runner's
+exit-code file through native guest file operations. It launches no additional
+PowerShell processes for status polling. A transient observation timeout keeps
+the GUI task running within its existing overall deadline. A valid failure
+code, including a Windows crash code, still retrieves diagnostic artifacts;
+empty, failed or skipped JUnit reports never count as acceptance.
+
 ## Build and run
 
 `make gui-bundle` compiles and bundles the tests without opening any windows.

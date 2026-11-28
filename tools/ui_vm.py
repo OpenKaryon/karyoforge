@@ -90,6 +90,15 @@ def archive_tree(directory: Path, output: Path) -> Path:
     return output
 
 
+def _completion_code(text: str) -> str | None:
+    value = text.strip()
+    if not value:
+        return None  # The runner may have created its marker before writing the code.
+    if not re.fullmatch(r"-?[0-9]{1,10}", value) or not -(2 ** 31) <= int(value) <= 2 ** 32 - 1:
+        raise ValueError("The VM runner published an invalid exit code")
+    return value
+
+
 class VmConnection:
     def __init__(self, host: str, user: str, key: Path, port: int = 22, ssh: str = "ssh", scp: str = "scp"):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host or ""):
@@ -121,6 +130,15 @@ class VmConnection:
         subprocess.run([self.scp, *self.options, "-P", str(self.port), *arguments], check=True, timeout=1800)
 
 
+    def completion(self, remote: str, timeout: float = 10) -> str | None:
+        script = "$path=" + ps_string(remote) + "; if (Test-Path -LiteralPath $path) { Get-Content -LiteralPath $path }"
+        return _completion_code(self.powershell(script, timeout=timeout))
+
+
+class VmwareTransportTimeout(RuntimeError):
+    """A bounded Tools RPC timed out; the guest command may still have run."""
+
+
 class VmwareConnection:
     """VMware Tools transport; credentials are read from the process environment only."""
 
@@ -133,25 +151,31 @@ class VmwareConnection:
         self.vm_password = os.getenv("KARYOFORGE_UI_VM_PASSWORD", "")
         if not self.guest_password:
             raise ValueError("Set KARYOFORGE_UI_GUEST_PASSWORD in the controller process environment")
+        self.retained_responses: set[str] = set()
         self.vmx = str(vmx.resolve())
         self.prefix = [str(vmrun.resolve()), "-T", "ws"]
         if self.vm_password:
             self.prefix += ["-vp", self.vm_password]
         self.prefix += ["-gu", user, "-gp", self.guest_password]
 
-    def _call(self, operation: str, *arguments: str, timeout: int = 45) -> None:
+    def _call(self, operation: str, *arguments: str, timeout: float = 45) -> str:
         try:
             result = subprocess.run([*self.prefix, operation, self.vmx, *arguments],
                                     capture_output=True, text=True, errors="replace", timeout=timeout)
-        except (OSError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
             # subprocess exceptions contain argv, including passwords. Never propagate them.
-            raise RuntimeError(f"VMware {operation} could not complete within its transport limit") from None
+            raise VmwareTransportTimeout(f"VMware {operation} could not complete within its transport limit") from None
+        except OSError:
+            raise RuntimeError(f"VMware {operation} could not start its transport") from None
+        if operation == "fileExistsInGuest" and not result.stderr.strip() and result.stdout.strip() == "The file does not exist.":
+            return ""
         if result.returncode:
             detail = (result.stderr or result.stdout)[-2000:]
             for secret in (self.guest_password, self.vm_password):
                 if secret:
                     detail = detail.replace(secret, "[redacted]")
             raise RuntimeError(f"VMware {operation} failed ({result.returncode}): {detail}")
+        return result.stdout.strip()
 
     def powershell(self, script: str, timeout: int = 45) -> str:
         remote = "C:/Users/Public/KaryoForgeUiTransport/" + uuid.uuid4().hex + ".json"
@@ -163,19 +187,91 @@ class VmwareConnection:
         } catch { @{ok=$false; output=($_ | Out-String -Width 4096)} }
         $destination=DESTINATION
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
-        [IO.File]::WriteAllText($destination, ($result | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+        $pending=$destination+'.pending'
+        [IO.File]::WriteAllText($pending, ($result | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::Move($pending, $destination)
         """.replace("DESTINATION", ps_string(remote)).replace("SCRIPT", script)
         encoded = base64.b64encode(wrapper.encode("utf-16-le")).decode("ascii")
-        self._call("runProgramInGuest", "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
-                   "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded, timeout=timeout)
+        deadline = time.monotonic() + timeout
+        def remaining() -> float:
+            budget = deadline - time.monotonic()
+            if budget <= 0:
+                raise VmwareTransportTimeout("VM PowerShell did not publish its response within the transport limit")
+            return budget
+        # Tools process-exit waiting can stall under GUI load; the response is the completion signal.
+        try:
+            self._call("runProgramInGuest", "-noWait", "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+                       "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded, timeout=min(15, remaining()))
+        except VmwareTransportTimeout:
+            pass  # The unique response can still arrive; never launch this command twice.
+        native_remote = remote.replace("/", "\\")
         with tempfile.TemporaryDirectory(prefix="karyoforge-vmware-") as folder:
             local = Path(folder) / "response.json"
-            self.copy(remote, str(local), download=True)
+            while True:
+                budget = remaining()
+                try:
+                    exists = self._call("fileExistsInGuest", native_remote, timeout=min(10, budget))
+                except VmwareTransportTimeout:
+                    continue
+                if exists == "The file exists.":
+                    break
+                if exists:
+                    raise RuntimeError("VMware returned an unrecognized response-file status")
+                time.sleep(min(0.25, remaining()))
+            while True:
+                budget = remaining()
+                try:
+                    self._call("copyFileFromGuestToHost", native_remote, str(local), timeout=min(10, budget))
+                    break
+                except VmwareTransportTimeout:
+                    continue
             result = json.loads(local.read_text(encoding="utf-8-sig"))
-        self._call("deleteFileInGuest", remote.replace("/", "\\"))
+        try:
+            self._call("deleteFileInGuest", native_remote, timeout=min(3, remaining()))
+        except RuntimeError:
+            # A valid response remains valid when best-effort temporary-file cleanup is unavailable.
+            self.retained_responses.add(native_remote)
         if not result["ok"]:
             raise RuntimeError("VM PowerShell failed: " + result["output"][-4000:])
         return result["output"].strip()
+
+    def completion(self, remote: str, timeout: float = 10) -> str | None:
+        """Observe the guest runner's completion file without launching another guest process."""
+        deadline = time.monotonic() + timeout
+        native = remote.replace("/", "\\")
+        with tempfile.TemporaryDirectory(prefix="karyoforge-vm-completion-") as folder:
+            local = Path(folder) / "exit-code.txt"
+            while True:
+                budget = deadline - time.monotonic()
+                if budget <= 0:
+                    raise VmwareTransportTimeout("VMware completion observation reached its transport limit")
+                try:
+                    exists = self._call("fileExistsInGuest", native, timeout=min(5, budget))
+                    if not exists:
+                        return None
+                    if exists != "The file exists.":
+                        raise RuntimeError("VMware returned an unrecognized completion-file status")
+                    budget = deadline - time.monotonic()
+                    if budget <= 0:
+                        continue
+                    self._call("copyFileFromGuestToHost", native, str(local), timeout=min(5, budget))
+                    return _completion_code(local.read_text(encoding="utf-8-sig"))
+                except VmwareTransportTimeout:
+                    continue
+
+    def cleanup_responses(self) -> None:
+        deadline = time.monotonic() + 15
+        for remote in list(self.retained_responses):
+            budget = deadline - time.monotonic()
+            if budget <= 0:
+                break
+            try:
+                self._call("deleteFileInGuest", remote, timeout=min(3, budget))
+                self.retained_responses.remove(remote)
+            except RuntimeError:
+                continue
+        if self.retained_responses:
+            print(f"Retained {len(self.retained_responses)} owned VMware response files for later diagnostics", flush=True)
 
     def copy(self, source: str, destination: str, *, download: bool = False) -> None:
         operation = "copyFileFromGuestToHost" if download else "copyFileFromHostToGuest"
@@ -291,7 +387,7 @@ def run(args: argparse.Namespace) -> int:
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -EncodedCommand ' + $encoded)
     $principal = New-ScheduledTaskPrincipal -UserId ($env:COMPUTERNAME + '\\' + $env:USERNAME) -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes {args.timeout + 5}) -AllowStartIfOnBatteries
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes {args.timeout + 5}) -AllowStartIfOnBatteries -Priority 4
     Register-ScheduledTask -TaskName {ps_string(task)} -Action $action -Principal $principal -Settings $settings -ErrorAction Stop | Out-Null
     Start-ScheduledTask -TaskName {ps_string(task)}
     """
@@ -299,28 +395,14 @@ def run(args: argparse.Namespace) -> int:
     vm.powershell(start)
     deadline = time.monotonic() + args.timeout * 60
     code = None
-    status_command = """
-    $completion = COMPLETION_PATH
-    if (-not (Test-Path -LiteralPath $completion)) {
-        $task = Get-ScheduledTask -TaskName TASK_NAME -ErrorAction SilentlyContinue
-        if ($task -and $task.State -eq 'Ready') {
-            $info = $task | Get-ScheduledTaskInfo
-            if ($info.LastRunTime.Year -gt 2000) {
-                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $completion) | Out-Null
-                $failure = 'The scheduled GUI task ended without a completion marker. Task result: ' + $info.LastTaskResult
-                Set-Content -Encoding UTF8 -LiteralPath ERROR_PATH -Value $failure
-                Set-Content -Encoding ASCII -LiteralPath $completion -Value 1
-            }
-        }
-    }
-    if (Test-Path -LiteralPath $completion) { Get-Content -LiteralPath $completion }
-    """.replace("COMPLETION_PATH", ps_string(remote_run + "/results/exit-code.txt")) \
-        .replace("TASK_NAME", ps_string(task)) \
-        .replace("ERROR_PATH", ps_string(remote_run + "/results/runner-error.txt"))
     try:
         while time.monotonic() < deadline:
-            status = vm.powershell(status_command)
-            if status:
+            try:
+                status = vm.completion(remote_run + "/results/exit-code.txt", timeout=min(10, deadline - time.monotonic()))
+            except VmwareTransportTimeout:
+                # A failed observation never restarts or terminates the active GUI task.
+                continue
+            if status is not None:
                 code = int(status)
                 break
             time.sleep(10)
@@ -335,6 +417,8 @@ def run(args: argparse.Namespace) -> int:
         cleanup = (ROOT / "uitest/stop-owned-run.ps1").read_text(encoding="utf-8")
         vm.powershell("& {" + cleanup + "} -RunRoot " + ps_string(remote_run))
         vm.powershell(f"Unregister-ScheduledTask -TaskName {ps_string(task)} -Confirm:$false -ErrorAction SilentlyContinue")
+        if isinstance(vm, VmwareConnection):
+            vm.cleanup_responses()
     print(f"GUI results: {local}", flush=True)
     if code != 0:
         raise ValueError(f"GUI runner did not finish successfully (exit {code}); see {local}")
