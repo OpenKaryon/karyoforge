@@ -141,6 +141,29 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Complete sequence preview acceptance
+
+All 86 focused native preview checks passed without failures, errors or skips.
+Twelve new sequence checks and two new native editor checks cover complete
+length/GC calculations, clipped definitions and payloads, empty and nonstandard
+records, repeated FASTQ definitions, literal quality, structural length errors,
+strict UTF-8/NUL validation, cancellation, source offsets and native warnings.
+Existing table, annotation, log and compressed preview checks also pass.
+
+The twelve standalone sequence checks additionally passed with a 32 MiB maximum
+Java heap. They stream FASTA records larger than 64 MiB in plain, gzip and BGZF
+forms and FASTQ input larger than 64 MiB, retaining bounded prefixes while
+checking full counts, page-budget boundaries and the exact following cursor.
+This heap check does not claim to bound total process RSS or aggregate I/O.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `a8bb37dc43b7`
+used portable ZIP SHA-256 `c364e8afeeedbe75215d2965bdfe35850b03e9eefeda9b16118f2fde20595163`. The two GUI scenarios verified full
+FASTA length and GC with bounded text and Next/Previous, raw wrapped FASTQ
+quality, visible nonstandard-record warnings, structural length errors and
+unchanged source files. See [FASTA sequences](DATA_PREVIEWS.md#fasta-sequences)
+and [FASTQ reads](DATA_PREVIEWS.md#fastq-reads).
+
 ## Compressed preview acceptance
 
 All 72 focused native preview checks passed without failures, errors or skips.

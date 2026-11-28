@@ -22,15 +22,15 @@ public final class FastqPreviewReaderTest {
     }
 
     @Test public void validatesFullQualityBeyondTheVisibleFragment() throws Exception {
-        String sequence = "ACGT".repeat(256);
-        var file = Files.writeString(files.newFile("length.fastq").toPath(), "@read\n" + sequence + "\n+\n" + "!".repeat(1023));
+        String sequence = "ACGT".repeat(2048);
+        var file = Files.writeString(files.newFile("length.fastq").toPath(), "@read\n" + sequence + "\n+\n" + "!".repeat(8191));
         var reader = new FastqPreviewReader();
         assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, () -> {})).getMessage().contains("quality is shorter"));
-        Files.writeString(file, "@read\n" + sequence + "\n+\n" + "!".repeat(1025));
+        Files.writeString(file, "@read\n" + sequence + "\n+\n" + "!".repeat(8193));
         assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, () -> {})).getMessage().contains("quality is longer"));
-        Files.writeString(file, "@read\n" + sequence + "\n+\n" + "!".repeat(1024));
+        Files.writeString(file, "@read\n" + sequence + "\n+\n" + "!".repeat(8192));
         var row = reader.read(file, null, () -> {}).rows().getFirst();
-        assertEquals("1024", row.values().get(2));
-        assertEquals("!".repeat(512) + "…", row.values().get(4));
+        assertEquals("8192", row.values().get(2));
+        assertEquals("!".repeat(4096), row.values().get(4));
     }
 }

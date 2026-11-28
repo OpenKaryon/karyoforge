@@ -193,6 +193,47 @@ public final class PreviewEditorIntegrationTest extends FileEditorManagerTestCas
         }
     }
 
+    public void testSequenceGcAndWarningsRemainNativeAndReadOnly() throws Exception {
+        String source = "> \nAC1?\n>empty\n";
+        var file = myFixture.getTempDirFixture().createFile("warnings.fasta", source);
+        var preview = (PreviewEditor) new BiologyPreviewProvider().createEditor(getProject(), file);
+        try {
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("Sequence warnings and full GC appear", () -> table.getRowCount() == 2, 20);
+            assertEquals("GC %", table.getColumnName(3));
+            assertEquals("25.00", table.getValueAt(0, 3));
+            var details = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview record details".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(details.getText().contains("no identifier"));
+            assertTrue(details.getText().contains("outside letters"));
+            table.setRowSelectionInterval(1, 1);
+            assertEquals("", table.getValueAt(1, 3));
+            assertTrue(details.getText().contains("Empty FASTA"));
+            assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+            assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(preview));
+            assertEquals(source, Files.readString(file.toNioPath()));
+        } finally { Disposer.dispose(preview); }
+    }
+
+    public void testFastqWarningsKeepLiteralQualityAndFullLengths() throws Exception {
+        String source = "@read\nAC G\n+different\nI\t I\n";
+        var file = myFixture.getTempDirFixture().createFile("warnings.fq", source);
+        var preview = (PreviewEditor) new BiologyPreviewProvider().createEditor(getProject(), file);
+        try {
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("FASTQ warnings retain the source values", () -> table.getRowCount() == 1, 20);
+            assertEquals("4", table.getValueAt(0, 2));
+            assertEquals("I\t I", table.getValueAt(0, 4));
+            var details = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview record details".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(details.getText().contains("Repeated + definition"));
+            assertTrue(details.getText().contains("outside printable ASCII"));
+            assertEquals(source, Files.readString(file.toNioPath()));
+        } finally { Disposer.dispose(preview); }
+    }
+
     private static JButton button(PreviewEditor editor, String name) {
         return find(editor.getComponent(), JButton.class).filter(button -> name.equals(button.getText())).findFirst().orElseThrow();
     }

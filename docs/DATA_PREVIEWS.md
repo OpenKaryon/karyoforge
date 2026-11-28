@@ -28,22 +28,41 @@ CR line endings. A previously loaded page stays visible if the next read fails.
 
 ## FASTA sequences
 
-FASTA previews open local .fa, .fasta, .fna, .faa and .fas files. Each record
-shows its identifier, description, complete sequence length and the first 512
-sequence characters. The reader streams wrapped and unwrapped sequence lines
-and excludes spaces and tabs from the displayed sequence and length. Headers
-can contain UTF-8 descriptions. Sequence characters are printable ASCII.
+FASTA previews open local .fa, .fasta, .fna, .faa and .fas files, including
+their supported compressed forms. Each record shows its identifier, description,
+complete sequence length, GC percentage and at most a 4 KiB UTF-8 sequence
+prefix. Wrapped and unwrapped lines are streamed completely. Spaces and tabs
+are excluded from FASTA sequence length, displayed sequence text and GC counts.
+GC is C/G over the complete non-whitespace sequence, formatted with a decimal
+point; an empty sequence has no percentage. The preview does not infer whether
+the input is DNA or protein.
 
-A page request reads up to 64 MiB of source data. If a single record exceeds
-that limit, the preview reports its position and Text remains available.
+Empty sequences, missing identifiers and symbols outside letters, *, - and ?
+produce row warnings while retaining the source. Long definitions are clipped
+for display after their complete source line is consumed. Clipping warnings
+distinguish displayed prefixes from the complete length and GC calculation.
+Blank lines before definitions are skipped without shifting their byte offsets.
 
 ## FASTQ reads
 
-FASTQ previews open local .fq and .fastq files. Each record shows its
-identifier, description, sequence length and the first 512 characters of
-the sequence and quality. Both fields can span multiple lines. Quality is
-shown as raw printable ASCII, including leading @ or + characters. The
-reader compares full sequence and quality lengths before displaying the record.
+FASTQ previews open local .fq and .fastq files, including supported compressed
+forms. Each record shows its identifier, description, complete sequence length
+and at most a 4 KiB UTF-8 prefix of its sequence and raw quality. Both fields
+may wrap across lines. Leading @ and + quality characters remain quality data;
+no Phred encoding is inferred.
+
+The reader compares complete sequence and quality byte lengths before returning
+a record. A missing + separator or unequal lengths remains a structural error.
+Empty sequences, nonstandard sequence/quality characters, clipped definitions
+and differing repeated + definitions have visible row warnings. Spaces and tabs
+within FASTQ payloads are retained and counted, with appropriate warnings.
+
+Sequence readers retain bounded text while consuming complete records, including
+records larger than 64 MiB. Early page scan/text boundaries are checked between
+records and keep exact Next cursors. Long records may require substantial I/O;
+Stop remains cooperative during streaming. Strict UTF-8/NUL checks, source
+identity and cancellation apply throughout the consumed data. Memory limits
+do not claim to limit aggregate record I/O or total JVM process RSS.
 
 ## VCF variants
 
@@ -88,8 +107,8 @@ previews retain at most 64 KiB before splitting fields. Clipping and columns
 beyond the 256-column bound produce visible warnings. Metadata is bounded to
 256 entries and 64 Ki UTF-16 code units. A page retains at most 200 records,
 with early source/text budget boundaries and exact Next/Previous cursors.
-The shared 64 MiB per-request read ceiling still applies, including to a
-single very large annotation record. Source bytes are unchanged on success,
+A large annotation record is consumed with bounded retained text and cooperative
+cancellation. Source bytes are unchanged on success,
 warning, failure or cancellation.
 
 
@@ -100,7 +119,7 @@ Each row shows its line number and literal text, with the source byte offset
 in its details. Blank lines remain records, and LF, CRLF and CR endings are
 accepted. Displayed text retains at most a complete 4 KiB UTF-8 prefix per
 line, with a visible warning when clipped; reading consumes the full line.
-The shared page and 64 MiB per-request read limits apply.
+Shared page text/scan boundaries apply between complete records.
 
 **Tail 64 KiB** starts a new snapshot using at most the final 64 KiB of the
 saved file. Raw byte alignment omits a partial first line before validating
@@ -145,7 +164,8 @@ uncompressed logs. The preview creates no source Document or Undo context.
 
 Gzip uses the JDK streaming inflater. BGZF validates member boundaries, CRC and
 decoded sizes, rejects declared or actual blocks over 64 KiB before retaining
-their data, and limits raw member reads to 128 MiB per request. It supports the
+their data. Complete-record streaming measures raw member reads without an
+aggregate request ceiling; cancellation is checked throughout. It supports the
 BC subfield alongside additional gzip extra subfields. See the
 [BGZF format specification](https://samtools.github.io/hts-specs/SAMv1.pdf).
 CRC checks occur as the corresponding stream/member data is decoded; a loaded

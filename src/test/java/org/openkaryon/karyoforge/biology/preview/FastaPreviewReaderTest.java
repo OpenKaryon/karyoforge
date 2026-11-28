@@ -5,7 +5,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.openkaryon.karyoforge.data.preview.PreviewReader;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
@@ -21,18 +20,20 @@ public final class FastaPreviewReaderTest {
         var reader = new FastaPreviewReader();
         var first = reader.read(file, null, () -> {});
         assertEquals(1, first.rows().size());
-        assertEquals(List.of("sample", "описание", "2400004", "ACGT".repeat(128) + "…"), first.rows().getFirst().values());
+        assertEquals(List.of("sample", "описание", "2400004", "50.00", "ACGT".repeat(1024)), first.rows().getFirst().values());
         assertEquals(firstRecord.getBytes(StandardCharsets.UTF_8).length, first.next().offset());
         var second = reader.read(file, first.next(), () -> {});
-        assertEquals(List.of("second", "", "4", "TTGG"), second.rows().getFirst().values());
+        assertEquals(List.of("second", "", "4", "50.00", "TTGG"), second.rows().getFirst().values());
         assertNull(second.next());
     }
 
-    @Test public void rejectsMissingIdentifierAndOversizedHeader() throws Exception {
+    @Test public void warnsAboutMissingIdentifierAndClipsLongDefinitions() throws Exception {
         var file = Files.writeString(files.newFile("broken.fa").toPath(), "> \nACGT\n");
         var reader = new FastaPreviewReader();
-        assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, () -> {})).getMessage().contains("missing its identifier"));
+        assertTrue(reader.read(file, null, () -> {}).rows().getFirst().warnings().toString().contains("no identifier"));
         Files.writeString(file, ">" + "x".repeat(PreviewReader.MAX_FIELD_BYTES + 1) + "\nACGT\n");
-        assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, () -> {})).getMessage().contains("FASTA header exceeds"));
+        var row = reader.read(file, null, () -> {}).rows().getFirst();
+        assertEquals(4095, row.values().getFirst().length());
+        assertTrue(row.warnings().toString().contains("Long definition"));
     }
 }

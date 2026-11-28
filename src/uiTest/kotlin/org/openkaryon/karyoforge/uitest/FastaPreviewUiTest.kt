@@ -23,15 +23,20 @@ class FastaPreviewUiTest {
             waitForPythonIndexing(10.minutes)
             openOwnedFile(path)
             ideFrame {
-                x { byVisibleText("FASTA records 1–1") }.shouldBe("FASTA opens a bounded page", present, 2.minutes)
+                x { contains(byVisibleText("FASTA records 1–1")) }.shouldBe("FASTA opens a bounded page", present, 2.minutes)
                 val details = x { byAccessibleName("Preview record details") }
-                assertTrue(details.nativeDocumentText().contains("Length: 2400004\nSequence: " + "ACGT".repeat(128) + "…"))
+                assertTrue(details.nativeDocumentText().contains("Length: 2400004\nGC %: 50.00\nSequence: " + "ACGT".repeat(1024)))
+                assertTrue(details.nativeDocumentText().contains("complete streamed record"))
                 button { byVisibleText("Next page") }.click()
                 x { contains(byVisibleText("FASTA records 2–2")) }.shouldBe("Next seeks to the following record", present, 1.minutes)
                 assertTrue(details.nativeDocumentText().contains("Identifier: short"))
+                assertTrue(details.nativeDocumentText().contains("GC %: 0.00"))
+                button { byVisibleText("Previous page") }.click()
+                x { contains(byVisibleText("FASTA records 1–1")) }.shouldBe("Previous restores the full GC summary", present, 1.minutes)
             }
             assertEquals(source, path.readText())
         }
         VmIde.assertNoConsentCrash()
+        println("Ready: FASTA retained full streamed length, GC percentage, bounded sequence text and exact paging")
     }
 }

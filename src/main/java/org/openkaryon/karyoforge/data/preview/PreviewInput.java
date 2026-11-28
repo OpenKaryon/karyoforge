@@ -7,9 +7,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
-/** A bounded byte cursor. Page cursors refer to record boundaries in the original file. */
+/** A bounded byte cursor. Page cursors refer to record boundaries in the decoded stream. */
 public final class PreviewInput implements Closeable {
-    private static final long MAX_REQUEST_BYTES = 64L * 1024 * 1024;
     private final InputStream source;
     private final PreviewAccess access;
     private long lookaheadVirtual = -1;
@@ -51,7 +50,6 @@ public final class PreviewInput implements Closeable {
     public int take() throws IOException {
         int value = peek();
         if (value == -1) return -1;
-        if (offset - start >= MAX_REQUEST_BYTES) throw error("Preview reached its 64 MiB reading limit");
         validate(value);
         lookahead = -2;
         offset++;

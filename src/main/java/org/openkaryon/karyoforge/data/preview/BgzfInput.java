@@ -13,7 +13,6 @@ import java.util.zip.Inflater;
 
 /** Local BGZF block access with bounded allocation before inflation and measured raw I/O. */
 final class BgzfInput extends InputStream {
-    private static final long MAX_RAW_BYTES = 128L * 1024 * 1024;
     private final FileChannel channel;
     private final Runnable cancellation;
     private byte[] decoded = new byte[0];
@@ -147,7 +146,6 @@ final class BgzfInput extends InputStream {
         var buffer = ByteBuffer.wrap(bytes);
         while (buffer.hasRemaining()) {
             cancellation.run();
-            if (buffer.remaining() > MAX_RAW_BYTES - bytesRead) throw new IOException("BGZF reading exceeds its 128 MiB raw I/O budget.");
             int read = channel.read(buffer);
             if (read < 0) throw new IOException("Truncated BGZF member.");
             bytesRead += read;
