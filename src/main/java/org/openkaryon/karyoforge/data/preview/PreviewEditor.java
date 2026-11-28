@@ -237,6 +237,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
             details.setText("");
             report(format + " · No records");
         }
+        if (!"Local byte seek".equals(shown.accessMode())) report(status.getText() + " · " + shown.accessMode());
         if (!shown.warnings().isEmpty()) report(status.getText() + " · " + String.join(" ", shown.warnings()));
     }
 
@@ -247,7 +248,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
             return;
         }
         var row = page.rows().get(selected);
-        var text = new StringBuilder("Record " + row.number() + " · Byte " + row.offset());
+        var text = new StringBuilder("Record " + row.number() + ("Local byte seek".equals(page.accessMode()) ? " · Byte " : " · Decoded byte ") + row.offset());
         if (!row.warnings().isEmpty()) text.append("\nWarnings: ").append(String.join("\n", row.warnings()));
         for (int index = 0; index < row.values().size(); index++) {
             text.append('\n').append(columnLabel(page, index)).append(": ").append(row.values().get(index));

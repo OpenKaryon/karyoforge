@@ -58,7 +58,7 @@ public final class LogPreviewEditorIntegrationTest extends FileEditorManagerTest
                 assertEquals("first\nsecond\n", Files.readString(file.toNioPath()));
             } finally { manager.closeFile(file); }
         }
-        for (String name : new String[]{"native.csv", "native.vcf", "native.log.gz", "native.txt"}) {
+        for (String name : new String[]{"native.csv", "native.vcf", "native.txt"}) {
             assertFalse(provider.accept(getProject(), myFixture.getTempDirFixture().createFile(name, "")));
         }
         var csv = myFixture.getTempDirFixture().createFile("table.csv", "id,value\n1,x\n");

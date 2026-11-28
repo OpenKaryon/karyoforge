@@ -12,8 +12,12 @@ public final class LogPreviewReader extends PreviewReader {
     private static final int TAIL_BYTES = 64 * 1024;
     private static final List<String> COLUMNS = List.of("Line / record", "Text");
 
+    private final boolean tailEnabled;
+    public LogPreviewReader() { this(true); }
+    public LogPreviewReader(boolean tailEnabled) { this.tailEnabled = tailEnabled; }
+
     @Override protected Header readHeader(PreviewInput input) { return new Header(COLUMNS); }
-    @Override public boolean supportsTail() { return true; }
+    @Override public boolean supportsTail() { return tailEnabled; }
 
     @Override protected ReadRecord readNextRecord(PreviewInput input, ReadContext context) throws IOException {
         long offset = input.offset();
@@ -24,6 +28,7 @@ public final class LogPreviewReader extends PreviewReader {
 
     @Override public Cursor tail(Path path, Runnable cancellation) throws IOException {
         cancellation.run();
+        if (!tailEnabled || PreviewFiles.compressed(path.getFileName().toString())) throw new IOException("Tail requires an uncompressed log; use record paging for compressed logs.");
         var before = stamp(path);
         long offset = Math.max(0, before.size() - TAIL_BYTES);
         if (offset > 0) {

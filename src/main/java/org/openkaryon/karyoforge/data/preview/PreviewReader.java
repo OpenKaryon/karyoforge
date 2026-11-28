@@ -46,8 +46,8 @@ public abstract class PreviewReader {
         if (cursor != null && !stamp.equals(cursor.stamp())) {
             throw new IOException("The source file changed. Reload the preview before paging.");
         }
-        if (start < 0 || start > stamp.size()) throw new IOException("The preview cursor is outside the source file.");
-        try (var input = new PreviewInput(path, start, cancellation)) {
+        if (start < 0 || (!PreviewFiles.compressed(path.getFileName().toString()) && start > stamp.size())) throw new IOException("The preview cursor is outside the source file.");
+        try (var input = new PreviewInput(path, start, cursor == null ? -1 : cursor.virtualOffset(), cancellation)) {
             Header original;
             if (start == 0) {
                 input.skipBom();
@@ -77,10 +77,10 @@ public abstract class PreviewReader {
                 }
             }
             var header = context.header();
-            Cursor next = sectionEnded || input.peek() == -1 ? null : new Cursor(input.offset(), number + rows.size(), header, stamp);
+            Cursor next = sectionEnded || input.peek() == -1 ? null : new Cursor(input.offset(), number + rows.size(), header, stamp, input.virtualOffset());
             cancellation.run();
             if (!stamp.equals(stamp(path))) throw new IOException("The source file changed during reading. Reload the preview.");
-            return new Page(new Cursor(start, number, original, stamp), rows, next, input.offset() - start, header, context.warnings());
+            return new Page(new Cursor(start, number, original, stamp, cursor == null ? -1 : cursor.virtualOffset()), rows, next, input.offset() - start, header, context.warnings(), input.accessMode());
         }
     }
 
@@ -129,12 +129,17 @@ public abstract class PreviewReader {
         public Header(List<String> columns) { this(columns, List.of()); }
         public Header { columns = List.copyOf(columns); metadata = List.copyOf(metadata); }
     }
-    public record Cursor(long offset, long number, Header header, Stamp stamp) {}
+    public record Cursor(long offset, long number, Header header, Stamp stamp, long virtualOffset) {
+        public Cursor(long offset, long number, Header header, Stamp stamp) { this(offset, number, header, stamp, -1); }
+    }
     public record Row(long number, long offset, List<String> values, List<String> warnings) {
         public Row(long number, long offset, List<String> values) { this(number, offset, values, List.of()); }
         public Row { values = List.copyOf(values); warnings = List.copyOf(warnings); }
     }
-    public record Page(Cursor start, List<Row> rows, Cursor next, long scannedBytes, Header header, List<String> warnings) {
+    public record Page(Cursor start, List<Row> rows, Cursor next, long scannedBytes, Header header, List<String> warnings, String accessMode) {
+        public Page(Cursor start, List<Row> rows, Cursor next, long scannedBytes, Header header, List<String> warnings) {
+            this(start, rows, next, scannedBytes, header, warnings, "Local byte seek");
+        }
         public Page(Cursor start, List<Row> rows, Cursor next, long scannedBytes) {
             this(start, rows, next, scannedBytes, start.header(), List.of());
         }

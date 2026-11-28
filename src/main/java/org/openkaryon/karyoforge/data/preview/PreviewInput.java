@@ -1,20 +1,18 @@
 package org.openkaryon.karyoforge.data.preview;
 
-import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 
 /** A bounded byte cursor. Page cursors refer to record boundaries in the original file. */
 public final class PreviewInput implements Closeable {
     private static final long MAX_REQUEST_BYTES = 64L * 1024 * 1024;
     private final InputStream source;
+    private final PreviewAccess access;
+    private long lookaheadVirtual = -1;
     private final long start;
     private final Runnable cancellation;
     private long offset;
@@ -24,24 +22,26 @@ public final class PreviewInput implements Closeable {
     private int utf8Max = 0xbf;
 
     PreviewInput(Path path, long offset, Runnable cancellation) throws IOException {
+        this(path, offset, -1, cancellation);
+    }
+
+    PreviewInput(Path path, long offset, long virtualOffset, Runnable cancellation) throws IOException {
         this.start = offset;
         this.offset = offset;
         this.cancellation = cancellation;
-        var channel = FileChannel.open(path, StandardOpenOption.READ);
-        try {
-            channel.position(offset);
-            source = new BufferedInputStream(Channels.newInputStream(channel), 16 * 1024);
-        } catch (IOException | RuntimeException error) {
-            channel.close();
-            throw error;
-        }
+        access = PreviewAccess.open(path, offset, virtualOffset, cancellation);
+        source = access.source();
     }
+
+    public long virtualOffset() { return lookahead == -2 ? access.virtualOffset() : lookaheadVirtual; }
+    public String accessMode() { return access.mode().label; }
 
     public long offset() { return offset; }
 
     public int peek() throws IOException {
         if (lookahead == -2) {
             if ((offset - start) % 8192 == 0) cancellation.run();
+            lookaheadVirtual = access.virtualOffset();
             lookahead = source.read();
             if (lookahead == -1 && utf8Remaining != 0) throw error("Incomplete UTF-8 character");
         }
@@ -111,7 +111,7 @@ public final class PreviewInput implements Closeable {
     }
 
     public IOException error(String message) {
-        return new IOException(message + " at byte " + offset + ".");
+        return new IOException(message + (access.mode() == PreviewAccess.Mode.PLAIN ? " at byte " : " at decoded byte ") + offset + ".");
     }
 
     private void validate(int value) throws IOException {
@@ -139,5 +139,5 @@ public final class PreviewInput implements Closeable {
         }
     }
 
-    @Override public void close() throws IOException { source.close(); }
+    @Override public void close() throws IOException { access.close(); }
 }

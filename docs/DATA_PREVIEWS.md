@@ -1,7 +1,8 @@
 # Local data previews
 
 Open a supported local CSV, TSV, TAB, FASTA, FASTQ, VCF, GFF/GFF3, GTF, BED, LOG, OUT or ERR
-file to see its saved records in the **Preview** tab. The IDE's ordinary **Text** tab remains available for editing and uses the
+file to see its saved records in the **Preview** tab. For uncompressed files,
+the IDE's ordinary **Text** tab remains available for editing and uses the
 platform's large file editor when applicable. The preview neither loads a source
 document nor changes its bytes.
 
@@ -79,7 +80,7 @@ remains exclusive. Standard optional headings through **blockStarts** are used
 when present. Comments and **track**/**browser** directives are retained as
 metadata, while invalid coordinates and short rows have explicit row warnings.
 
-These annotation previews accept uncompressed UTF-8 text with the same BOM,
+These annotation previews accept UTF-8 text with the same BOM,
 line-ending, source-identity and cancellation behavior as other previews.
 Each displayed field is clipped to a complete UTF-8 prefix of at most 4 KiB;
 the rest of its source record is consumed without retaining it. BED line
@@ -114,3 +115,43 @@ and unsaved Text changes must be saved before any read. Stop and closing the
 editor cancel owned reads without publishing a late page. These viewers leave
 source bytes unchanged and do not create a source Document or an Undo context.
 Tail is offered only for uncompressed logs.
+
+
+## Compressed text records
+
+Every supported record format also accepts a single **.gz**, **.bgz** or
+**.bgzip** suffix, including CSV/TSV, sequences, annotations, VCF and logs.
+Recognition is case-insensitive and uses the underlying filename extension;
+opening an unrelated archive does not claim it as a record file.
+The preview reads directly without temporary extraction or source mutation.
+Unknown compressed types remain binary, so they do not acquire a Text editor
+for gzip bytes. Existing user and platform file associations stay authoritative.
+
+The status identifies the actual transport:
+
+- **Gzip sequential decompression** reopens the gzip stream and discards its
+  decoded prefix to reach each saved record cursor. Paging uses bounded memory
+  but can take longer as the prefix grows; it is not indexed access. Prefix
+  replay checks cancellation between bounded read buffers.
+- **BGZF block seek** retains a virtual block/byte cursor for Next and Previous,
+  allowing direct local block reads without replaying earlier blocks. Blocks
+  may split records or UTF-8 characters. Empty embedded BGZF blocks are skipped.
+
+Record details show **Decoded byte** offsets in the uncompressed stream.
+CSV multiline records, original annotation coordinates, metadata/header
+snapshots, field/page limits and strict UTF-8 validation retain their normal
+behavior. Compressed logs use record paging; Tail remains available only for
+uncompressed logs. The preview creates no source Document or Undo context.
+
+Gzip uses the JDK streaming inflater. BGZF validates member boundaries, CRC and
+decoded sizes, rejects declared or actual blocks over 64 KiB before retaining
+their data, and limits raw member reads to 128 MiB per request. It supports the
+BC subfield alongside additional gzip extra subfields. See the
+[BGZF format specification](https://samtools.github.io/hts-specs/SAMv1.pdf).
+CRC checks occur as the corresponding stream/member data is decoded; a loaded
+page does not claim that the unvisited remainder of a file is valid.
+
+Compressed source size, timestamps and file identity are checked before and
+after each page. Changed snapshots, malformed streams and cancelled reads keep
+the last completed page visible. Reload explicitly starts from the current
+saved source. Closing an editor releases its read without publishing a late page.

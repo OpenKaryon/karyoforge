@@ -118,13 +118,13 @@ public final class PreviewEditorIntegrationTest extends FileEditorManagerTestCas
         }
     }
 
-    public void testVcfOffersMetadataWithoutReplacingNativeTextOrClaimingCompressedFiles() throws Exception {
+    public void testVcfOffersMetadataWithoutReplacingNativeTextAndRecognizesCompressedFiles() throws Exception {
         String header = "##fileformat=VCFv4.3\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n";
         var file = myFixture.getTempDirFixture().createFile("native.vcf", header + "chr1\t17\t.\tA\tC\t.\tPASS\t.\n");
         var compressed = myFixture.getTempDirFixture().createFile("not-plain.vcf.gz", "");
         var provider = FileEditorProvider.EP_FILE_EDITOR_PROVIDER.getExtensionList().stream()
                 .filter(BiologyPreviewProvider.class::isInstance).findFirst().orElseThrow();
-        assertFalse(provider.accept(getProject(), compressed));
+        assertTrue(provider.accept(getProject(), compressed));
         var manager = FileEditorManager.getInstance(getProject());
         try {
             var editors = manager.openFile(file, true);

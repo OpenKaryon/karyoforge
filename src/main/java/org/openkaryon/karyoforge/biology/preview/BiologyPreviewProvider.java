@@ -4,9 +4,6 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorPolicy;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
 import com.intellij.openapi.fileTypes.FileType;
-import com.intellij.openapi.fileTypes.FileTypeManager;
-import com.intellij.openapi.fileTypes.PlainTextFileType;
-import com.intellij.openapi.fileTypes.UnknownFileType;
 import com.intellij.openapi.fileTypes.impl.FileTypeOverrider;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
@@ -15,8 +12,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.openkaryon.karyoforge.data.preview.PreviewEditor;
 import org.openkaryon.karyoforge.data.preview.PreviewReader;
+import org.openkaryon.karyoforge.data.preview.PreviewFiles;
+import org.openkaryon.karyoforge.data.preview.PreviewFileTypes;
 
-import java.util.Locale;
 import java.util.function.Supplier;
 
 public final class BiologyPreviewProvider implements FileEditorProvider, DumbAware {
@@ -37,7 +35,7 @@ public final class BiologyPreviewProvider implements FileEditorProvider, DumbAwa
 
     private static Format format(VirtualFile file) {
         if (file.isDirectory() || !file.isInLocalFileSystem() || file.getExtension() == null) return null;
-        return switch (file.getExtension().toLowerCase(Locale.ROOT)) {
+        return switch (PreviewFiles.extension(file.getName())) {
             case "fa", "fasta", "fna", "faa", "fas" -> Format.FASTA;
             case "fq", "fastq" -> Format.FASTQ;
             case "vcf" -> Format.VCF;
@@ -64,8 +62,7 @@ public final class BiologyPreviewProvider implements FileEditorProvider, DumbAwa
     public static final class TextType implements FileTypeOverrider {
         @Override public @Nullable FileType getOverriddenFileType(@NotNull VirtualFile file) {
             if (format(file) == null) return null;
-            var associated = FileTypeManager.getInstance().getFileTypeByFileName(file.getName());
-            return associated == UnknownFileType.INSTANCE ? PlainTextFileType.INSTANCE : null;
+            return PreviewFileTypes.forUnknown(file);
         }
     }
 }

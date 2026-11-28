@@ -4,9 +4,6 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorPolicy;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
 import com.intellij.openapi.fileTypes.FileType;
-import com.intellij.openapi.fileTypes.FileTypeManager;
-import com.intellij.openapi.fileTypes.PlainTextFileType;
-import com.intellij.openapi.fileTypes.UnknownFileType;
 import com.intellij.openapi.fileTypes.impl.FileTypeOverrider;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
@@ -22,7 +19,7 @@ public final class DelimitedPreviewProvider implements FileEditorProvider, DumbA
     }
 
     @Override public @NotNull FileEditor createEditor(@NotNull Project project, @NotNull VirtualFile file) {
-        boolean csv = "csv".equalsIgnoreCase(file.getExtension());
+        boolean csv = "csv".equals(PreviewFiles.extension(file.getName()));
         return new PreviewEditor(project, file, csv ? "CSV" : "TSV", new DelimitedPreviewReader(csv));
     }
 
@@ -31,15 +28,14 @@ public final class DelimitedPreviewProvider implements FileEditorProvider, DumbA
 
     private static boolean supports(VirtualFile file) {
         if (file.isDirectory() || !file.isInLocalFileSystem()) return false;
-        String extension = file.getExtension();
+        String extension = PreviewFiles.extension(file.getName());
         return "csv".equalsIgnoreCase(extension) || "tsv".equalsIgnoreCase(extension) || "tab".equalsIgnoreCase(extension);
     }
 
     public static final class TextType implements FileTypeOverrider {
         @Override public @Nullable FileType getOverriddenFileType(@NotNull VirtualFile file) {
             if (!supports(file)) return null;
-            var associated = FileTypeManager.getInstance().getFileTypeByFileName(file.getName());
-            return associated == UnknownFileType.INSTANCE ? PlainTextFileType.INSTANCE : null;
+            return PreviewFileTypes.forUnknown(file);
         }
     }
 }

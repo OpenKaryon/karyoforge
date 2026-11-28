@@ -141,6 +141,30 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Compressed preview acceptance
+
+All 72 focused native preview checks passed without failures, errors or skips.
+Twenty-four new checks cover gzip replay, BGZF virtual cursors, additional extra
+subfields, empty members, CRC, truncation, bounded declared/actual expansion,
+invalid cursors, cancellation and owned stream release. BOM lookahead and UTF-8
+characters are checked across single-byte BGZF blocks. A selected virtual cursor
+reads its own block despite an unrelated corrupt prefix in an owned fixture.
+
+Checks exercise compressed CSV multiline records, TSV, logs and every existing
+biological record format, retaining original strings, annotation coordinates,
+GFF FASTA boundaries and exact decoded offsets. Native editor checks verify
+registrations, binary compressed types, preserved associations, absence of source
+Documents/Undo contexts, paging, Reload, Stop and disposal. Existing plain-file
+preview checks also pass. The preceding annotation acceptance retains the broader
+configured native regression.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `9984af9753cc`
+used portable ZIP SHA-256 `78b7adf1aa1d2b51ef27bec59f67d1d5e3e7b9d84d8a95e099167cc950de571b`. It paged gzip CSV multiline records and
+BGZF BED forward and back, checked transport labels and original coordinates,
+opened compressed log records and verified saved compressed source bytes unchanged.
+See [Compressed text records](DATA_PREVIEWS.md#compressed-text-records).
+
 ## Log preview acceptance
 
 All 48 focused native preview checks passed without failures, errors or skips.
