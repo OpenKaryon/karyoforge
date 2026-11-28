@@ -1,6 +1,6 @@
 # Local data previews
 
-Open a supported local CSV, TSV, TAB, FASTA, FASTQ, VCF, GFF/GFF3, GTF or BED
+Open a supported local CSV, TSV, TAB, FASTA, FASTQ, VCF, GFF/GFF3, GTF, BED, LOG, OUT or ERR
 file to see its saved records in the **Preview** tab. The IDE's ordinary **Text** tab remains available for editing and uses the
 platform's large file editor when applicable. The preview neither loads a source
 document nor changes its bytes.
@@ -90,3 +90,27 @@ with early source/text budget boundaries and exact Next/Previous cursors.
 The shared 64 MiB per-request read ceiling still applies, including to a
 single very large annotation record. Source bytes are unchanged on success,
 warning, failure or cancellation.
+
+
+## Logs and explicit tail snapshots
+
+Local **.log**, **.out** and **.err** files offer a native Preview beside Text.
+Each row shows its line number and literal text, with the source byte offset
+in its details. Blank lines remain records, and LF, CRLF and CR endings are
+accepted. Displayed text retains at most a complete 4 KiB UTF-8 prefix per
+line, with a visible warning when clipped; reading consumes the full line.
+The shared page and 64 MiB per-request read limits apply.
+
+**Tail 64 KiB** starts a new snapshot using at most the final 64 KiB of the
+saved file. Raw byte alignment omits a partial first line before validating
+the selected text, so it does not scan or decode the preceding file. A final
+line longer than that window is omitted if it has no complete beginning.
+**Metadata / headers** identifies the window and its relative line numbers.
+Next and Previous page within this snapshot; Reload returns to the beginning.
+
+Tail is an explicit read rather than an automatically updating view. Run it
+again to inspect newly saved output. Paging rejects a changed source snapshot,
+and unsaved Text changes must be saved before any read. Stop and closing the
+editor cancel owned reads without publishing a late page. These viewers leave
+source bytes unchanged and do not create a source Document or an Undo context.
+Tail is offered only for uncompressed logs.

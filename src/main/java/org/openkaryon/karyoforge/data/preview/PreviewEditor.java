@@ -48,6 +48,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
     private final JButton reload = button("Reload preview", () -> load(null, Navigation.RELOAD));
     private final JButton previous = button("Previous page", this::previousPage);
     private final JButton next = button("Next page", this::nextPage);
+    private final JButton tail = button("Tail 64 KiB", () -> load(null, Navigation.TAIL));
     private final JButton stop = button("Stop reading", this::stopReading);
     private final JButton metadataButton = button("Metadata / headers", this::toggleMetadata);
     private boolean showingMetadata;
@@ -68,6 +69,8 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
         controls.add(previous);
         controls.add(next);
         controls.add(stop);
+        tail.setVisible(reader.supportsTail());
+        controls.add(tail);
         metadataButton.setVisible(false);
         controls.add(metadataButton);
         panel.add(controls, BorderLayout.NORTH);
@@ -138,10 +141,12 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
             @Override public void run(@NotNull ProgressIndicator indicator) {
                 operation.indicator = indicator;
                 try {
-                    result = reader.read(path, cursor, () -> {
+                    Runnable cancellation = () -> {
                         if (operation.cancelled || project.isDisposed()) throw new ProcessCanceledException();
                         indicator.checkCanceled();
-                    });
+                    };
+                    var start = navigation == Navigation.TAIL ? reader.tail(path, cancellation) : cursor;
+                    result = reader.read(path, start, cancellation);
                 } catch (IOException error) {
                     failure = error;
                 }
@@ -158,7 +163,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
                     return;
                 }
                 switch (navigation) {
-                    case RELOAD -> history.clear();
+                    case RELOAD, TAIL -> history.clear();
                     case NEXT -> {
                         if (history.size() == HISTORY_LIMIT) history.removeFirst();
                         history.add(page.start());
@@ -277,6 +282,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
     private void updateControls() {
         boolean idle = active == null;
         reload.setEnabled(idle);
+        tail.setEnabled(idle && reader.supportsTail());
         previous.setEnabled(idle && !history.isEmpty());
         next.setEnabled(idle && page != null && page.next() != null);
         stop.setEnabled(!idle);
@@ -307,7 +313,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
         panel.removeAll();
     }
 
-    private enum Navigation { RELOAD, NEXT, PREVIOUS }
+    private enum Navigation { RELOAD, TAIL, NEXT, PREVIOUS }
 
     private static final class Read {
         private final long fileStamp;

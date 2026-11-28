@@ -32,6 +32,11 @@ public abstract class PreviewReader {
         return values == null ? null : new ReadRecord(offset, values, List.of());
     }
 
+    public boolean supportsTail() { return false; }
+    public Cursor tail(Path path, Runnable cancellation) throws IOException {
+        throw new IOException("Tail is not available for this format.");
+    }
+
     /** A null cursor starts a new snapshot. Later pages must carry their original snapshot. */
     public final Page read(Path path, Cursor cursor, Runnable cancellation) throws IOException {
         cancellation.run();
@@ -44,7 +49,11 @@ public abstract class PreviewReader {
         if (start < 0 || start > stamp.size()) throw new IOException("The preview cursor is outside the source file.");
         try (var input = new PreviewInput(path, start, cancellation)) {
             Header original;
-            if (start == 0) { input.skipBom(); original = readHeader(input); }
+            if (start == 0) {
+                input.skipBom();
+                var initial = readHeader(input);
+                original = cursor == null ? initial : cursor.header();
+            }
             else original = cursor.header();
             var context = new ReadContext(original);
             var rows = new ArrayList<Row>();
@@ -52,6 +61,7 @@ public abstract class PreviewReader {
             boolean sectionEnded = false;
             while (rows.size() < MAX_ROWS && input.peek() != -1) {
                 long before = input.offset();
+                context.number = number + rows.size();
                 var record = readNextRecord(input, context);
                 if (record == null) { sectionEnded = true; break; }
                 if (input.offset() <= before || record.offset() < before || record.offset() >= input.offset()) {
@@ -74,7 +84,7 @@ public abstract class PreviewReader {
         }
     }
 
-    private static Stamp stamp(Path path) throws IOException {
+    protected static Stamp stamp(Path path) throws IOException {
         var attributes = Files.readAttributes(path, BasicFileAttributes.class);
         if (!attributes.isRegularFile()) throw new IOException("Preview requires a regular local file.");
         return new Stamp(attributes.size(), attributes.lastModifiedTime(), attributes.creationTime(), attributes.fileKey());
@@ -86,12 +96,14 @@ public abstract class PreviewReader {
         private final ArrayList<String> metadata;
         private final LinkedHashSet<String> warnings = new LinkedHashSet<>();
         private int metadataChars;
+        private long number;
         ReadContext(Header header) {
             columns = header.columns();
             metadata = new ArrayList<>(header.metadata());
             metadataChars = metadata.stream().mapToInt(String::length).sum();
         }
         public Header header() { return new Header(columns, metadata); }
+        public long number() { return number; }
         public List<String> warnings() { return List.copyOf(warnings); }
         public void warning(String text) { warnings.add(text); }
         public void columns(List<String> names) {

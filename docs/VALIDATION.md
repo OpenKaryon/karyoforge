@@ -141,6 +141,28 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Log preview acceptance
+
+All 48 focused native preview checks passed without failures, errors or skips.
+Fourteen new log-reader checks cover line numbers and exact offsets, Unicode,
+blank lines and endings, clipped lines, BOM and empty files, raw Tail alignment
+across CRLF and UTF-8 boundaries, a 128 MiB prefix outside the selected window,
+changed snapshots, cancellation and strict validation of selected text.
+
+Four new native editor checks verify LOG/OUT/ERR registrations alongside Text,
+Tail-only controls, history reset, relative tail numbers, Reload, unsaved edits,
+new saved snapshots, Stop and disposal without late publication, source bytes,
+absence of source Documents and Undo contexts. The existing annotation, table,
+sequence and VCF reader/editor checks also pass. The immediately preceding
+annotation acceptance retains the configured 338-test broader regression.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `a1e1a0de1bf9`
+used portable ZIP SHA-256 `56026ac493725f947973125bf67eaba0037603794b70ca7d7c0df36cafca7413`. It verified ordinary log paging,
+explicit bounded Tail snapshots with relative numbers and metadata, Reload
+to byte zero, native Text and OUT/ERR previews, with source bytes unchanged.
+See [Logs and explicit tail snapshots](DATA_PREVIEWS.md#logs-and-explicit-tail-snapshots).
+
 ## Annotation preview acceptance
 
 The configured 338-test native regression passed without failures, errors or skips.
