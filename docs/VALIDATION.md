@@ -141,6 +141,68 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Indexed BCF acceptance
+
+All 271 focused native biology, preview and icon checks passed without failures,
+errors or skips. Twenty-five new checks cover binary CSI, bounded BCF headers
+and frames, actual owned BCF queries and three native editor scenarios. All
+132 backend checks also passed with a 32 MiB test heap; spawned decoders retain
+their 192 MiB heap cap and 30-second deadline.
+
+Independent bcftools 1.16 BCF 2.2 sources and CSI indexes cover signed/missing
+numeric values, mixed ploidy, phase, partial AD/PL, shared metadata names,
+alias collisions and sparse contig IDX values. Public production-class queries
+matched independent VCF output after normalizing numeric spelling and field
+order only. A distant locus read 51,066 physical bytes from a 2,753,085-byte
+source containing 40,000 preceding records. Long INFO/FORMAT fixtures verify
+4,096-value allocation bounds and UTF-8 prefixes; a 40-sample cohort retains
+its first 32 columns. Missing/stale/oversized/corrupt indexes, BGZF CRC/size
+errors, malformed frames, 128 MiB decode expansion, exact/additional record
+caps, cancellation and changed inputs fail without publishing partial results.
+
+Native editor checks verify passive binary opening, source Document/Undo
+isolation, no reference selector, real packaged-code classpaths and completed
+track ownership after stale, malformed and deleted CSI failures. Strict plugin
+and structure verification, 76 tool checks, lint, audit and standalone Windows
+headless startup passed.
+
+Windows VM run `02e9008b85ac` used portable ZIP SHA-256
+`3231c3a7bf0740b5d7d74022fab8803e3f5f7b8eaaf7ff940371ae1a0516e6d6` and GUI payload
+`47aff54755249b05c63c128ecab6cbc86d9b9cedd81e5afd7e3a83751f1f9dcf`. The native GUI queried four real BCF/CSI pairs,
+including an alternate CSI name, displayed nullable genotypes and cohort phase,
+preserved real metadata names and source/index bytes, queried contig IDX 29,
+and retained the completed track after index deletion. Four helper launches
+recorded the actual HTSJDK 6.0.0 runtime. See
+[Local indexed genome view](GENOME_VIEW.md).
+
+## Owned HTSJDK 6.0.0 runtime acceptance
+
+All 246 focused native biology, preview and icon checks passed without failures,
+errors or skips after the runtime update. A further 110 backend checks passed
+with a 32 MiB test heap, using the final public classes and the unmodified
+HTSJDK 6.0.0 JAR. Spawned workers retain their 192 MiB cap and 30-second deadline.
+The native scenarios cover BAM BAI/CSI and alternate indexes, CRAM 2.1/3.0/3.1,
+plain and BGZF references, existing indexed text/FASTA/VCF access, cancellation,
+malformed inputs, file ownership and passive editors.
+
+The original runtime, source JAR and POM were verified against their Maven
+Central SHA-512 values. The complete source archive is pinned to verified
+upstream commit `0d106fb9b3eb0ad3ddd689619922d60cdc056f35`, with SHA-256
+`1f2864604904271d6055544ce50164ccb0e2cd7865be5e1e315af24c1918322f`.
+Packaged runtime bytes, the full source outside the runtime classpath, original
+source notices and LGPL text were checked. The earlier runtime JAR and source
+archive are absent from the new plugin. Existing pure Java codec dependencies
+now appear explicitly in both BAM and CRAM worker classpaths.
+
+Strict plugin and structure verification, 76 tool checks, lint, audit and
+standalone Windows headless startup passed. Windows VM runs `23c991f31adf` and `1624c40aae5f` used
+portable ZIP SHA-256 `c40263451c9dbdf4e19b193e9a7b2525506c60665e1dbd60757462fe032fdebc` and GUI payload
+`1167700991a03cc0ec4744830bee84e05a46a6b0f5237d7a95e8ed538a6a7a62`. Both BAM and CRAM GUI scenarios passed on this
+artifact, including read/CIGAR details, plain/BGZF references, MD5/index failure
+handling, last-result ownership and unchanged source/index bytes. Actual helper
+logs confirmed the pinned HTSJDK and codec JARs in both scenarios. See
+[Local indexed genome view](GENOME_VIEW.md).
+
 ## Binary biological file identity acceptance
 
 All 246 focused native biology, preview and icon checks passed without

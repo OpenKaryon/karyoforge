@@ -57,52 +57,77 @@ final class TabixChunks {
                 }
                 if (references < 0 || references > 100_000) throw new IOException("Invalid TBI/CSI reference count.");
                 int wanted = wanted(names, references, region.contig());
-                var selected = new ArrayList<Chunk>();
-                if (wanted >= 0) {
-                    long coverage = 1L << (shift + 3 * depth);
-                    long start = region.start() - 1L, end = Math.min(region.end() - 1L, coverage - 1);
-                    for (int reference = 0; reference <= wanted; reference++) {
-                        cancellation.run();
-                        int bins = integer(input);
-                        if (bins < 0 || bins > 1_000_000) throw new IOException("Invalid TBI/CSI bin count.");
-                        for (int ordinal = 0; ordinal < bins; ordinal++) {
-                            cancellation.run();
-                            long bin = Integer.toUnsignedLong(integer(input));
-                            if (csi) number(input);
-                            int count = integer(input);
-                            if (count < 0 || count > 1_000_000) throw new IOException("Invalid TBI/CSI chunk count.");
-                            decoded.require(16L * count);
-                            boolean match = reference == wanted && start <= end && matches(bin, shift, depth, start, end);
-                            for (int chunk = 0; chunk < count; chunk++) {
-                                cancellation.run();
-                                long begin = number(input), finish = number(input);
-                                if (!match) continue;
-                                if (begin < 0 || finish < 0 || begin > finish) throw new IOException("The selected genomic chunk has unsupported or reversed virtual offsets.");
-                                if (begin == finish) continue;
-                                if (selected.size() == MAX_CHUNKS) throw new IOException("The selected genomic chunks exceed 16,384 entries.");
-                                selected.add(new Chunk(begin, finish));
-                            }
-                        }
-                        if (!csi) {
-                            int intervals = integer(input);
-                            if (intervals < 0 || intervals > 8_000_000) throw new IOException("Invalid TBI linear interval count.");
-                            skip(input, 8L * intervals, decoded, cancellation);
-                        }
-                    }
-                }
-                selected.sort(java.util.Comparator.comparingLong(Chunk::start));
-                var merged = new ArrayList<Chunk>();
-                for (var chunk : selected) {
-                    if (merged.isEmpty() || chunk.start() > merged.getLast().end()) merged.add(chunk);
-                    else {
-                        var previous = merged.removeLast();
-                        merged.add(new Chunk(previous.start(), Math.max(previous.end(), chunk.end())));
-                    }
-                }
+                var merged = chunks(input, decoded, csi, shift, depth, wanted, region, cancellation);
                 cancellation.run(); GenomeFiles.unchanged(path, before);
                 return new Selection(merged, csi ? "CSI" : "TBI", raw.consumed, decoded.consumed);
             }
         }
+    }
+    static Selection readBinaryCsi(Path path, int target, GenomeRegion region, Runnable cancellation) throws IOException {
+        cancellation.run();var before = GenomeFiles.snapshot(path);
+        if (before.size() > MAX_INDEX_BYTES) throw new IOException("The CSI index exceeds its 64 MiB file limit.");
+        try (var raw = new Budget(Files.newInputStream(path), before.size(), cancellation);
+             var buffered = new BufferedInputStream(raw, 32 * 1024)) {
+            buffered.mark(2);int first = buffered.read(), second = buffered.read();buffered.reset();
+            InputStream transport = first == 31 && second == 139 ? new GZIPInputStream(buffered, 32 * 1024) : buffered;
+            try (var decoded = new Budget(transport, -1, cancellation);var input = new DataInputStream(decoded)) {
+                if (!java.util.Arrays.equals(bytes(input, 4, decoded), new byte[]{'C','S','I',1})) throw new IOException("An existing binary CSI index is required.");
+                int shift = integer(input), depth = integer(input), auxiliary = integer(input);
+                if (shift < 0 || shift > 30 || depth < 0 || depth > 10 || shift + 3 * depth > 62 || auxiliary < 0 || auxiliary > MAX_NAMES)
+                    throw new IOException("Invalid binary CSI geometry or auxiliary metadata.");
+                bytes(input, auxiliary, decoded);int references = integer(input);
+                if (references < 0 || references > 100_000 || target < 0 || target >= references) throw new IOException("CSI reference count differs from the BCF dictionary.");
+                var selected = chunks(input, decoded, true, shift, depth, target, region, cancellation);
+                cancellation.run();GenomeFiles.unchanged(path, before);
+                return new Selection(selected, "CSI", raw.consumed, decoded.consumed);
+            }
+        }
+    }
+    private static List<Chunk> chunks(DataInputStream input, Budget decoded, boolean csi, int shift, int depth,
+                                      int wanted, GenomeRegion region, Runnable cancellation) throws IOException {
+        var selected = new ArrayList<Chunk>();
+        if (wanted >= 0) {
+            long coverage = 1L << (shift + 3 * depth);
+            long start = region.start() - 1L, end = Math.min(region.end() - 1L, coverage - 1);
+            for (int reference = 0; reference <= wanted; reference++) {
+                cancellation.run();
+                int bins = integer(input);
+                if (bins < 0 || bins > 1_000_000) throw new IOException("Invalid TBI/CSI bin count.");
+                for (int ordinal = 0; ordinal < bins; ordinal++) {
+                    cancellation.run();
+                    long bin = Integer.toUnsignedLong(integer(input));
+                    if (csi) number(input);
+                    int count = integer(input);
+                    if (count < 0 || count > 1_000_000) throw new IOException("Invalid TBI/CSI chunk count.");
+                    decoded.require(16L * count);
+                    boolean match = reference == wanted && start <= end && matches(bin, shift, depth, start, end);
+                    for (int chunk = 0; chunk < count; chunk++) {
+                        cancellation.run();
+                        long begin = number(input), finish = number(input);
+                        if (!match) continue;
+                        if (begin < 0 || finish < 0 || begin > finish) throw new IOException("The selected genomic chunk has unsupported or reversed virtual offsets.");
+                        if (begin == finish) continue;
+                        if (selected.size() == MAX_CHUNKS) throw new IOException("The selected genomic chunks exceed 16,384 entries.");
+                        selected.add(new Chunk(begin, finish));
+                    }
+                }
+                if (!csi) {
+                    int intervals = integer(input);
+                    if (intervals < 0 || intervals > 8_000_000) throw new IOException("Invalid TBI linear interval count.");
+                    skip(input, 8L * intervals, decoded, cancellation);
+                }
+            }
+        }
+        selected.sort(java.util.Comparator.comparingLong(Chunk::start));
+        var merged = new ArrayList<Chunk>();
+        for (var chunk : selected) {
+            if (merged.isEmpty() || chunk.start() > merged.getLast().end()) merged.add(chunk);
+            else {
+                var previous = merged.removeLast();
+                merged.add(new Chunk(previous.start(), Math.max(previous.end(), chunk.end())));
+            }
+        }
+        return merged;
     }
     private static int wanted(byte[] names, int references, String wanted) throws IOException {
         if (names.length == 0 && references == 0) return -1;

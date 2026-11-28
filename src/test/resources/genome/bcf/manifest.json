@@ -1,0 +1,29 @@
+{
+  "generator": "bcftools 1.16 (BCF 2.2 and CSI)",
+  "generatedSyntheticData": true,
+  "sha256": {
+    "variants.bcf": "abcd85ebfef280b1d52ddf2aca94d9f1d59ac9edea081b9119704b517faaa126",
+    "variants.bcf.csi": "2593c74ddfde472e4a4b8b358d183c5eb274bfbbb6454776c27d5503cd4ec4f5",
+    "cohort.bcf": "9b6a37faf410b3bfc3943050437510fc2afa5cd9c1ef62639d9d330336f39a01",
+    "cohort.bcf.csi": "26f16c06b1df30e13d4cac4aa51ced4d7b97ac4ff5d08c7c7e5406b6ee888a8b",
+    "dense.bcf": "0c59e15175655c061e64f00aef097cd685f17dff9d7af7a2ea3cda55d782f257",
+    "dense.bcf.csi": "2ae6d8af2b1ad9d187adffa20be52a35cded15c2d7271beb030a5d0147d58f07",
+    "distant.bcf": "d05e564aa0b8a006905455d0eebea6842b9c9c60eb58af071d01ab8ba49a1c44",
+    "distant.bcf.csi": "42beb767d50b8aa39ff3a6fd3493325918fffb3da9e7d8056ae801a395fa15f5",
+    "aliases.bcf": "4aa991b65e11f8ace6fc67b36cad015de733cbf31dc2c625f5eeadad5735fb64",
+    "aliases.bcf.csi": "c4b03aeb1781ccda1c7d10c0637db44ce16443d7449cd80da8958fa2e3a884c8",
+    "sparse.bcf": "0ac8906da42c8762f3357837eefd3c8ab23749a7a12a31b192038ae8c6d19673",
+    "sparse.bcf.csi": "4ecf8c191f69c67f2c4450aa49a8f0dbcd4c5e919397b55fdcdf1a5a85900594",
+    "long-info.bcf": "6ae79c18e0f7ccc6e43bbd6d170dfe83cc7207bec068128a6be6864354bb91d1",
+    "long-info.bcf.csi": "39b5b8d771396eb2ea3391c9ff660192b92ec264501245787f841f3b85cea33a",
+    "long-format.bcf": "93842197e895534fc158cdea310d40c95ace70b74f01fbbd9d1bbe3f16f5ff8e",
+    "long-format.bcf.csi": "1f9c23068b2ca36cc781541cbbc4212cf7ca34a19799fe975e215e787563d6d6",
+    "variants.expected.vcf": "e653a068d146a3a670bd6516c3d60d4b16fd81cdb612c0a20cef9adab6279e36",
+    "phased-missing.expected.vcf": "f24111229a1ffe89afe18f59f6bbab2e1a18bb1e0edc83bab3c0bdde77d8b5fe",
+    "deletion.expected.vcf": "4b7b2123323b17ba07856426ce1b5a3a82d908943781c86adadbcb50a693a5f2",
+    "cohort.expected.vcf": "cc4ddcf8310723e13f1ff473de7268323c1269ad9df36084a2222c472e7c4c06",
+    "distant.expected.vcf": "7754d1055838e322b06cb9a35d8c2f3bf0fa77b1c04046e12fbb66a7fce21710",
+    "aliases.expected.vcf": "69c3c7b38fc8583bbb755d7a0c35d6f6c9bb04dee049a6981edd8c802c8025a9",
+    "sparse.expected.vcf": "d78417dcc75036075281af4ed5ac64848d83eb905cf897da3ee9716c523fe664"
+  }
+}

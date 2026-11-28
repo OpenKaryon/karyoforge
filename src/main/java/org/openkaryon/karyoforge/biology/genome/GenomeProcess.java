@@ -50,8 +50,9 @@ final class GenomeProcess {
             arguments.add(reference.toString());
         } else if (reference != null) throw new IOException("An explicit FASTA reference is supported only for CRAM queries.");
         List<Class<?>> dependencies = switch (kind) {
-            case BAM, VCF_PLAIN -> List.of(htsjdk.samtools.SamReaderFactory.class);
-            case CRAM -> List.of(htsjdk.samtools.SamReaderFactory.class,
+            case BCF -> List.of(htsjdk.variant.bcf2.BCF2Codec.class);
+            case VCF_PLAIN -> List.of(htsjdk.samtools.SamReaderFactory.class);
+            case BAM, CRAM -> List.of(htsjdk.samtools.SamReaderFactory.class,
                     org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream.class,
                     org.apache.commons.io.IOUtils.class, org.apache.commons.lang3.ArrayUtils.class,
                     org.tukaani.xz.XZInputStream.class);

@@ -1,0 +1,2 @@
+chr1	200	target-snp	A	C	30	PASS	DP=12;AF=0.2;IV=-129,-128,-127,32767,32768;RV=0.2,.,-3.5;NOTE=literal%3Bvalue;FLAG	GT:DP:AD:GQ:PL:ST	0/1:12:10,2:45:0,10,20:first%3Avalue	1|1:5:0,5:.:20,10,0:second
+chr1	205	multi	A	C,G	.	PASS	DP=13;AF=0.1,0.2	GT:DP:AD:GQ:PL	1/2:13:8,2,3:60:0,10,20,30,40,50	1:5:.,5,.:.:9,.,1

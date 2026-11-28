@@ -44,13 +44,13 @@ repositories {
 }
 
 dependencies {
-    // BAM uses JDK inflation; CRAM adds only the pure Java BZIP2/XZ codec dependencies.
-    implementation("com.github.samtools:htsjdk:5.0.2") { isTransitive = false }
+    // Owned alignment decoders use JDK inflation and explicit pure Java codec dependencies.
+    implementation("com.github.samtools:htsjdk:6.0.0") { isTransitive = false }
     implementation("org.apache.commons:commons-compress:1.28.0") { isTransitive = false }
     implementation("commons-io:commons-io:2.22.0") { isTransitive = false }
     implementation("org.apache.commons:commons-lang3:3.22.0") { isTransitive = false }
     implementation("org.tukaani:xz:1.12") { isTransitive = false }
-    add(htsjdkSources.name, "org.openkaryon.thirdparty:htsjdk-source:eb031846ecfff60b15c1ebf9b80afc61b49896c3@zip")
+    add(htsjdkSources.name, "org.openkaryon.thirdparty:htsjdk-source:0d106fb9b3eb0ad3ddd689619922d60cdc056f35@zip")
     compileOnly("org.jetbrains:annotations:26.0.2")
     testImplementation("junit:junit:4.13.2")
     uiTestImplementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.20")
@@ -90,7 +90,7 @@ kotlin { jvmToolchain(21) }
 val stageHtsjdkLegal by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("legal/htsjdk"))
     from(layout.projectDirectory.dir("licenses/htsjdk"))
-    val expectedHtsjdkSource = "45ec8051ee6f53b8bfc01fa37d45f244d8a696bcee6d3386391eab59214f506a"
+    val expectedHtsjdkSource = "1f2864604904271d6055544ce50164ccb0e2cd7865be5e1e315af24c1918322f"
     inputs.property("htsjdkFullSourceSHA256", expectedHtsjdkSource)
     doFirst {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -107,7 +107,7 @@ val stageHtsjdkLegal by tasks.registering(Sync::class) {
         }
     }
     from(htsjdkSources) {
-        rename { "htsjdk-5.0.2-full-source.zip" }
+        rename { "htsjdk-6.0.0-full-source.zip" }
     }
  }
 

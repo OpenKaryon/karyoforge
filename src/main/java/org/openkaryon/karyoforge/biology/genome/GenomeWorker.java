@@ -20,6 +20,7 @@ public final class GenomeWorker {
             // This vendor option is confined to the owned decoder, before HTSJDK initialization.
             if (kind == GenomeSourceKind.BAM || kind == GenomeSourceKind.CRAM) System.setProperty("samjdk.use_libdeflate", "false");
             result = switch (kind) {
+                case BCF -> new BcfLocusReader().query(source, region, cancellation);
                 case BAM -> new BamLocusReader().query(source, region, cancellation);
                 case CRAM -> new CramLocusReader().query(source, region, Path.of(args[2]), cancellation);
                 case FASTA -> new FastaLocusReader().query(source, region, cancellation);

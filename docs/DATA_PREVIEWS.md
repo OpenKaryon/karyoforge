@@ -42,7 +42,9 @@ substantial I/O, with cooperative Stop and bounded retained memory.
 
 The additional [Genome view](GENOME_VIEW.md) provides explicit FAI/GZI
 queries for FASTA and TBI/CSI queries for BGZF VCF/BED/GFF/GTF, with native
-coordinate tracks. Record previews remain available without a genomic index.
+coordinate tracks. Plain VCF also uses existing Tribble IDX, BAM uses BAI/CSI,
+CRAM uses CRAI with a selected local FASTA reference, and BCF 2.2 uses CSI.
+Record previews remain available without a genomic index.
 
 ## FASTA sequences
 

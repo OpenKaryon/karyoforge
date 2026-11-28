@@ -1,38 +1,12 @@
-HTSJDK 5.0.2 original source copyright and license notices
-Source: https://github.com/samtools/htsjdk/tree/5.0.2
+HTSJDK 6.0.0 original source copyright and license notices
+Source: https://github.com/samtools/htsjdk/tree/6.0.0
 
-Files: htsjdk/samtools/AbstractBAMFileIndex.java, htsjdk/samtools/AbstractSAMHeaderRecord.java, htsjdk/samtools/AlignmentBlock.java, htsjdk/samtools/BAMFileConstants.java, htsjdk/samtools/BAMFileReader.java, htsjdk/samtools/BAMFileSpan.java, htsjdk/samtools/BAMFileWriter.java, htsjdk/samtools/BAMIndex.java, htsjdk/samtools/BAMRecord.java, htsjdk/samtools/BAMRecordCodec.java, htsjdk/samtools/Bin.java, htsjdk/samtools/BinList.java, htsjdk/samtools/BinaryCigarCodec.java, htsjdk/samtools/BinaryTagCodec.java, htsjdk/samtools/CachingBAMFileIndex.java, htsjdk/samtools/Cigar.java, htsjdk/samtools/CigarElement.java, htsjdk/samtools/CigarOperator.java, htsjdk/samtools/ComparableSamRecordIterator.java, htsjdk/samtools/DiskBasedBAMFileIndex.java, htsjdk/samtools/FileTruncatedException.java, htsjdk/samtools/LinearIndex.java, htsjdk/samtools/MergingSamRecordIterator.java, htsjdk/samtools/NotPrimarySkippingIterator.java, htsjdk/samtools/ReservedTagConstants.java, htsjdk/samtools/SAMBinaryTagAndUnsignedArrayValue.java, htsjdk/samtools/SAMBinaryTagAndValue.java, htsjdk/samtools/SAMException.java, htsjdk/samtools/SAMFileHeader.java, htsjdk/samtools/SAMFileSpan.java, htsjdk/samtools/SAMFileWriter.java, htsjdk/samtools/SAMFileWriterFactory.java, htsjdk/samtools/SAMFileWriterImpl.java, htsjdk/samtools/SAMFormatException.java, htsjdk/samtools/SAMProgramRecord.java, htsjdk/samtools/SAMReadGroupRecord.java, htsjdk/samtools/SAMRecord.java, htsjdk/samtools/SAMRecordComparator.java, htsjdk/samtools/SAMRecordCoordinateComparator.java, htsjdk/samtools/SAMRecordQueryNameComparator.java, htsjdk/samtools/SAMRecordSetBuilder.java, htsjdk/samtools/SAMSequenceDictionary.java, htsjdk/samtools/SAMSequenceRecord.java, htsjdk/samtools/SAMSortOrderChecker.java, htsjdk/samtools/SAMTag.java, htsjdk/samtools/SAMTagUtil.java, htsjdk/samtools/SAMTestUtil.java, htsjdk/samtools/SAMTextHeaderCodec.java, htsjdk/samtools/SAMTextReader.java, htsjdk/samtools/SAMTextWriter.java, htsjdk/samtools/SAMUtils.java, htsjdk/samtools/SAMValidationError.java, htsjdk/samtools/SQTagUtil.java, htsjdk/samtools/SamFileHeaderMerger.java, htsjdk/samtools/SamPairUtil.java, htsjdk/samtools/SecondaryAlignmentSkippingIterator.java, htsjdk/samtools/TextCigarCodec.java, htsjdk/samtools/TextTagCodec.java, htsjdk/samtools/example/ExampleSamUsage.java, htsjdk/samtools/fastq/BasicFastqWriter.java, htsjdk/samtools/fastq/FastqConstants.java, htsjdk/samtools/fastq/FastqReader.java, htsjdk/samtools/fastq/FastqRecord.java, htsjdk/samtools/filter/AggregateFilter.java, htsjdk/samtools/filter/AlignedFilter.java, htsjdk/samtools/filter/DuplicateReadFilter.java, htsjdk/samtools/filter/FailsVendorReadQualityFilter.java, htsjdk/samtools/filter/InvertFilter.java, htsjdk/samtools/filter/NotPrimaryAlignmentFilter.java, htsjdk/samtools/filter/ReadNameFilter.java, htsjdk/samtools/filter/SamRecordFilter.java, htsjdk/samtools/filter/SolexaNoiseFilter.java, htsjdk/samtools/filter/TagFilter.java, htsjdk/samtools/filter/WholeReadClippedFilter.java, htsjdk/samtools/liftover/Chain.java, htsjdk/samtools/liftover/LiftOver.java, htsjdk/samtools/metrics/Header.java, htsjdk/samtools/metrics/MetricBase.java, htsjdk/samtools/metrics/MetricsFile.java, htsjdk/samtools/metrics/StringHeader.java, htsjdk/samtools/metrics/VersionHeader.java, htsjdk/samtools/reference/AbstractFastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceIndex.java, htsjdk/samtools/reference/FastaSequenceIndexEntry.java, htsjdk/samtools/reference/IndexedFastaSequenceFile.java, htsjdk/samtools/reference/ReferenceSequence.java, htsjdk/samtools/reference/ReferenceSequenceFile.java, htsjdk/samtools/reference/ReferenceSequenceFileFactory.java, htsjdk/samtools/seekablestream/SeekableBufferedStream.java, htsjdk/samtools/util/AsciiWriter.java, htsjdk/samtools/util/BinaryCodec.java, htsjdk/samtools/util/BlockCompressedInputStream.java, htsjdk/samtools/util/BlockCompressedOutputStream.java, htsjdk/samtools/util/BlockCompressedStreamConstants.java, htsjdk/samtools/util/BlockGunzipper.java, htsjdk/samtools/util/BufferedLineReader.java, htsjdk/samtools/util/CloseableIterator.java, htsjdk/samtools/util/CloserUtil.java, htsjdk/samtools/util/CoordMath.java, htsjdk/samtools/util/FastLineReader.java, htsjdk/samtools/util/FastqQualityFormat.java, htsjdk/samtools/util/FileAppendStreamLRUCache.java, htsjdk/samtools/util/FormatUtil.java, htsjdk/samtools/util/Histogram.java, htsjdk/samtools/util/IOUtil.java, htsjdk/samtools/util/IntervalTree.java, htsjdk/samtools/util/IntervalTreeMap.java, htsjdk/samtools/util/Iso8601Date.java, htsjdk/samtools/util/LineReader.java, htsjdk/samtools/util/ListMap.java, htsjdk/samtools/util/Log.java, htsjdk/samtools/util/PeekIterator.java, htsjdk/samtools/util/PeekableIterator.java, htsjdk/samtools/util/ProcessExecutor.java, htsjdk/samtools/util/QualityUtil.java, htsjdk/samtools/util/ResourceLimitedMap.java, htsjdk/samtools/util/ResourceLimitedMapFunctor.java, htsjdk/samtools/util/RuntimeEOFException.java, htsjdk/samtools/util/RuntimeIOException.java, htsjdk/samtools/util/SequenceUtil.java, htsjdk/samtools/util/SolexaQualityConverter.java, htsjdk/samtools/util/SortingLongCollection.java, htsjdk/samtools/util/StopWatch.java, htsjdk/samtools/util/StringLineReader.java, htsjdk/samtools/util/StringUtil.java, htsjdk/utils/ValidationUtils.java
+Files: htsjdk/samtools/AbstractBAMFileIndex.java, htsjdk/samtools/AbstractSAMHeaderRecord.java, htsjdk/samtools/AlignmentBlock.java, htsjdk/samtools/BAMFileConstants.java, htsjdk/samtools/BAMFileReader.java, htsjdk/samtools/BAMFileSpan.java, htsjdk/samtools/BAMFileWriter.java, htsjdk/samtools/BAMIndex.java, htsjdk/samtools/BAMRecord.java, htsjdk/samtools/BAMRecordCodec.java, htsjdk/samtools/Bin.java, htsjdk/samtools/BinList.java, htsjdk/samtools/BinaryCigarCodec.java, htsjdk/samtools/BinaryTagCodec.java, htsjdk/samtools/Cigar.java, htsjdk/samtools/CigarElement.java, htsjdk/samtools/CigarOperator.java, htsjdk/samtools/ComparableSamRecordIterator.java, htsjdk/samtools/DiskBasedBAMFileIndex.java, htsjdk/samtools/FileTruncatedException.java, htsjdk/samtools/LinearIndex.java, htsjdk/samtools/MergingSamRecordIterator.java, htsjdk/samtools/ReservedTagConstants.java, htsjdk/samtools/SAMBinaryTagAndUnsignedArrayValue.java, htsjdk/samtools/SAMBinaryTagAndValue.java, htsjdk/samtools/SAMException.java, htsjdk/samtools/SAMFileHeader.java, htsjdk/samtools/SAMFileSpan.java, htsjdk/samtools/SAMFileWriter.java, htsjdk/samtools/SAMFileWriterFactory.java, htsjdk/samtools/SAMFileWriterImpl.java, htsjdk/samtools/SAMFormatException.java, htsjdk/samtools/SAMProgramRecord.java, htsjdk/samtools/SAMReadGroupRecord.java, htsjdk/samtools/SAMRecord.java, htsjdk/samtools/SAMRecordComparator.java, htsjdk/samtools/SAMRecordCoordinateComparator.java, htsjdk/samtools/SAMRecordQueryNameComparator.java, htsjdk/samtools/SAMRecordQueryNameNaturalComparator.java, htsjdk/samtools/SAMRecordSetBuilder.java, htsjdk/samtools/SAMSequenceDictionary.java, htsjdk/samtools/SAMSequenceRecord.java, htsjdk/samtools/SAMSortOrderChecker.java, htsjdk/samtools/SAMTag.java, htsjdk/samtools/SAMTagUtil.java, htsjdk/samtools/SAMTestUtil.java, htsjdk/samtools/SAMTextHeaderCodec.java, htsjdk/samtools/SAMTextReader.java, htsjdk/samtools/SAMTextWriter.java, htsjdk/samtools/SAMUtils.java, htsjdk/samtools/SAMValidationError.java, htsjdk/samtools/SQTagUtil.java, htsjdk/samtools/SamFileHeaderMerger.java, htsjdk/samtools/SamPairUtil.java, htsjdk/samtools/SecondaryAlignmentSkippingIterator.java, htsjdk/samtools/TextCigarCodec.java, htsjdk/samtools/TextTagCodec.java, htsjdk/samtools/example/ExampleSamUsage.java, htsjdk/samtools/fastq/BasicFastqWriter.java, htsjdk/samtools/fastq/FastqConstants.java, htsjdk/samtools/fastq/FastqReader.java, htsjdk/samtools/fastq/FastqRecord.java, htsjdk/samtools/filter/AggregateFilter.java, htsjdk/samtools/filter/AlignedFilter.java, htsjdk/samtools/filter/DuplicateReadFilter.java, htsjdk/samtools/filter/FailsVendorReadQualityFilter.java, htsjdk/samtools/filter/InvertFilter.java, htsjdk/samtools/filter/NotPrimaryAlignmentFilter.java, htsjdk/samtools/filter/ReadNameFilter.java, htsjdk/samtools/filter/SamRecordFilter.java, htsjdk/samtools/filter/SolexaNoiseFilter.java, htsjdk/samtools/filter/TagFilter.java, htsjdk/samtools/filter/WholeReadClippedFilter.java, htsjdk/samtools/liftover/Chain.java, htsjdk/samtools/liftover/LiftOver.java, htsjdk/samtools/metrics/Header.java, htsjdk/samtools/metrics/MetricBase.java, htsjdk/samtools/metrics/MetricsFile.java, htsjdk/samtools/metrics/StringHeader.java, htsjdk/samtools/metrics/VersionHeader.java, htsjdk/samtools/reference/AbstractFastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceFile.java, htsjdk/samtools/reference/FastaSequenceIndex.java, htsjdk/samtools/reference/FastaSequenceIndexEntry.java, htsjdk/samtools/reference/IndexedFastaSequenceFile.java, htsjdk/samtools/reference/ReferenceSequence.java, htsjdk/samtools/reference/ReferenceSequenceFile.java, htsjdk/samtools/reference/ReferenceSequenceFileFactory.java, htsjdk/samtools/seekablestream/SeekableBufferedStream.java, htsjdk/samtools/util/AsciiWriter.java, htsjdk/samtools/util/BinaryCodec.java, htsjdk/samtools/util/BlockCompressedInputStream.java, htsjdk/samtools/util/BlockCompressedOutputStream.java, htsjdk/samtools/util/BlockCompressedStreamConstants.java, htsjdk/samtools/util/BlockGunzipper.java, htsjdk/samtools/util/BufferedLineReader.java, htsjdk/samtools/util/CloseableIterator.java, htsjdk/samtools/util/CloserUtil.java, htsjdk/samtools/util/CoordMath.java, htsjdk/samtools/util/FastLineReader.java, htsjdk/samtools/util/FastqQualityFormat.java, htsjdk/samtools/util/FileAppendStreamLRUCache.java, htsjdk/samtools/util/FormatUtil.java, htsjdk/samtools/util/Histogram.java, htsjdk/samtools/util/IOUtil.java, htsjdk/samtools/util/IntervalTree.java, htsjdk/samtools/util/IntervalTreeMap.java, htsjdk/samtools/util/Iso8601Date.java, htsjdk/samtools/util/LineReader.java, htsjdk/samtools/util/ListMap.java, htsjdk/samtools/util/Log.java, htsjdk/samtools/util/PeekIterator.java, htsjdk/samtools/util/PeekableIterator.java, htsjdk/samtools/util/ProcessExecutor.java, htsjdk/samtools/util/QualityUtil.java, htsjdk/samtools/util/ResourceLimitedMap.java, htsjdk/samtools/util/ResourceLimitedMapFunctor.java, htsjdk/samtools/util/RuntimeEOFException.java, htsjdk/samtools/util/RuntimeIOException.java, htsjdk/samtools/util/SequenceUtil.java, htsjdk/samtools/util/SolexaQualityConverter.java, htsjdk/samtools/util/SortingLongCollection.java, htsjdk/samtools/util/StopWatch.java, htsjdk/samtools/util/StringLineReader.java, htsjdk/samtools/util/StringUtil.java, htsjdk/utils/ValidationUtils.java
 
 /*
  * The MIT License
  *
  * Copyright (c) 2009 The Broad Institute
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- */
-
-Files: htsjdk/samtools/BAMIndexContent.java, htsjdk/samtools/BAMIndexMetaData.java, htsjdk/samtools/BAMIndexWriter.java, htsjdk/samtools/BAMIndexer.java, htsjdk/samtools/BamIndexValidator.java, htsjdk/samtools/BinaryBAMIndexWriter.java, htsjdk/samtools/CoordinateSortedPairInfoMap.java, htsjdk/samtools/SAMFileSource.java, htsjdk/samtools/SAMRecordIterator.java, htsjdk/samtools/TextualBAMIndexWriter.java, htsjdk/samtools/filter/IntervalFilter.java, htsjdk/samtools/util/BlockCompressedFilePointerUtil.java, htsjdk/samtools/util/CigarUtil.java, htsjdk/samtools/util/CollectionUtil.java, htsjdk/samtools/util/Interval.java, htsjdk/samtools/util/IntervalListReferenceSequenceMask.java, htsjdk/samtools/util/IntervalUtil.java, htsjdk/samtools/util/Locus.java, htsjdk/samtools/util/LocusComparator.java, htsjdk/samtools/util/LocusImpl.java, htsjdk/samtools/util/Md5CalculatingInputStream.java, htsjdk/samtools/util/Md5CalculatingOutputStream.java, htsjdk/samtools/util/OverlapDetector.java, htsjdk/samtools/util/ReferenceSequenceMask.java, htsjdk/samtools/util/SamLocusIterator.java, htsjdk/samtools/util/SamRecordIntervalIteratorFactory.java, htsjdk/samtools/util/TestUtil.java, htsjdk/samtools/util/WholeGenomeReferenceSequenceMask.java
-
-/*
- * The MIT License
- *
- * Copyright (c) 2010 The Broad Institute
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -79,6 +53,32 @@ Files: htsjdk/samtools/BAMIndexMerger.java, htsjdk/samtools/BAMSBIIndexer.java, 
  * THE SOFTWARE.
  */
 
+Files: htsjdk/samtools/BAMIndexMetaData.java, htsjdk/samtools/BAMIndexer.java, htsjdk/samtools/BamIndexValidator.java, htsjdk/samtools/CoordinateSortedPairInfoMap.java, htsjdk/samtools/SAMFileSource.java, htsjdk/samtools/SAMRecordIterator.java, htsjdk/samtools/TextualBAMIndexWriter.java, htsjdk/samtools/filter/IntervalFilter.java, htsjdk/samtools/util/BlockCompressedFilePointerUtil.java, htsjdk/samtools/util/CigarUtil.java, htsjdk/samtools/util/CollectionUtil.java, htsjdk/samtools/util/Interval.java, htsjdk/samtools/util/IntervalListReferenceSequenceMask.java, htsjdk/samtools/util/IntervalUtil.java, htsjdk/samtools/util/Locus.java, htsjdk/samtools/util/LocusComparator.java, htsjdk/samtools/util/LocusImpl.java, htsjdk/samtools/util/Md5CalculatingInputStream.java, htsjdk/samtools/util/Md5CalculatingOutputStream.java, htsjdk/samtools/util/OverlapDetector.java, htsjdk/samtools/util/ReferenceSequenceMask.java, htsjdk/samtools/util/SamLocusIterator.java, htsjdk/samtools/util/SamRecordIntervalIteratorFactory.java, htsjdk/samtools/util/TestUtil.java, htsjdk/samtools/util/WholeGenomeReferenceSequenceMask.java, htsjdk/utils/ClassFinder.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2010 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
 Files: htsjdk/samtools/BAMStartingAtIteratorFilter.java, htsjdk/samtools/BAMStreamWriter.java, htsjdk/samtools/util/CodeUtil.java, htsjdk/samtools/util/FileExtensions.java, htsjdk/samtools/util/SamConstants.java, htsjdk/samtools/util/TerminatorlessBlockCompressedOutputStream.java
 
 /*
@@ -105,7 +105,7 @@ Files: htsjdk/samtools/BAMStartingAtIteratorFilter.java, htsjdk/samtools/BAMStre
  * THE SOFTWARE.
  */
 
-Files: htsjdk/samtools/BinningIndexBuilder.java, htsjdk/samtools/BinningIndexContent.java, htsjdk/samtools/DuplicateScoringStrategy.java, htsjdk/samtools/GenomicIndexUtil.java, htsjdk/samtools/util/DiskBackedQueue.java, htsjdk/samtools/util/IntervalList.java, htsjdk/samtools/util/IntervalListWriter.java, htsjdk/samtools/util/SamRecordTrackingBuffer.java, htsjdk/samtools/util/SamRecordWithOrdinal.java, htsjdk/tribble/index/MutableIndex.java, htsjdk/tribble/index/TribbleIndexCreator.java, htsjdk/tribble/index/tabix/AllRefsTabixIndexCreator.java, htsjdk/tribble/index/tabix/TabixFormat.java, htsjdk/tribble/index/tabix/TabixIndex.java, htsjdk/tribble/index/tabix/TabixIndexCreator.java, htsjdk/variant/utils/SAMSequenceDictionaryExtractor.java
+Files: htsjdk/samtools/BinningIndexBuilder.java, htsjdk/samtools/BinningIndexContent.java, htsjdk/samtools/DuplicateScoringStrategy.java, htsjdk/samtools/GenomicIndexUtil.java, htsjdk/samtools/util/DiskBackedQueue.java, htsjdk/samtools/util/IntervalList.java, htsjdk/samtools/util/IntervalListWriter.java, htsjdk/samtools/util/SamRecordTrackingBuffer.java, htsjdk/samtools/util/SamRecordWithOrdinal.java, htsjdk/tribble/index/MutableIndex.java, htsjdk/tribble/index/TribbleIndexCreator.java, htsjdk/tribble/index/tabix/AllRefsTabixIndexCreator.java, htsjdk/tribble/index/tabix/PendingFeature.java, htsjdk/tribble/index/tabix/TabixFormat.java, htsjdk/tribble/index/tabix/TabixIndex.java, htsjdk/tribble/index/tabix/TabixIndexCreator.java, htsjdk/variant/utils/SAMSequenceDictionaryExtractor.java
 
 /*
  * The MIT License
@@ -307,6 +307,32 @@ Files: htsjdk/samtools/SAMFlag.java
  * The above copyright notice and this permission notice shall be included in
  * all copies or substantial portions of the Software.
  *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+Files: htsjdk/samtools/SAMHeaderRecordComparator.java, htsjdk/samtools/util/ProgressLoggerInterface.java
+
+/**
+ * The MIT License
+ * <p/>
+ * Copyright (c) 2014 The Broad Institute
+ * <p/>
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * <p/>
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ * <p/>
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -707,7 +733,7 @@ Files: htsjdk/samtools/seekablestream/SeekableFTPStream.java, htsjdk/samtools/se
  * SHALL KNOW OF THE POSSIBILITY OF THE FOREGOING.
  */
 
-Files: htsjdk/samtools/seekablestream/SeekableFileStream.java, htsjdk/tribble/readers/AsciiLineReader.java, htsjdk/tribble/readers/PositionalBufferedStream.java
+Files: htsjdk/samtools/seekablestream/SeekableFileStream.java, htsjdk/tribble/readers/PositionalBufferedStream.java, htsjdk/tribble/readers/Utf8LineReader.java
 
 /*
  * Copyright (c) 2007-2009 by The Broad Institute, Inc. and the Massachusetts Institute of Technology.
@@ -752,6 +778,13 @@ Files: htsjdk/samtools/util/AsyncBlockCompressedInputStream.java, htsjdk/samtool
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
+
+Files: htsjdk/samtools/util/DateParser.java
+
+// DateParser.java
+// $Id: DateParser.java,v 1.3 2001/01/04 13:26:19 bmahe Exp $
+// (c) COPYRIGHT MIT, INRIA and Keio, 2000.
+
 
 Files: htsjdk/samtools/util/DateParser.java
 
@@ -961,6 +994,32 @@ Files: htsjdk/samtools/util/RuntimeScriptException.java
  * THE SOFTWARE.
  */
 
+Files: htsjdk/samtools/util/SamLineReader.java
+
+/*
+ * The MIT License
+ *
+ * Copyright (c) 2026 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
 Files: htsjdk/samtools/util/TrimmingUtil.java
 
 /*
@@ -1099,6 +1158,32 @@ Files: htsjdk/tribble/IntervalList/IntervalListCodec.java
  * OTHER DEALINGS IN THE SOFTWARE.
  */
 
+Files: htsjdk/tribble/MutableFeature.java
+
+/*
+ * Copyright (c) 2020, The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
 Files: htsjdk/tribble/NameAwareCodec.java, htsjdk/tribble/example/IndexToTable.java, htsjdk/tribble/example/ProfileIndexReading.java, htsjdk/tribble/index/DynamicIndexCreator.java
 
 /*
@@ -1151,6 +1236,32 @@ Files: htsjdk/tribble/NamedFeature.java
  * THE SOFTWARE.
  */
 
+Files: htsjdk/tribble/SimpleFeature.java
+
+/*
+ * Copyright (c) 2012, The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
 Files: htsjdk/tribble/util/popgen/HardyWeinbergCalculation.java
 
 /*
@@ -1176,6 +1287,69 @@ Files: htsjdk/tribble/util/popgen/HardyWeinbergCalculation.java
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
  * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/tribble/util/popgen/HardyWeinbergCalculation.java
+
+/**
+ * The Broad Institute
+ * SOFTWARE COPYRIGHT NOTICE AGREEMENT
+ * This software and its documentation are copyright 2004 by the
+ * Broad Institute/Massachusetts Institute of Technology. All rights are reserved.
+ *
+ * This software is supplied without any warranty or guaranteed support whatsoever. Neither
+ * the Broad Institute nor MIT can be responsible for its use, misuse, or functionality.
+ */
+
+Files: htsjdk/variant/bcf2/BCFDictionary.java
+
+/*
+ * Copyright (c) 2026 The Broad Institute
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+Files: htsjdk/variant/utils/BinomialCoefficientUtil.java
+
+/**
+ * A modified version of the Apache Math implementation of binomial
+ * coefficient calculation
+ * Derived from code within the CombinatoricsUtils and FastMath classes
+ * within Commons Math3 (https://commons.apache.org/proper/commons-math/)
+ *
+ * Included here for use in Genotype Likelihoods calculation, instead
+ * of adding Commons Math3 as a dependency
+ *
+ * Commons Math3 is licensed using the Apache License 2.0
+ * Full text of this license can be found here:
+ * https://www.apache.org/licenses/LICENSE-2.0.txt
+ *
+ * This product includes software developed at
+ * The Apache Software Foundation (http://www.apache.org/).
+ *
+ * This product includes software developed for Orekit by
+ * CS Systèmes d'Information (http://www.c-s.fr/)
+ * Copyright 2010-2012 CS Systèmes d'Information
+ *
  */
 
 Files: htsjdk/variant/variantcontext/StructuralVariantType.java

@@ -92,6 +92,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
         status.setRows(reference == null ? 3 : 5); panel.add(new JBScrollPane(status), BorderLayout.SOUTH);
         String required = switch (GenomeSourceKind.detect(file.getName())) {
             case FASTA -> "An existing .fai index is required; BGZF sources also need .gzi.";
+            case BCF -> "An existing .csi index is required for BGZF BCF 2.2.";
             case BAM -> "An existing .bai or .csi BAM index is required.";
             case VCF_PLAIN -> "An existing .idx index is required for plain VCF.";
             case CRAM -> "An existing .crai index and an explicitly selected local FASTA reference are required.";

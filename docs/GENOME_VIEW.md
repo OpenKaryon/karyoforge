@@ -1,7 +1,7 @@
 # Local indexed genome view
 
 Local FASTA and BGZF-compressed VCF, BED, GFF/GFF3 and GTF files offer an
-additional **Genome** tab alongside **Preview**. Local BAM and CRAM files open the native
+additional **Genome** tab alongside **Preview**. Local BAM, CRAM and BCF files open the native
 Genome editor. Uncompressed FASTA also retains its ordinary **Text** editor.
 Opening or selecting Genome performs no
 query, source scan, helper startup, index generation or download. Prepare a
@@ -112,7 +112,7 @@ CIGAR text retains at most 1,024 UTF-8 bytes and names 256 bytes. A 2,001st
 overlapping record marks the 2,000-item result limited. Missing or changed
 indexes and decode errors leave the last completed track available.
 
-HTSJDK 5.0.2 runs only in the owned query worker, with strict validation,
+HTSJDK 6.0.0 runs only in the owned query worker, with strict validation,
 asynchronous I/O disabled and explicit local seekable source/index streams.
 The BAM source has a cumulative 128 MiB physical-read budget; its selected
 index has a cumulative 64 MiB physical-read budget and a 64 MiB file limit.
@@ -157,11 +157,11 @@ Source, CRAI, reference and reference-index identities are checked across the
 query, and reference identity is also checked between windows and on close.
 Data/index counters include the reference and its indexes.
 
-HTSJDK 5.0.2 supplies CRAM decoding. Regression data covers CRAM 2.1, 3.0 and
+HTSJDK 6.0.0 supplies CRAM decoding. Regression data covers CRAM 2.1, 3.0 and
 3.1, including GZIP, BZIP2, LZMA and NAME_TOKENISER blocks. Pure Java BZIP2/XZ
 support uses pinned Apache Commons Compress 1.28.0, Commons IO 2.22.0,
 Commons Lang 3.22.0 and XZ for Java 1.12. These dependencies are added only to
-the CRAM helper's explicit classpath. Their unmodified notices are retained
+the owned alignment helpers' explicit classpaths. Their unmodified notices are retained
 in the runtime JARs; XZ's original 0BSD `COPYING` ships under `licenses/xz`.
 See [XZ for Java](https://tukaani.org/xz/java.html) and the repository `NOTICE`.
 
@@ -214,3 +214,56 @@ per record and names 256 bytes; one additional overlap marks the 2,000-record
 cap. Empty index selections read no source bytes. Source and index identity
 are checked before publishing results. Unsaved Text edits must be saved first;
 query failures preserve the last completed track and its locus.
+
+## Owned alignment runtime
+
+The unmodified HTSJDK 6.0.0 release runs in the existing owned Java boundary.
+Both BAM and CRAM helpers explicitly include the existing pure Java Commons
+Compress, IO, Lang and XZ dependencies; no optional native inflater is bundled
+or selected. The classpath is assembled from the actual packaged code sources,
+without changing IDE-wide stream factories or Java options. Heap, deadlines,
+cancellation, explicit indexes/references and cumulative local I/O limits remain
+as documented above. Original source notices and the checksum-pinned complete
+release source ship under `licenses/htsjdk`, outside the runtime classpath.
+
+## Indexed BCF variants
+
+Local `.bcf` files, including uppercase names, use BGZF BCF 2.2 and an existing
+CSI index. `variants.bcf.csi` is preferred to `variants.csi`. A missing, stale,
+malformed or oversized preferred index fails without rebuilding, scanning the
+source sequentially or switching past it. Legacy BCF versions require explicit
+conversion with existing tools. Ordinary gzip and `.bcf.gz` are not supported.
+
+Query locus uses the BCF contig dictionary, including sparse IDX identifiers,
+and merges overlapping or adjacent CSI chunks. The canvas displays each
+overlapping variant's 1-based span and identifier. Details are VCF-style output
+from the pinned HTSJDK 6.0.0 codec and encoder. Numeric spelling and field order
+may differ from another VCF encoder. Missing values, vector ends, allele
+indexes, mixed ploidy and phase are retained; the frame's reference span also
+preserves symbolic deletion overlaps. Unknown contigs are reported.
+
+The header is bounded to 2 MiB and each complete record to 16 MiB before
+semantic decoding. CSI has independent 64 MiB physical/decoded limits and
+at most 16,384 selected chunks. Source reads and selected decoded records each
+have a cumulative 128 MiB budget across seeks. At most 2,000 overlaps are
+returned; one additional overlap marks the result limited. Record names retain
+256 UTF-8 bytes and details 4 KiB, clipped at complete UTF-8 boundaries.
+
+Genotype previews retain the first 32 samples in original header order. Each
+INFO/FORMAT vector or string retains at most 4,096 elements or UTF-8 bytes
+before the vendor allocates semantic values; complete allele strings remain
+inside the record bound. Status reports the original sample count, selected
+sample names and whether record values were shortened. These are bounded
+previews, not complete cohort exports or annotation interpretation.
+
+The vendor's reserved AD/PL integer setters discard partial missing vectors.
+A memory-only header adapter gives those dictionary names collision-free
+generic aliases and restores only FILTER/INFO/FORMAT keys when rendering.
+Literal values and real source field names remain intact. Numeric dictionary
+indexes are preserved, including names shared between metadata categories.
+Neither source files nor the packaged vendor JAR are modified.
+
+BCF uses the existing 192 MiB owned worker, 30-second deadline and cooperative
+cancellation. The editor opens passively, has no reference selector and creates
+no source Document or Undo operation. Source/index identity changes invalidate
+the result; failed queries preserve the last completed track and its details.
