@@ -36,6 +36,9 @@ line endings. Errors identify source/decoded positions as appropriate. A loaded
 page remains available if the next read fails. Complete records may require
 substantial I/O, with cooperative Stop and bounded retained memory.
 
+For indexed plain or BGZF FASTA loci, the additional [Genome view](GENOME_VIEW.md)
+provides explicit FAI queries and native coordinate tracks.
+
 ## FASTA sequences
 
 FASTA previews open local .fa, .fasta, .fna, .faa and .fas files, including

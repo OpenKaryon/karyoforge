@@ -141,6 +141,55 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Indexed BGZF FASTA acceptance
+
+All 155 focused native genome and preview checks passed without failures,
+errors or skips. Sixteen new reader/index checks cover streamed GZI counts,
+little-endian offsets, ordering, bounds, stale/changed indexes, buffer crossings,
+missing mappings, direct seeks past a sparse invalid prefix, BGZF cross-block
+loci and LF/CRLF/CR geometry. They also cover sequence clipping, damaged members,
+raw-byte budgets, cancellation, rejection of ordinary gzip and actual execution
+in the owned Java worker. The 45 independent parser/process/canvas checks
+passed with a 32 MiB test heap.
+
+Two additional native editor checks verify registered BGZF Genome/Preview
+coexistence, no source Document or Undo context, compressed index-set queries,
+retained completed tracks after index deletion, and visible ordinary-gzip
+rejection without sequential fallback or implicit index creation. The existing
+137 genome and preview checks passed with the shared decoder changes.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `ca9c3c324acb`
+used portable ZIP SHA-256 `dc725b0eb7bfbf1623c5c7360eca45b74a97a3cf5a1ea56d46e8e2f68fe3bb97`. Both plain and BGZF FASTA GUI scenarios
+verified explicit indexed queries, selected sequence details and both zoom
+directions. The BGZF case crossed blocks, rejected stale GZI while retaining
+the last track, preserved the separate record preview and left source/index
+bytes unchanged. See [Indexed FASTA genome view](GENOME_VIEW.md).
+
+## Indexed FASTA genome acceptance
+
+All 137 focused native genome and preview checks passed without failures,
+errors or skips. The 33 new checks cover direct FAI seeks, LF/CRLF/CR wrapping,
+malformed/stale/changed indexes, sparse-source offsets, 1,000,000-base queries,
+bounded wire decoding, explicit classpath resolution, actual Java heap/options,
+ambient-option removal, worker limits, queue cancellation, deadlines and owned
+process cleanup. After qualifying two test-only Java properties with the full
+public plugin namespace, the eight process checks passed again. The 29
+independent parser/process/canvas checks also passed
+with a 32 MiB test heap. The retained FASTA sequence detail is limited to 4 KiB.
+
+Four native editor checks verify Genome alongside Preview/Text, no helper or
+Document on open, explicit actual-runtime queries, missing/stale indexes,
+unsaved Text guards, retained completed tracks and blocked late publication
+after replacement, Stop and disposal. Existing preview checks also passed.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `a3d3efebdea7`
+used portable ZIP SHA-256 `3a296f62671058652251f9588df790a2e2cfd7ee94d0fd7bfba98c6866e60d77`. Its GUI scenario verified the native
+FASTA ruler/track, selected sequence details, explicit queries, both zoom
+directions, stale-index rejection with retained tracks, available Preview/Text
+and unchanged source/index bytes. See [Indexed FASTA genome view](GENOME_VIEW.md).
+
 ## Literal table and VCF preview acceptance
 
 All 104 focused native preview checks passed without failures, errors or skips.

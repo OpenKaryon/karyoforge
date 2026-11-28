@@ -15,6 +15,7 @@ import java.util.zip.Inflater;
 final class BgzfInput extends InputStream {
     private final FileChannel channel;
     private final Runnable cancellation;
+    private final long maxRawBytes;
     private byte[] decoded = new byte[0];
     private int index;
     private long block, nextBlock, bytesRead;
@@ -42,6 +43,12 @@ final class BgzfInput extends InputStream {
     }
 
     BgzfInput(Path path, long virtualOffset, Runnable cancellation) throws IOException {
+        this(path, virtualOffset, cancellation, Long.MAX_VALUE);
+    }
+
+    BgzfInput(Path path, long virtualOffset, Runnable cancellation, long maxRawBytes) throws IOException {
+        if (maxRawBytes < 1) throw new IllegalArgumentException("A positive BGZF read budget is required.");
+        this.maxRawBytes = maxRawBytes;
         this.cancellation = cancellation;
         channel = FileChannel.open(path, StandardOpenOption.READ);
         try {
@@ -143,6 +150,7 @@ final class BgzfInput extends InputStream {
     }
 
     private void fully(byte[] bytes) throws IOException {
+        if (bytes.length > maxRawBytes - bytesRead) throw new IOException("The indexed BGZF source reached its raw-byte read budget.");
         var buffer = ByteBuffer.wrap(bytes);
         while (buffer.hasRemaining()) {
             cancellation.run();
