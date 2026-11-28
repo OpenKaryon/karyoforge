@@ -3,7 +3,6 @@ package org.openkaryon.karyoforge.biology.preview;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.openkaryon.karyoforge.data.preview.PreviewReader;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,7 +30,7 @@ public final class FastaPreviewReaderTest {
         var file = Files.writeString(files.newFile("broken.fa").toPath(), "> \nACGT\n");
         var reader = new FastaPreviewReader();
         assertTrue(reader.read(file, null, () -> {}).rows().getFirst().warnings().toString().contains("no identifier"));
-        Files.writeString(file, ">" + "x".repeat(PreviewReader.MAX_FIELD_BYTES + 1) + "\nACGT\n");
+        Files.writeString(file, ">" + "x".repeat(30_000) + "\nACGT\n");
         var row = reader.read(file, null, () -> {}).rows().getFirst();
         assertEquals(4095, row.values().getFirst().length());
         assertTrue(row.warnings().toString().contains("Long definition"));

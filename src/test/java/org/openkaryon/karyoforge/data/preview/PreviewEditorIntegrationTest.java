@@ -234,6 +234,66 @@ public final class PreviewEditorIntegrationTest extends FileEditorManagerTestCas
         } finally { Disposer.dispose(preview); }
     }
 
+    public void testTabularLongFieldsAndLiteralQuoteWarningsStayReadOnly() throws Exception {
+        String source = "id,value\n0001,a\"b" + "x".repeat(40000) + "\n";
+        var file = myFixture.getTempDirFixture().createFile("clipped.csv", source);
+        var preview = (PreviewEditor) new DelimitedPreviewProvider().createEditor(getProject(), file);
+        try {
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("Clipped values remain literal and visible", () -> table.getRowCount() == 1, 20);
+            assertEquals("0001", table.getValueAt(0, 0));
+            assertEquals(4096, table.getValueAt(0, 1).toString().length());
+            assertTrue(table.getValueAt(0, 1).toString().startsWith("a\"b"));
+            var details = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview record details".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(details.getText().contains("4 KiB"));
+            assertTrue(details.getText().contains("unquoted CSV"));
+            assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+            assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(preview));
+            assertEquals(source, Files.readString(file.toNioPath()));
+        } finally { Disposer.dispose(preview); }
+    }
+
+    public void testClippedTableHeadingsHaveWarningsOnEveryPage() throws Exception {
+        String source = "h".repeat(5000) + ",other\n" + "01,value\n".repeat(201);
+        var file = myFixture.getTempDirFixture().createFile("headers.csv", source);
+        var preview = (PreviewEditor) new DelimitedPreviewProvider().createEditor(getProject(), file);
+        try {
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("The header warning accompanies the first page", () -> table.getRowCount() == 200, 20);
+            assertEquals(4096, table.getColumnName(0).length());
+            assertTrue(status(preview).contains("4 KiB"));
+            button(preview, "Next page").doClick(0);
+            PlatformTestUtil.waitWithEventsDispatching("The saved header warning accompanies Next", () -> table.getRowCount() == 1, 20);
+            assertTrue(status(preview).contains("4 KiB"));
+            button(preview, "Previous page").doClick(0);
+            PlatformTestUtil.waitWithEventsDispatching("Previous restores the same bounded heading", () -> table.getRowCount() == 200, 20);
+            assertTrue(status(preview).contains("4 KiB"));
+        } finally { Disposer.dispose(preview); }
+    }
+
+    public void testMalformedVcfRowsRetainValuesAndNativeWarnings() throws Exception {
+        String source = "chr1\tzero\n";
+        var file = myFixture.getTempDirFixture().createFile("malformed.vcf", source);
+        var preview = (PreviewEditor) new BiologyPreviewProvider().createEditor(getProject(), file);
+        try {
+            preview.selectNotify();
+            var table = (JTable) preview.getPreferredFocusedComponent();
+            PlatformTestUtil.waitWithEventsDispatching("The malformed VCF row remains inspectable", () -> table.getRowCount() == 1, 20);
+            assertEquals("zero", table.getValueAt(0, 1));
+            assertTrue(status(preview).contains("no #CHROM"));
+            var details = find(preview.getComponent(), javax.swing.JTextArea.class)
+                    .filter(area -> "Preview record details".equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
+            assertTrue(details.getText().contains("at least 8"));
+            assertTrue(details.getText().contains("positive integer"));
+            assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+            assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(preview));
+            assertEquals(source, Files.readString(file.toNioPath()));
+        } finally { Disposer.dispose(preview); }
+    }
+
     private static JButton button(PreviewEditor editor, String name) {
         return find(editor.getComponent(), JButton.class).filter(button -> name.equals(button.getText())).findFirst().orElseThrow();
     }

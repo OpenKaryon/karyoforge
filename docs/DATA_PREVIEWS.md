@@ -17,14 +17,24 @@ row to see its values and the original byte offset.
 **Reload preview** after a saved edit or external file change. When the native
 editor has unsaved changes, save them before reading the preview.
 
-Each page holds up to 200 records. A CSV/TSV or VCF field is limited to 16 KiB, a record
-to 128 KiB, and a record to 256 columns. A page can end early to bound its
-retained text, and selected-row details are clipped at 32 Ki UTF-16 code units.
-The status identifies an early page boundary when more source data remains.
-Oversized or malformed CSV/TSV and VCF input produces a message with its source
-byte offset.
-The reader accepts UTF-8, including an optional byte order mark, with LF, CRLF or
-CR line endings. A previously loaded page stays visible if the next read fails.
+Each page holds up to 200 records and 256 displayed columns. A table or VCF
+field retains at most a complete 4 KiB UTF-8 prefix while its full source value
+is consumed. Long fields and omitted columns have explicit row warnings, with
+the complete field count when a row is too wide. Header clipping warnings stay
+with that immutable header snapshot on every page. A page can end early to bound
+its retained text and source scan between records; selected-row details are
+clipped at 32 Ki UTF-16 code units.
+
+CSV quoted fields preserve embedded newlines and doubled quotes. A quote inside
+an unquoted field or characters after a closing quote remain literal with visible
+warnings. Empty physical data lines are skipped without shifting actual record
+offsets; a quoted empty value remains a record. Values such as 0001, NA and null
+stay strings. Unclosed quoted fields, invalid UTF-8 and NUL remain errors.
+
+The reader accepts UTF-8 with an optional byte order mark and LF, CRLF or CR
+line endings. Errors identify source/decoded positions as appropriate. A loaded
+page remains available if the next read fails. Complete records may require
+substantial I/O, with cooperative Stop and bounded retained memory.
 
 ## FASTA sequences
 
@@ -66,15 +76,23 @@ do not claim to limit aggregate record I/O or total JVM process RSS.
 
 ## VCF variants
 
-Open a local .vcf file to see the original columns and record values. Each row
-keeps POS as written and retains INFO, FORMAT and sample strings. The
-**Metadata / headers** control shows the original double-hash lines. The pane
-retains up to 256 lines and 64 Ki UTF-16 code units, and points to Text when
-further lines are available there.
+VCF previews retain original POS, INFO, FORMAT and sample strings without numeric
+conversion, percent decoding or biological inference. Metadata and column
+declarations are literal. Comments and repeated declarations encountered between
+records update only the current snapshot; Previous does not inherit later headers.
 
-The preview checks the column header, field counts and the shape of POS and
-reports the location of a malformed row. Use Text to inspect or edit the full
-file.
+**Metadata / headers** shows retained comments and declarations, bounded to
+256 entries and 64 Ki UTF-16 code units, with at most a complete 4 KiB UTF-8
+prefix per line. Further metadata remains in the source, and omitted metadata
+does not prevent reading a later column declaration.
+
+Missing #CHROM declarations use standard fallback headings with an explicit
+warning. Nonstandard column/sample declarations, short or ragged rows and a
+nonpositive/noninteger POS have visible warnings while preserving source values.
+Large INFO/sample values and columns beyond the displayed bound are clipped
+with warnings after their complete source records are scanned. This record
+viewer helps inspect questionable files; it is not a VCF validator. Use Text
+to inspect or edit the complete file.
 
 
 ## Genomic feature annotations

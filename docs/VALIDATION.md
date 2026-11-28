@@ -141,6 +141,27 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Literal table and VCF preview acceptance
+
+All 104 focused native preview checks passed without failures, errors or skips.
+Fifteen new parser checks cover long UTF-8 fields, wide rows and sample headings,
+exact following offsets, literal questionable quotes, quoted empty values,
+header-warning snapshots, missing/ragged VCF declarations and rows, original
+POS/INFO/sample strings, strict validation beyond retained prefixes and cancellation.
+
+Three new native editor checks verify visible clipped-field/quote warnings,
+header warnings across Next/Previous, and inspectable malformed VCF values
+without source Documents or Undo contexts. Existing sequence, annotation, log
+and compressed-reader/editor checks also pass. Complete source values are
+consumed with bounded prefixes; warnings distinguish retained text from source.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `c6462ae47e5c`
+used portable ZIP SHA-256 `34675a756b227dce265112f4e5778430f5029c3e4c23ab7939a7e3052682f3e0`. The two GUI scenarios verified CSV/TSV
+paging and native Text, long fields and literal quote warnings, VCF sample
+strings and headers, missing-heading/invalid-row warnings and unchanged sources.
+See [Local data previews](DATA_PREVIEWS.md) and [VCF variants](DATA_PREVIEWS.md#vcf-variants).
+
 ## Complete sequence preview acceptance
 
 All 86 focused native preview checks passed without failures, errors or skips.

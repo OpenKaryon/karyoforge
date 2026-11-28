@@ -44,14 +44,16 @@ public final class DelimitedPreviewReaderTest {
         assertNull(table.next());
     }
 
-    @Test public void malformedTextAndOversizedFieldsFailWithAByteOffset() throws Exception {
+    @Test public void malformedTextFailsAndLongFieldsRetainBoundedPrefixes() throws Exception {
         var reader = new DelimitedPreviewReader(true);
         var file = write("broken.csv", "header\n\"unclosed\n");
         assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, NOT_CANCELLED)).getMessage().contains("Unclosed quoted CSV field"));
         Files.write(file, new byte[]{'x', '\n', (byte) 0xe0, (byte) 0x80});
         assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, NOT_CANCELLED)).getMessage().contains("Invalid UTF-8"));
-        Files.writeString(file, "header\n" + "x".repeat(PreviewReader.MAX_FIELD_BYTES + 1));
-        assertTrue(assertThrows(IOException.class, () -> reader.read(file, null, NOT_CANCELLED)).getMessage().contains("16 KiB preview limit"));
+        Files.writeString(file, "header\n" + "x".repeat(262_144));
+        var row = reader.read(file, null, NOT_CANCELLED).rows().getFirst();
+        assertEquals("x".repeat(4096), row.values().getFirst());
+        assertTrue(row.warnings().toString().contains("4 KiB"));
     }
 
     @Test public void boundedReadCanBeCancelledAndRejectsACursorFromOldFileContents() throws Exception {

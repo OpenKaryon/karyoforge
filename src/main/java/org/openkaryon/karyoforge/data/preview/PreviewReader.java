@@ -13,8 +13,6 @@ import java.util.List;
 public abstract class PreviewReader {
     public static final int MAX_ROWS = 200;
     public static final int MAX_COLUMNS = 256;
-    public static final int MAX_FIELD_BYTES = 16 * 1024;
-    public static final int MAX_RECORD_BYTES = 128 * 1024;
     private static final int PAGE_CHAR_TARGET = 768 * 1024;
     private static final long PAGE_BYTE_TARGET = 2L * 1024 * 1024;
 
@@ -95,16 +93,26 @@ public abstract class PreviewReader {
         private List<String> columns;
         private final ArrayList<String> metadata;
         private final LinkedHashSet<String> warnings = new LinkedHashSet<>();
+        private final LinkedHashSet<String> headerWarnings;
         private int metadataChars;
         private long number;
         ReadContext(Header header) {
             columns = header.columns();
+            headerWarnings = new LinkedHashSet<>(header.warnings());
             metadata = new ArrayList<>(header.metadata());
             metadataChars = metadata.stream().mapToInt(String::length).sum();
         }
-        public Header header() { return new Header(columns, metadata); }
+        public Header header() { return new Header(columns, metadata, List.copyOf(headerWarnings)); }
         public long number() { return number; }
-        public List<String> warnings() { return List.copyOf(warnings); }
+        public List<String> warnings() {
+            var all = new LinkedHashSet<>(headerWarnings);
+            all.addAll(warnings);
+            return List.copyOf(all);
+        }
+        public void headerWarnings(List<String> texts) {
+            headerWarnings.clear();
+            headerWarnings.addAll(texts);
+        }
         public void warning(String text) { warnings.add(text); }
         public void columns(List<String> names) {
             if (names.size() > MAX_COLUMNS) throw new IllegalArgumentException("Preview column limit exceeded.");
@@ -125,9 +133,10 @@ public abstract class PreviewReader {
         public ReadRecord { values = List.copyOf(values); warnings = List.copyOf(warnings); }
     }
     public record Stamp(long size, FileTime modified, FileTime created, Object key) {}
-    public record Header(List<String> columns, List<String> metadata) {
+    public record Header(List<String> columns, List<String> metadata, List<String> warnings) {
+        public Header(List<String> columns, List<String> metadata) { this(columns, metadata, List.of()); }
         public Header(List<String> columns) { this(columns, List.of()); }
-        public Header { columns = List.copyOf(columns); metadata = List.copyOf(metadata); }
+        public Header { columns = List.copyOf(columns); metadata = List.copyOf(metadata); warnings = List.copyOf(warnings); }
     }
     public record Cursor(long offset, long number, Header header, Stamp stamp, long virtualOffset) {
         public Cursor(long offset, long number, Header header, Stamp stamp) { this(offset, number, header, stamp, -1); }

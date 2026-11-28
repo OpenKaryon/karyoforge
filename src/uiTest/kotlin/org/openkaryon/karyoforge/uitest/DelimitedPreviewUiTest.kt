@@ -19,10 +19,13 @@ class DelimitedPreviewUiTest {
         val project = VmIde.project("delimited preview")
         val csv = project.resolve("table.csv")
         val tsv = project.resolve("table.tsv")
+        val clipped = project.resolve("clipped.csv")
+        val clippedSource = "id,value\n0001,a\"b" + "x".repeat(40000) + "\n"
         val csvSource = "name,count\r\n" + (1..205).joinToString("") { "\"item,$it\",001\r\n" }
         val tsvSource = "key\tvalue\nsample\t\"literal\"\n"
         csv.writeText(csvSource)
         tsv.writeText(tsvSource)
+        clipped.writeText(clippedSource)
         VmIde.context("delimited-preview", project).runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde {
             waitForPythonIndexing(10.minutes)
             openOwnedFile(csv)
@@ -45,9 +48,19 @@ class DelimitedPreviewUiTest {
                 x { contains(byVisibleText("TSV records 1–1")) }.shouldBe("TSV has its own preview", present, 2.minutes)
                 assertTrue(x { byAccessibleName("Preview record details") }.nativeDocumentText().contains("value: \"literal\""))
             }
+            openOwnedFile(clipped)
+            ideFrame {
+                x { byVisibleText("Preview") }.click()
+                x { contains(byVisibleText("CSV records 1–1")) }.shouldBe("Long table fields stay inspectable", present, 2.minutes)
+                val details = x { byAccessibleName("Preview record details") }.nativeDocumentText()
+                assertTrue(details.contains("4 KiB") && details.contains("unquoted CSV"))
+                assertTrue(details.contains("id: 0001\nvalue: a\"b"))
+            }
+            assertEquals(clippedSource, clipped.readText())
             assertEquals(csvSource, csv.readText())
             assertEquals(tsvSource, tsv.readText())
         }
         VmIde.assertNoConsentCrash()
+        println("Ready: CSV and TSV retained literal values, bounded long fields, quote warnings and native Text")
     }
 }

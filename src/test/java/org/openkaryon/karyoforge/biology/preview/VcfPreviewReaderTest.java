@@ -4,7 +4,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
@@ -21,32 +20,34 @@ public final class VcfPreviewReaderTest {
         var path = Files.writeString(files.newFile("local.vcf").toPath(), meta + header + row.repeat(201));
         var reader = new VcfPreviewReader();
         var first = reader.read(path, null, () -> {});
-        assertEquals(List.of("##fileformat=VCFv4.3", "##INFO=<ID=FLAG,Number=0,Type=Flag,Description=\"A literal, quoted header\">"), first.start().header().metadata());
+        assertEquals(List.of("##fileformat=VCFv4.3", "##INFO=<ID=FLAG,Number=0,Type=Flag,Description=\"A literal, quoted header\">", header.stripTrailing()), first.header().metadata());
         assertEquals(List.of("#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT", "alpha", "beta"), first.columns());
         var next = reader.read(path, first.next(), () -> {});
         assertEquals(201, next.rows().getFirst().number());
         assertEquals(List.of("chr1", "00017", ".", "A", "C,G", ".", "PASS", "FLAG;X=0002", "GT:DP", "1|2:0007", "./.:."), next.rows().getFirst().values());
-        assertEquals(first.start().header(), next.start().header());
+        assertEquals(first.header(), next.start().header());
         assertNull(next.next());
     }
 
-    @Test public void rejectsMissingHeadersInvalidPositionsAndRaggedRows() throws Exception {
+    @Test public void warnsAboutMissingHeadersInvalidPositionsAndRaggedRows() throws Exception {
         var path = Files.writeString(files.newFile("bad.vcf").toPath(), "##fileformat=VCFv4.3\n");
         var reader = new VcfPreviewReader();
-        assertTrue(assertThrows(IOException.class, () -> reader.read(path, null, () -> {})).getMessage().contains("missing its #CHROM header"));
+        assertTrue(reader.read(path, null, () -> {}).warnings().toString().contains("no #CHROM header"));
         Files.writeString(path, STANDARD + "\nchr1\t1\t.\tA\tG\t.\n");
-        assertTrue(assertThrows(IOException.class, () -> reader.read(path, null, () -> {})).getMessage().contains("header declares 8"));
+        assertTrue(reader.read(path, null, () -> {}).rows().getFirst().warnings().toString().contains("headings declare 8"));
         Files.writeString(path, STANDARD + "\nchr1\t2.0\t.\tA\tG\t.\tPASS\t.\n");
-        assertTrue(assertThrows(IOException.class, () -> reader.read(path, null, () -> {})).getMessage().contains("POS is not an integer"));
+        var row = reader.read(path, null, () -> {}).rows().getFirst();
+        assertEquals("2.0", row.values().get(1));
+        assertTrue(row.warnings().toString().contains("positive integer"));
     }
 
     @Test public void clipsMetadataWithoutSkippingTheActualColumnHeader() throws Exception {
         var path = Files.writeString(files.newFile("many-headers.vcf").toPath(),
                 "##custom=kept\n".repeat(300) + STANDARD + "\nchr7\t19\t.\tG\tT\t.\tPASS\t.\n");
         var first = new VcfPreviewReader().read(path, null, () -> {});
-        var metadata = first.start().header().metadata();
-        assertEquals(257, metadata.size());
-        assertEquals("Additional metadata is available in Text.", metadata.getLast());
+        var metadata = first.header().metadata();
+        assertEquals(256, metadata.size());
+        assertTrue(first.warnings().toString().contains("Additional metadata remains in Text"));
         assertEquals("19", first.rows().getFirst().values().get(1));
     }
 }
