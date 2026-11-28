@@ -2,6 +2,10 @@ package org.openkaryon.karyoforge.biology.genome;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
+import com.intellij.openapi.ui.TextFieldWithBrowseButton;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.ui.DocumentAdapter;
 import com.intellij.openapi.fileEditor.DocumentsEditor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorState;
@@ -17,6 +21,8 @@ import org.jetbrains.annotations.NotNull;
 import org.openkaryon.karyoforge.data.preview.EditorFileContext;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.event.DocumentEvent;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
@@ -26,15 +32,19 @@ import java.awt.FlowLayout;
 import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.InvalidPathException;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
 /** Explicit native locus queries preserve the last completed track on cancellation or failure. */
 public final class GenomeEditor extends UserDataHolderBase implements DocumentsEditor {
     @FunctionalInterface interface Query { GenomeResult read(Path path, GenomeRegion region, Runnable cancellation) throws IOException; }
+    @FunctionalInterface interface ReferenceQuery { GenomeResult read(Path path, GenomeRegion region, Path reference, Runnable cancellation) throws IOException; }
     private final Project project;
     private final VirtualFile file;
-    private final Query query;
+    private final ReferenceQuery query;
+    private final TextFieldWithBrowseButton reference;
+    private Path lastCompletedReference;
     private final JPanel panel = new JPanel(new BorderLayout());
     private final JComponent component;
     private final JTextField locus = new JTextField("chr1:1-1000", 24);
@@ -47,22 +57,43 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
     private Read active;
     private boolean disposed;
 
-    public GenomeEditor(Project project, VirtualFile file) { this(project, file, GenomeProcess::query); }
-    GenomeEditor(Project project, VirtualFile file, Query query) {
+    public GenomeEditor(Project project, VirtualFile file) { this(project, file, (ReferenceQuery) GenomeProcess::query); }
+    GenomeEditor(Project project, VirtualFile file, Query query) { this(project, file, (path, region, reference, cancellation) -> query.read(path, region, cancellation)); }
+    GenomeEditor(Project project, VirtualFile file, ReferenceQuery query) {
         this.project = project; this.file = file; this.query = query;
+        reference = GenomeSourceKind.detect(file.getName()) == GenomeSourceKind.CRAM ? new TextFieldWithBrowseButton() : null;
         component = EditorFileContext.wrap(panel, project, file, this);
         locus.getAccessibleContext().setAccessibleName("Genome locus");
         locus.addActionListener(event -> queryLocus(locus.getText()));
         var controls = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 2));
         controls.add(locus); controls.add(button("Query locus", () -> queryLocus(locus.getText())));
         controls.add(stop); controls.add(zoomIn); controls.add(zoomOut);
+        if (reference != null) {
+            reference.getTextField().setColumns(28);
+            reference.getTextField().getAccessibleContext().setAccessibleName("CRAM FASTA reference");
+            reference.getButton().getAccessibleContext().setAccessibleName("Choose CRAM FASTA reference");
+            reference.addBrowseFolderListener(project, FileChooserDescriptorFactory.singleFile()
+                    .withTitle("Choose a Local CRAM FASTA Reference")
+                    .withDescription("Select the existing FASTA with its .fai index; BGZF also needs .gzi."));
+            reference.getTextField().getDocument().addDocumentListener(new DocumentAdapter() {
+                @Override protected void textChanged(@NotNull DocumentEvent event) {
+                    if (disposed) return;
+                    stop(false);
+                    report("Reference selection changed. Query the locus to use it; the last completed track remains available.");
+                }
+            });
+            var label = new JLabel("Reference"); label.setLabelFor(reference.getTextField());
+            var referenceControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
+            referenceControls.add(label); referenceControls.add(reference); controls.add(referenceControls);
+        }
         panel.add(controls, BorderLayout.NORTH);
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JBScrollPane(tracks), new JBScrollPane(details));
         split.setResizeWeight(.75); panel.add(split, BorderLayout.CENTER);
-        status.setRows(3); panel.add(status, BorderLayout.SOUTH);
+        status.setRows(reference == null ? 3 : 5); panel.add(new JBScrollPane(status), BorderLayout.SOUTH);
         String required = switch (GenomeSourceKind.detect(file.getName())) {
             case FASTA -> "An existing .fai index is required; BGZF sources also need .gzi.";
             case BAM -> "An existing .bai or .csi BAM index is required.";
+            case CRAM -> "An existing .crai index and an explicitly selected local FASTA reference are required.";
             default -> "An existing .tbi or text .csi index is required.";
         };
         report("Enter contig:start-end (1-based inclusive, up to 1,000,000 bases), then Query locus. " + required);
@@ -78,8 +109,15 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
             var failure = new IOException("Save the Text editor before querying an existing index.");
             report(failure.getMessage()); return CompletableFuture.failedFuture(failure);
         }
+        Path referencePath;
+        try { referencePath = selectedReference(); }
+        catch (IOException invalid) { report(invalid.getMessage()); return CompletableFuture.failedFuture(invalid); }
+        if (unsaved(referencePath)) {
+            var failure = new IOException("Save the reference Text editor before querying its existing index.");
+            report(failure.getMessage()); return CompletableFuture.failedFuture(failure);
+        }
         stop(false);
-        var operation = new Read(region, file.getModificationStamp());
+        var operation = new Read(region, file.getModificationStamp(), referencePath);
         active = operation; locus.setText(region.toString());
         report("Querying existing genomic index for " + region + "…");
         Path path = file.toNioPath();
@@ -89,7 +127,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
             @Override public void run(@NotNull ProgressIndicator indicator) {
                 operation.indicator = indicator;
                 try {
-                    result = query.read(path, region, () -> {
+                    result = query.read(path, region, referencePath, () -> {
                         if (operation.cancelled || project.isDisposed()) throw new ProcessCanceledException();
                         indicator.checkCanceled();
                     });
@@ -100,10 +138,14 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
                 if (unsaved() || operation.fileStamp != file.getModificationStamp()) {
                     fail(operation, new IOException("The source changed. Save Text and prepare a consistent index before querying again.")); return;
                 }
+                if (unsaved(operation.reference)) {
+                    fail(operation, new IOException("The reference has unsaved Text changes. Save it and query a consistent file set.")); return;
+                }
                 if (failure != null) { fail(operation, failure); return; }
                 if (result == null || !result.region().equals(operation.region)) {
                     fail(operation, new IOException("The local decoder returned no result for this locus.")); return;
                 }
+                lastCompletedReference = operation.reference;
                 tracks.showResult(result);
                 if (result.items().isEmpty()) details.setText("No overlapping indexed records.");
                 report(result.region() + " · " + result.items().size() + (result.items().size() == 1 ? " record · " : " records · ") + result.access()
@@ -119,6 +161,20 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
             }
         }.queue();
         return operation.future;
+    }
+    private Path selectedReference() throws IOException {
+        if (reference == null) return null;
+        String text = reference.getText().trim();
+        if (text.isEmpty()) throw new IOException("CRAM requires an explicitly selected local FASTA reference and its .fai index.");
+        try { return Path.of(text).toAbsolutePath().normalize(); }
+        catch (InvalidPathException invalid) { throw new IOException("Choose a valid local FASTA reference path.", invalid); }
+    }
+    private boolean unsaved(Path path) {
+        if (path == null) return false;
+        var virtual = LocalFileSystem.getInstance().findFileByNioFile(path);
+        if (virtual == null) return false;
+        var documents = FileDocumentManager.getInstance();var document = documents.getCachedDocument(virtual);
+        return document != null && documents.isDocumentUnsaved(document);
     }
     private boolean unsaved() {
         var documents = FileDocumentManager.getInstance();
@@ -158,7 +214,16 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
                 + "\nStrand: " + (item.reverse() ? "reverse" : "forward") + "\n" + item.detail());
         details.setCaretPosition(0);
     }
-    private void report(String value) { status.setText(value); status.setCaretPosition(0); updateControls(); }
+    private void report(String value) {
+        if (lastCompletedReference != null) {
+            int boundary = value.indexOf('\n');
+            String heading = boundary < 0 ? value : value.substring(0, boundary);
+            String rest = boundary < 0 ? "" : value.substring(boundary);
+            value = heading + "\nLast completed reference: " + lastCompletedReference + rest;
+        }
+        status.setText(value);
+        status.setCaretPosition(0); updateControls();
+    }
     private void updateControls() {
         stop.setEnabled(active != null);
         boolean zoom = active == null && tracks.snapshot() != null;
@@ -183,9 +248,9 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
     @Override public void removePropertyChangeListener(@NotNull PropertyChangeListener listener) {}
     @Override public void dispose() { disposed = true; stop(false); tracks.showResult(null); details.setText(""); panel.removeAll(); }
     private static final class Read {
-        final GenomeRegion region; final long fileStamp;
+        final GenomeRegion region; final long fileStamp; final Path reference;
         final CompletableFuture<GenomeResult> future = new CompletableFuture<>();
         volatile boolean cancelled; volatile ProgressIndicator indicator;
-        Read(GenomeRegion region, long fileStamp) { this.region = region; this.fileStamp = fileStamp; }
+        Read(GenomeRegion region, long fileStamp, Path reference) { this.region = region; this.fileStamp = fileStamp; this.reference = reference; }
     }
 }

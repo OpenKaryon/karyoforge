@@ -141,6 +141,45 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Indexed CRAM acceptance
+
+All 224 focused native biology, preview and icon checks passed without
+failures, errors or skips. The 24 new checks cover explicit local reference
+windows and actual owned CRAM decoding, plus five native editor scenarios.
+After the status visibility refinement, all 15 affected existing/new editor
+checks passed again. Nineteen reference and owned-process checks also passed
+with a 32 MiB test heap; spawned decoders retain their existing 192 MiB cap.
+
+Actual CRAM 2.1, 3.0 and 3.1 data decoded through existing CRAI and plain/BGZF
+FASTA references. Fixtures exercise GZIP, BZIP2, LZMA and NAME_TOKENISER blocks,
+alternate CRAI names and the 2,000-record cap. Independent samtools 1.16.1
+queries verified their records. Complete reference windows beyond preview
+prefix limits, wrapped line endings, bounded FAI/GZI access, wrong MD5,
+missing/stale/oversized indexes, cancellation and source/reference/index
+identity changes were checked. Native editor scenarios verified source
+Document/Undo isolation, unsaved reference rejection and stale-result
+prevention when the selected reference changes during a pending read.
+
+The additional Apache runtime JARs and POMs were verified with OpenPGP
+signatures against the official Apache Commons keys. XZ for Java's published
+SHA-512 and its separately signed source release were verified. Packaged JAR
+bytes and original notices were checked in the plugin archive, including
+XZ's original 0BSD COPYING. Strict plugin and structure verification, 76 tool
+checks, lint, audit and standalone Windows headless startup passed.
+
+Windows VM run `94fdd493f241` used portable ZIP SHA-256
+`758e06901d8c49f4001ea23a731e1f4344a1b867920e0d64376eda17af4324ba` and GUI payload
+`28495b202462d2a9404f8bf8ab149010557aefa6d7cf36f22331d2a3e8e584ef`. Its native scenario selected plain and BGZF
+references, displayed actual alignment/CIGAR details, rejected an incorrect
+reference by MD5 and preserved the completed track after CRAI deletion.
+The status retained correct last-reference ownership; source and remaining
+index bytes stayed unchanged. See [Local indexed genome view](GENOME_VIEW.md).
+
+An earlier VM attempt reached the unchanged 30-second decoder deadline.
+Its cause remains unconfirmed. The same product and payload subsequently
+passed once with a diagnostic observer and again without instrumentation;
+acceptance uses the latter run.
+
 ## Indexed BAM acceptance
 
 All 200 focused native biology, preview and icon checks passed without

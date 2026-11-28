@@ -69,3 +69,10 @@ original source notices and LGPL-2.1 text ship in the KaryoForge plugin director
 under licenses/htsjdk, separately from its runtime JARs. The separate HTSJDK library JAR can be replaced with a
 compatible version. Optional native compression libraries are not bundled.
 Source: https://github.com/samtools/htsjdk/tree/5.0.2
+
+Indexed CRAM decoding additionally uses unmodified Apache Commons Compress
+1.28.0, Commons IO 2.22.0 and Commons Lang 3.22.0 under Apache License 2.0.
+Their original LICENSE and NOTICE files remain in the runtime JARs. XZ for
+Java 1.12 is distributed under 0BSD; its original COPYING is included in the
+plugin's licenses/xz directory. These codecs execute only in the owned Java
+helper with the explicitly selected local CRAM reference.

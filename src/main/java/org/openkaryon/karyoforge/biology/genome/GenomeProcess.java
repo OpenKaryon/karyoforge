@@ -30,13 +30,34 @@ final class GenomeProcess {
     static int activeChildren() { return ACTIVE.get(); }
 
     static GenomeResult query(Path source, GenomeRegion region, Runnable cancellation) throws IOException {
+        return query(source, region, null, cancellation);
+    }
+    static GenomeResult query(Path source, GenomeRegion region, Path reference, Runnable cancellation) throws IOException {
         cancellation.run();
         var before = GenomeFiles.snapshot(source);
         var indexes = new LinkedHashMap<Path, GenomeFiles.Snapshot>();
         for (var index : GenomeFiles.indexes(source)) indexes.put(index, GenomeFiles.snapshot(index));
-        var dependencies = GenomeSourceKind.detect(source.getFileName().toString()) == GenomeSourceKind.BAM
-                ? List.<Class<?>>of(htsjdk.samtools.SamReaderFactory.class) : List.<Class<?>>of();
-        var result = execute(GenomeWorker.class, List.of(source.toAbsolutePath().toString(), region.toString()), region, cancellation, Duration.ofSeconds(30), dependencies);
+        var kind = GenomeSourceKind.detect(source.getFileName().toString());
+        var arguments = new ArrayList<>(List.of(source.toAbsolutePath().toString(), region.toString()));
+        if (kind == GenomeSourceKind.CRAM) {
+            if (reference == null) throw new IOException("CRAM requires an explicitly selected local FASTA reference and its .fai index.");
+            reference = reference.toAbsolutePath().normalize();
+            indexes.put(reference, GenomeFiles.snapshot(reference));
+            Path fai = GenomeFiles.fastaIndex(reference);indexes.put(fai, GenomeFiles.snapshot(fai));
+            if (org.openkaryon.karyoforge.data.preview.PreviewFiles.compressed(reference.getFileName().toString())) {
+                Path gzi = GenomeFiles.gziIndex(reference);indexes.put(gzi, GenomeFiles.snapshot(gzi));
+            }
+            arguments.add(reference.toString());
+        } else if (reference != null) throw new IOException("An explicit FASTA reference is supported only for CRAM queries.");
+        List<Class<?>> dependencies = switch (kind) {
+            case BAM -> List.of(htsjdk.samtools.SamReaderFactory.class);
+            case CRAM -> List.of(htsjdk.samtools.SamReaderFactory.class,
+                    org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream.class,
+                    org.apache.commons.io.IOUtils.class, org.apache.commons.lang3.ArrayUtils.class,
+                    org.tukaani.xz.XZInputStream.class);
+            default -> List.of();
+        };
+        var result = execute(GenomeWorker.class, arguments, region, cancellation, Duration.ofSeconds(30), dependencies);
         GenomeFiles.unchanged(source, before);
         for (var entry : indexes.entrySet()) GenomeFiles.unchanged(entry.getKey(), entry.getValue());
         return result;

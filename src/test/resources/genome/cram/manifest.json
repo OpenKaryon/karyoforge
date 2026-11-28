@@ -1,0 +1,58 @@
+{
+  "generator": "samtools 1.16.1",
+  "cramVersion": "3.0",
+  "unusedHeaderReferenceUri": "https://example.invalid/reference.fa",
+  "locus": "chr1:10-12",
+  "alignmentRecords": 2,
+  "codecRecords": [
+    {
+      "name": "bzip2",
+      "count": 2048,
+      "expectedSamSHA256": "131113980cfcd2bad3312e856a20997d7247b6cd77af255a504ec23a6d91189c",
+      "first": "codec-read-00000\t0\tchr1\t10\t60\t64M\t*\t0\t0\tCGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTA\t!!!!!!!!\"\"\"\"\"\"\"\"########$$$$$$$$%%%%%%%%&&&&&&&&''''''''((((((((\tMD:Z:64\tNM:i:0",
+      "last": "codec-read-02047\t0\tchr1\t10\t60\t64M\t*\t0\t0\tCGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTA\t@@@@@@@@AAAAAAAABBBBBBBBCCCCCCCCDDDDDDDDEEEEEEEEFFFFFFFFGGGGGGGG\tMD:Z:64\tNM:i:0"
+    },
+    {
+      "name": "lzma",
+      "count": 2048,
+      "expectedSamSHA256": "131113980cfcd2bad3312e856a20997d7247b6cd77af255a504ec23a6d91189c",
+      "first": "codec-read-00000\t0\tchr1\t10\t60\t64M\t*\t0\t0\tCGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTA\t!!!!!!!!\"\"\"\"\"\"\"\"########$$$$$$$$%%%%%%%%&&&&&&&&''''''''((((((((\tMD:Z:64\tNM:i:0",
+      "last": "codec-read-02047\t0\tchr1\t10\t60\t64M\t*\t0\t0\tCGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTA\t@@@@@@@@AAAAAAAABBBBBBBBCCCCCCCCDDDDDDDDEEEEEEEEFFFFFFFFGGGGGGGG\tMD:Z:64\tNM:i:0"
+    }
+  ],
+  "sha256": {
+    "alignment.cram": "acbd96577d3111c82e9f734d8fe7c9a29fc20f5e9680bc200646eaef730182dd",
+    "alignment.cram.crai": "6207b8b2e3681f8de5024ca311b17c777c2c91565b65ef008a3a6f4fd6a712ee",
+    "alignment.expected.sam": "0b79be57a74ea2605e9d676d041cc939b594cfc12aec16da81dfd2f704a45f84",
+    "codec-bzip2.cram": "584becb0c3219d3886358ef51d595d77f0483914e5d7a4996ecc1ff18f500bf9",
+    "codec-bzip2.cram.crai": "123829ed9c9eaeaaa0c82e9cfec3c8e760b694efc4f9d679c80be975102b1f90",
+    "codec-lzma.cram": "5c956f891756aa9d32438454491b4033a3c20b645b5c87ff4bced2da9ca6411e",
+    "codec-lzma.cram.crai": "9ee602979b589f7571196fc3981eb536b1d218166f3b1ebc03909279224e6ddb",
+    "reference.fa": "e2e3e503cb97427aaae677c12450220625c40f925e200255ffd9e85d58a7c326",
+    "reference.fa.bgz": "2c7d561bb161e08f214c61aa20b11cf2576fd6bd7b4774bb5816d5e164065cca",
+    "reference.fa.bgz.fai": "9d411e5da3cd274b9811e0c840c557e7d6bf146aa186238131cd769b33d27987",
+    "reference.fa.bgz.gzi": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+    "reference.fa.fai": "9d411e5da3cd274b9811e0c840c557e7d6bf146aa186238131cd769b33d27987",
+    "version-2-1.cram": "07b849b4f34b275486eceaff6bcc56dca14bc8136dc64fe37e6e496e59366238",
+    "version-2-1.cram.crai": "1396600f719eea625d090be7125ac485ff617e46e37fe556aafd25baa27edcab",
+    "version-3-1.cram": "0de50b80ed909b06b040c3070515a1d6e31872b161f571da34e68de28b7437d3",
+    "version-3-1.cram.crai": "5bffe1faf47000bceaa3e203b705b91d0390148cb025a5eafffb77f21dc4dc16"
+  },
+  "versionDatasets": [
+    {
+      "version": "2.1",
+      "records": 2048,
+      "sourceSHA256": "07b849b4f34b275486eceaff6bcc56dca14bc8136dc64fe37e6e496e59366238",
+      "indexSHA256": "1396600f719eea625d090be7125ac485ff617e46e37fe556aafd25baa27edcab",
+      "expectedSamSHA256": "131113980cfcd2bad3312e856a20997d7247b6cd77af255a504ec23a6d91189c"
+    },
+    {
+      "version": "3.1",
+      "records": 2048,
+      "sourceSHA256": "0de50b80ed909b06b040c3070515a1d6e31872b161f571da34e68de28b7437d3",
+      "indexSHA256": "5bffe1faf47000bceaa3e203b705b91d0390148cb025a5eafffb77f21dc4dc16",
+      "expectedSamSHA256": "131113980cfcd2bad3312e856a20997d7247b6cd77af255a504ec23a6d91189c"
+    }
+  ],
+  "versionHeaderWriter": "HTSJDK CramIO and Container APIs preserve the original CRAM version and encoded blocks while writing a synthetic file ID and unused reference URI; samtools reindexes and independently decodes the result."
+}

@@ -1,7 +1,7 @@
 # Local indexed genome view
 
 Local FASTA and BGZF-compressed VCF, BED, GFF/GFF3 and GTF files offer an
-additional **Genome** tab alongside **Preview**. Local BAM files open the native
+additional **Genome** tab alongside **Preview**. Local BAM and CRAM files open the native
 Genome editor. Uncompressed FASTA also retains its ordinary **Text** editor.
 Opening or selecting Genome performs no
 query, source scan, helper startup, index generation or download. Prepare a
@@ -130,6 +130,41 @@ text under `licenses/htsjdk` in the plugin directory, separate from the runtime
 classpath. See the repository `NOTICE` for
 upstream attribution. No HTS runtime or source archive is committed here.
 
+## Indexed CRAM alignments
+
+Local `.cram` files use an existing CRAI and an explicitly selected local
+FASTA reference. The complete source suffix (`reads.cram.crai`) is preferred
+to the sibling basename (`reads.crai`), with the same freshness and 64 MiB
+index-file checks as BAM. The native reference field and file chooser appear
+for CRAM sources. Opening the editor remains passive.
+
+The reference needs its existing `.fai`; a BGZF reference also needs `.gzi`.
+Queries validate the chosen local reference against the CRAM reference MD5.
+Header URIs and MD5-based reference services are not consulted. A mismatch,
+missing index or changed input retains the last completed track. Changing the
+reference selection cancels the pending query, and the status identifies the
+reference used by the last completed track. Unsaved reference Text changes
+prevent a query or a late publication until the reference is saved.
+
+CRAM uses the same bounded alignment records and owned Java worker as BAM.
+The local CRAM source has a cumulative 128 MiB physical-read budget and CRAI
+has a cumulative 64 MiB physical-read budget. Reference requests return the
+complete uppercase sequence window, limited to 16 MiB of bases and 48 MiB of
+wrapped uncompressed FASTA geometry per request. FAI/GZI reads retain their
+existing index limits; reference windows use the shared seekable plain/BGZF
+reader. Decoder reference bases are independent of the 4 KiB preview prefix.
+Source, CRAI, reference and reference-index identities are checked across the
+query, and reference identity is also checked between windows and on close.
+Data/index counters include the reference and its indexes.
+
+HTSJDK 5.0.2 supplies CRAM decoding. Regression data covers CRAM 2.1, 3.0 and
+3.1, including GZIP, BZIP2, LZMA and NAME_TOKENISER blocks. Pure Java BZIP2/XZ
+support uses pinned Apache Commons Compress 1.28.0, Commons IO 2.22.0,
+Commons Lang 3.22.0 and XZ for Java 1.12. These dependencies are added only to
+the CRAM helper's explicit classpath. Their unmodified notices are retained
+in the runtime JARs; XZ's original 0BSD `COPYING` ships under `licenses/xz`.
+See [XZ for Java](https://tukaani.org/xz/java.html) and the repository `NOTICE`.
+
 ## Owned decoder runtime
 
 Each explicit query owns a child of the current IDE Java runtime, with an
@@ -151,3 +186,4 @@ separate record preview behavior independently of any genomic index. BGZF
 VCF/BED/GFF/GTF additionally offer indexed text tracks with TBI/CSI; other
 source formats retain their currently registered editors. Local BAM additionally
 uses existing BAI/CSI indexes through its native read-only Genome editor.
+Local CRAM uses CRAI and the explicit local FASTA reference selected in Genome.

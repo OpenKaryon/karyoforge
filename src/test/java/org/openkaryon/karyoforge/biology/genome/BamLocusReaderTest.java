@@ -66,7 +66,7 @@ public final class BamLocusReaderTest {
     }
     @Test public void onlyTerminalBamNamesSelectTheAlignmentTransport() {
         assertEquals(GenomeSourceKind.BAM, GenomeSourceKind.detect("READS.BAM"));assertNull(GenomeSourceKind.detect("reads.bam.gz"));
-        assertNull(GenomeSourceKind.detect("reads.cram"));assertNull(GenomeSourceKind.detect("reads.sam"));
+        assertEquals(GenomeSourceKind.CRAM, GenomeSourceKind.detect("reads.cram"));assertNull(GenomeSourceKind.detect("reads.sam"));
     }
     private GenomeResult query(Path source, String locus) throws Exception { return GenomeProcess.query(source, GenomeRegion.parse(locus), () -> {}); }
     private Path fixture(String resource, String suffix, boolean alternate) throws Exception {

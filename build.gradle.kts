@@ -44,8 +44,12 @@ repositories {
 }
 
 dependencies {
-    // BAM uses JDK inflation in its owned helper; optional HTS runtime codecs are not required.
+    // BAM uses JDK inflation; CRAM adds only the pure Java BZIP2/XZ codec dependencies.
     implementation("com.github.samtools:htsjdk:5.0.2") { isTransitive = false }
+    implementation("org.apache.commons:commons-compress:1.28.0") { isTransitive = false }
+    implementation("commons-io:commons-io:2.22.0") { isTransitive = false }
+    implementation("org.apache.commons:commons-lang3:3.22.0") { isTransitive = false }
+    implementation("org.tukaani:xz:1.12") { isTransitive = false }
     add(htsjdkSources.name, "org.openkaryon.thirdparty:htsjdk-source:eb031846ecfff60b15c1ebf9b80afc61b49896c3@zip")
     compileOnly("org.jetbrains:annotations:26.0.2")
     testImplementation("junit:junit:4.13.2")
@@ -109,6 +113,7 @@ val stageHtsjdkLegal by tasks.registering(Sync::class) {
 
 tasks.withType<PrepareSandboxTask>().configureEach {
     from(stageHtsjdkLegal) { into(pluginName.map { "$it/licenses/htsjdk" }) }
+    from(layout.projectDirectory.dir("licenses/xz")) { into(pluginName.map { "$it/licenses/xz" }) }
 }
 
 tasks.processResources {
