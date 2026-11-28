@@ -24,6 +24,10 @@ changed indexes and out-of-range loci are reported rather than repaired.
 External source/index identity changes during a query invalidate its result.
 The ordinary record preview remains available independently of the index.
 
+Native file actions use Genome's own source from its locus field, canvas,
+details, status and toolbar controls. This context does not create a source
+Document or expose a Text editor, and is removed when the viewer is disposed.
+
 ## Local indexed reads
 
 The decoder reads an existing UTF-8 FAI, bounded to 8 MiB with 4,096-byte rows,

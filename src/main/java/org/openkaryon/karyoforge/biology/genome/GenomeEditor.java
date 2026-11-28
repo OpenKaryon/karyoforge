@@ -14,6 +14,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.ui.WrapLayout;
 import org.jetbrains.annotations.NotNull;
+import org.openkaryon.karyoforge.data.preview.EditorFileContext;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -35,6 +36,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
     private final VirtualFile file;
     private final Query query;
     private final JPanel panel = new JPanel(new BorderLayout());
+    private final JComponent component;
     private final JTextField locus = new JTextField("chr1:1-1000", 24);
     private final JTextArea details = text("Genome record details");
     private final JTextArea status = text("Genome query status");
@@ -48,6 +50,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
     public GenomeEditor(Project project, VirtualFile file) { this(project, file, GenomeProcess::query); }
     GenomeEditor(Project project, VirtualFile file, Query query) {
         this.project = project; this.file = file; this.query = query;
+        component = EditorFileContext.wrap(panel, project, file, this);
         locus.getAccessibleContext().setAccessibleName("Genome locus");
         locus.addActionListener(event -> queryLocus(locus.getText()));
         var controls = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 2));
@@ -163,7 +166,7 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
     public GenomeTrackView tracks() { return tracks; }
     public boolean isQuerying() { return active != null; }
     public String statusText() { return status.getText(); }
-    @Override public @NotNull JComponent getComponent() { return panel; }
+    @Override public @NotNull JComponent getComponent() { return component; }
     @Override public @NotNull JComponent getPreferredFocusedComponent() { return locus; }
     @Override public @NotNull String getName() { return "Genome"; }
     @Override public VirtualFile getFile() { return file; }

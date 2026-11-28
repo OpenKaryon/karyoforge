@@ -39,6 +39,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
     private final String format;
     private final PreviewReader reader;
     private final JPanel panel = new JPanel(new BorderLayout());
+    private final JComponent component;
     private final JBTable table = new JBTable();
     private final JTextArea details = new JTextArea();
     private final JTextArea metadata = new JTextArea();
@@ -63,6 +64,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
         this.file = file;
         this.format = format;
         this.reader = reader;
+        component = EditorFileContext.wrap(panel, project, file, this);
 
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
         controls.add(reload);
@@ -295,7 +297,7 @@ public final class PreviewEditor extends UserDataHolderBase implements Documents
         return control;
     }
 
-    @Override public @NotNull JComponent getComponent() { return panel; }
+    @Override public @NotNull JComponent getComponent() { return component; }
     @Override public @NotNull JComponent getPreferredFocusedComponent() { return table; }
     @Override public @NotNull String getName() { return "Preview"; }
     @Override public VirtualFile getFile() { return file; }

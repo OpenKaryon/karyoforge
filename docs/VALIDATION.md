@@ -141,6 +141,29 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native viewer file context acceptance
+
+All 159 focused native viewer, genome and preview checks passed without
+failures, errors or skips. Four new checks use the platform's action-context
+snapshot path to verify explicit project, virtual file, file array and file
+editor ownership across Preview and Genome roots. They cover tables, details,
+controls, detached viewers with distinct sources and disposed roots. No Text
+editor, source Document, Undo operation, query or index creation is introduced
+by the context provider. The existing 155 reader/editor checks also passed.
+
+Production code uses the public UiDataProvider contract. Snapshot implementation
+APIs used to inspect actual action contexts are confined to native and GUI tests.
+The legacy component DataContext accessor is not used as evidence for these
+modern action snapshots.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `6a8e64c38a77`
+used portable ZIP SHA-256 `a9142e27b82a7b6a39764c9837b9a3f1c6ddf0fab7d0ba6cfe0b3d8c348b42fa`. Its GUI scenario inspected native
+action snapshots from Preview tables, details and controls, Genome locus,
+canvas, status and controls, then revisited the first source. Each snapshot
+returned the correct file, project and owning viewer without a Text editor;
+the source files remained unchanged.
+
 ## Indexed BGZF FASTA acceptance
 
 All 155 focused native genome and preview checks passed without failures,

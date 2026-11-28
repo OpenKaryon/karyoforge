@@ -6,6 +6,10 @@ the IDE's ordinary **Text** tab remains available for editing and uses the
 platform's large file editor when applicable. The preview neither loads a source
 document nor changes its bytes.
 
+Native file actions receive the source file of the focused Preview widget,
+including its table, details and toolbar controls. Each viewer publishes its
+own file/editor context rather than relying on a neighboring Text tab.
+
 The first CSV or TSV record supplies column headings. CSV fields can contain
 commas or line breaks inside quotes, and doubled quotes represent a literal
 quote. TSV preserves quotes literally and splits on tabs. Values remain
