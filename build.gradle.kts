@@ -190,6 +190,7 @@ tasks.test {
         exclude("**/SshRuntimeIntegrationTest.class")
         exclude("**/RemoteToolsRuntimeIntegrationTest.class")
         exclude("**/SlurmRuntimeIntegrationTest.class")
+        exclude("**/SlurmJobsPanelRuntimeIntegrationTest.class")
         exclude("**/SlurmRunIntegrationTest.class")
     }
     systemProperty("karyoforge.ssh.fixture", sshFixture)

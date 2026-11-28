@@ -22,7 +22,8 @@ separate identity and known-hosts files.
 
 Open **View → Tool Windows → KaryoForge Remote**, or **Tools → KaryoForge →
 Open Remote Tools**. The same command is available in the workflow palette.
-Opening the panel, choosing a profile and reloading the saved list are local
+Use the **SSH tools** tab for commands and interpreter probes. Opening the
+panel, choosing a profile and reloading the saved list are local
 operations. A host must be selected explicitly; removing it leaves the
 selection empty rather than choosing another destination.
 
@@ -58,6 +59,48 @@ window keeps the command available in its console. Failed confirmation is
 reported as unknown remote state. The host prerequisites, identity checks,
 receipt recovery and limits around deliberately detached work are described
 under [SSH targets](RUN_CONFIGURATIONS.md#ssh-targets).
+
+## Slurm jobs
+
+The Remote window's **Slurm jobs** tab submits explicit batch commands and
+displays saved submissions from both this panel and the native scientific run
+configurations. Opening the tab and refreshing its table from workspace history
+are local operations. No host is selected automatically and no job status or
+log request is sent until an action is chosen.
+
+For a new submission, choose **Saved SSH host**, enter its existing remote
+directory and **Command and arguments**, and set the job name, optional partition,
+time limit, CPUs per task, optional memory and log directory. The native
+environment editor preserves explicit variables and the remote inheritance
+preference. **Submit Slurm** starts one batch job and attaches its output to the
+panel's console. Quote arguments containing spaces; empty quoted arguments and
+shell punctuation remain literal. Host prerequisites, resource syntax, remote
+path handling and limits are described under [Slurm targets](RUN_CONFIGURATIONS.md#slurm-targets).
+
+The table shows job ID, original host, job name, last recorded state, exit status
+and submission token. It also includes interrupted submissions without an
+acknowledged job ID. Selecting a row enables these explicit actions:
+
+- **Refresh selected job** recovers its original server receipt when needed and
+  requests scheduler status. It never submits a replacement job.
+- **Cancel selected job** verifies the saved scheduler ownership before requesting
+  cancellation. A request is shown separately from a confirmed final state;
+  refresh again to obtain confirmation if no console monitor is active.
+- **Read stdout / stderr** prints the last 200 lines of each recorded log in the
+  native console. Each response is capped at 2 MiB with a visible truncation
+  warning; the complete remote files remain available.
+
+History actions always use the selected receipt's original host and log paths.
+Changing the submission host or editing/removing a shared profile does not
+redirect an existing job. Sorting or local table updates preserve selection by
+submission token. Workspace history is restored without reconnecting.
+
+**Stop console run** requests cancellation of this panel's active batch. Project
+close also requests owned cancellation; hiding the tool window keeps its console
+monitor active. Only one console batch runs in this tab at a time, and history
+requests are serialized. Unreachable hosts, missing receipts and unverified final
+records produce an explicit error or unknown state. Trust the project before
+submitting or contacting a saved host.
 
 ## Native scientific runs
 

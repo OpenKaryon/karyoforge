@@ -1,0 +1,24 @@
+<project version="4">
+  <component name="org.openkaryon.karyoforge.remote.slurm">
+    <option name="jobs"><list><SavedJob>
+      <option name="token" value="81a215d2-a73a-48e8-8410-05fcb2189211"/>
+      <option name="directory" value="/remote/study"/>
+      <option name="name" value="Owned historical batch"/>
+      <option name="stdout" value="/remote/study/.karyoforge-slurm/81a215d2-a73a-48e8-8410-05fcb2189211.out"/>
+      <option name="stderr" value="/remote/study/.karyoforge-slurm/81a215d2-a73a-48e8-8410-05fcb2189211.err"/>
+      <option name="jobId" value="81"/>
+      <option name="state" value="UNKNOWN"/>
+      <option name="message" value="Saved local receipt; no connection on opening."/>
+      <option name="submittedAt" value="1767225600000"/>
+      <option name="host"><Entry>
+        <option name="id" value="73ac3f8e-70a6-4614-899a-946181502458"/>
+        <option name="name" value="Owned saved scheduler GUI host"/>
+        <option name="host" value="jobs-fixture.invalid"/>
+        <option name="port" value="22"/>
+        <option name="user" value="fixture"/>
+        <option name="executable" value="ssh"/>
+        <option name="workingDirectory" value="/remote/study"/>
+      </Entry></option>
+    </SavedJob></list></option>
+  </component>
+</project>

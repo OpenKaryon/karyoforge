@@ -12,8 +12,12 @@ public final class RemoteToolWindowFactory implements ToolWindowFactory, DumbAwa
 
     @Override public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow window) {
         var panel = new RemoteToolWindowPanel(project);
-        var content = ContentFactory.getInstance().createContent(panel, "", false);
+        var content = ContentFactory.getInstance().createContent(panel, "SSH tools", false);
         content.setDisposer(panel);
         window.getContentManager().addContent(content);
+        var jobs = new SlurmJobsPanel(project);
+        var history = ContentFactory.getInstance().createContent(jobs, "Slurm jobs", false);
+        history.setDisposer(jobs);
+        window.getContentManager().addContent(history);
     }
 }

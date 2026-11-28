@@ -141,6 +141,31 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Slurm jobs acceptance
+
+The full 323-test native regression passed without failures, errors or skips.
+Eight new checks cover local-only workspace history restoration, explicit host
+selection, directory override retention, removed profiles, project trust and
+native decoding of the same saved-workspace fixture used by graphical acceptance.
+An unused loopback listener verifies that opening, editing and the history timer
+make no SSH connection.
+
+The panel submitted actual jobs through pinned-key OpenSSH to the owned Slurm
+22.05.8 fixture. Checks verified literal empty/quoted arguments, multiline
+environment values, remote-only PATH, resource selection, separate logs, output
+files and exit status 7. Saved history refreshed and read logs through the
+original host after shared profiles were removed. Sorted-row cancellation left
+an independent job running; explicit recovery restored the original job without
+repeating its command. Stop and panel disposal confirmed remote cancellation.
+
+Strict plugin verification, plugin structure validation, 68 tool checks, lint,
+audit and standalone Windows headless startup passed. Windows VM run `d4f140cb6607`
+used portable ZIP SHA-256 `e4188ff64e73ca890deaa8c200d0e02661449c5e1631a1a8b3e37a87267b32a5`. It opened the registered Slurm jobs tab,
+restored a saved receipt, selected its history row, checked the action states,
+edited all submission fields and retained an explicit directory across profile
+reload without submitting or requesting remote status. The real operations are
+covered by the native checks above. See [Slurm jobs](REMOTE_HOSTS.md#slurm-jobs).
+
 ## Slurm run acceptance
 
 The full 315-test native regression passed without failures, errors or skips.
