@@ -1,0 +1,2 @@
+chr1	0	10	intervalA	0	-
+chr1	10	20	intervalB	0	+

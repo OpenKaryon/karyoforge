@@ -16,6 +16,10 @@ version = providers.gradleProperty("pluginVersion").get()
 
 // GUI sources and their runtime are isolated from the Java product plugin.
 sourceSets { create("uiTest") }
+
+tasks.named<Copy>("processUiTestResources") {
+    from("src/test/resources/genome") { into("genome") }
+}
 val uiTestImplementation by configurations.getting
 val uiTestRuntimeOnly by configurations.getting
 

@@ -191,4 +191,54 @@ public final class GenomeEditorIntegrationTest extends FileEditorManagerTestCase
             assertTrue(Arrays.equals(source, Files.readAllBytes(file.toNioPath())));
         } finally { Disposer.dispose(editor); }
     }
+    private VirtualFile indexedText(String name, String kind) throws Exception {
+        var file = myFixture.getTempDirFixture().createFile(name, "");
+        byte[] source;
+        try (var input = getClass().getResourceAsStream("/genome/tabix/" + name)) { assertNotNull(input); source = input.readAllBytes(); }
+        com.intellij.openapi.application.WriteAction.run(() -> file.setBinaryContent(source));
+        byte[] index;
+        try (var input = getClass().getResourceAsStream("/genome/tabix/" + name + "." + kind)) { assertNotNull(input); index = input.readAllBytes(); }
+        var target = Path.of(file.toNioPath() + "." + kind); Files.write(target, index);
+        Files.setLastModifiedTime(target, Files.getLastModifiedTime(file.toNioPath())); return file;
+    }
+    public void testRealTabixFormatsShareNativePreviewsAndQueryTheCorrectIndexSet() throws Exception {
+        var manager = FileEditorManager.getInstance(getProject());
+        for (String family : java.util.List.of("variants.vcf", "intervals.bed", "annotations.gff3", "annotations.gtf")) {
+            int dot = family.indexOf('.');
+            for (String kind : java.util.List.of("tbi", "csi")) {
+                String name = family.substring(0, dot) + "-" + kind + family.substring(dot) + ".bgz";
+                var file = indexedText(name, kind); byte[] saved = Files.readAllBytes(file.toNioPath());
+                try {
+                    var editors = manager.openFile(file, true);
+                    assertTrue(Arrays.stream(editors).anyMatch(PreviewEditor.class::isInstance));
+                    var genome = Arrays.stream(editors).filter(GenomeEditor.class::isInstance).map(GenomeEditor.class::cast).findFirst().orElseThrow();
+                    assertFalse(genome.isQuerying()); assertEquals(0, genome.tracks().getRecordCount());
+                    manager.setSelectedEditor(file, GenomeEditorProvider.ID);
+                    var result = completed(genome.queryLocus("chr1:10-12"));
+                    String expected;
+                    try (var input = getClass().getResourceAsStream("/genome/tabix/" + name + ".expected.txt")) { assertNotNull(input); expected = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+                    assertEquals(expected.lines().toList(), result.items().stream().map(GenomeResult.Item::detail).toList());
+                    assertTrue(result.access(), result.access().contains(kind.toUpperCase(java.util.Locale.ROOT)));
+                    assertEquals(result.items().size(), genome.tracks().getRecordCount());
+                    assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
+                    assertFalse(UndoManager.getInstance(getProject()).isUndoAvailable(genome));
+                    assertFalse(Files.exists(Path.of(file.toNioPath() + ".fai")));
+                    assertFalse(Files.exists(Path.of(file.toNioPath() + ".gzi")));
+                    assertTrue(Arrays.equals(saved, Files.readAllBytes(file.toNioPath())));
+                } finally { manager.closeFile(file); }
+            }
+        }
+    }
+    public void testDeletedTabixIndexRetainsTheLastCompletedTrackWithoutReplacingIt() throws Exception {
+        var file = indexedText("intervals-tbi.bed.bgz", "tbi"); var genome = new GenomeEditor(getProject(), file);
+        try {
+            var initial = completed(genome.queryLocus("chr1:10-12")); assertEquals(2, initial.items().size());
+            var index = Path.of(file.toNioPath() + ".tbi"); Files.delete(index);
+            failed(genome.queryLocus("chr1:11-12")); assertTrue(genome.statusText(), genome.statusText().contains("existing .tbi"));
+            assertEquals("chr1:10-12", genome.tracks().getLocusText()); assertEquals(2, genome.tracks().getRecordCount());
+            assertFalse(Files.exists(index)); assertFalse(Files.exists(Path.of(file.toNioPath() + ".csi")));
+            var plain = myFixture.getTempDirFixture().createFile("plain.vcf", "");
+            assertFalse(new GenomeEditorProvider().accept(getProject(), plain));
+        } finally { Disposer.dispose(genome); }
+    }
 }

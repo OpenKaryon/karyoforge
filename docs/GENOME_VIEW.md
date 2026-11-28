@@ -1,18 +1,20 @@
-# Indexed FASTA genome view
+# Local indexed genome view
 
-A supported local FASTA file offers an additional **Genome** tab alongside
-**Preview**. Uncompressed sources also retain their ordinary **Text** editor.
+Local FASTA and BGZF-compressed VCF, BED, GFF/GFF3 and GTF files offer an
+additional **Genome** tab alongside **Preview**. Uncompressed sources also retain their ordinary **Text** editor.
 Opening or selecting Genome performs no
 query, source scan, helper startup, index generation or download. Prepare a
 consistent `source.fa.fai` index explicitly before querying the saved source.
 BGZF-compressed FASTA additionally requires its existing `.gzi` index, such as
-`source.fa.bgz.fai` and `source.fa.bgz.gzi` for `source.fa.bgz`.
+`source.fa.bgz.fai` and `source.fa.bgz.gzi` for `source.fa.bgz`. Compressed
+VCF/BED/GFF/GTF use an existing TBI or text CSI index instead. Index names
+append to the complete source filename, such as `variants.vcf.bgz.tbi`.
 
 Enter `contig:start-end` with 1-based inclusive coordinates, then use **Query
 locus** or Enter. Coordinates must be positive 32-bit integers and a query may
 cover at most 1,000,000 bases. Commas are accepted in coordinates. The native
-canvas shows a coordinate ruler and the reference interval; selecting its row
-shows the uppercase sequence prefix. **Zoom in** and **Zoom out** query a
+canvas shows a coordinate ruler and the selected reference interval or overlapping records; selecting a row shows
+its sequence prefix or literal source record. **Zoom in** and **Zoom out** query a
 smaller or larger interval around the current center. **Stop query** cancels
 the active operation. A new query replaces its predecessor; stopped, replaced
 and closed editors cannot publish a late result. A failed query retains the
@@ -59,6 +61,41 @@ indexes must be at least as recent as the source; their identity snapshots
 and the source snapshot are checked before publishing the result. No missing
 index is created and no compressed source is rewritten.
 
+## TBI and CSI text tracks
+
+VCF, BED, GFF/GFF3 and GTF indexed tracks require a local BGZF source. An
+existing `.tbi` index is selected before `.csi` when both are present. The
+selected index must be at least as recent as its source. For each index family,
+the complete source suffix is preferred, followed by a sibling name with the
+last source extension removed (`variants.vcf.bgz.tbi`, then `variants.vcf.tbi`).
+Missing or stale indexes are reported without generating replacements or silently switching
+past a stale preferred index. Plain VCF record previews remain independent
+of this indexed transport.
+
+The parser accepts plain or gzip/BGZF-compressed TBI and text CSI indexes,
+with 64 MiB limits on both physical index reads and decoded index bytes.
+It bounds contig names to 1 MiB, reference counts to 100,000 and selected
+chunks to 16,384 before merging overlapping or adjacent ranges. CSI text
+auxiliary metadata supplies contig names. Index layouts follow the
+[Tabix specification](https://samtools.github.io/hts-specs/tabix.pdf) and
+[CSI specification](https://samtools.github.io/hts-specs/CSIv1.pdf).
+
+Queries seek directly to indexed BGZF chunks, with a cumulative 128 MiB raw
+source budget across all seeks and a separate 128 MiB text decode budget.
+Every decoded member is CRC checked. UTF-8 rows retain their literal tab
+fields, are limited to 64 KiB and are validated before publishing any result.
+Record names retain at most 256 UTF-8 bytes and selected details at most
+4,096 bytes, clipped only at complete UTF-8 boundaries. At most 2,000
+overlapping records appear; an additional overlap marks the result limited.
+
+VCF intervals use POS and REF length, with a literal INFO `END` override.
+BED starts convert from 0-based half-open source coordinates to 1-based
+inclusive display; empty BED intervals contribute no bases. GFF/GTF retain
+their 1-based start/end and strand. Each selected row shows its original
+source text. These are indexed tracks, without annotation expansion or
+variant interpretation. Data and selected index identities are checked
+again before returning from the decoder and before UI publication.
+
 ## Owned decoder runtime
 
 Each explicit query owns a child of the current IDE Java runtime, with an
@@ -68,10 +105,12 @@ At most two queries run concurrently, with cancellation-aware waiting and a
 30-second deadline including queue time. Its length-checked UTF-8 binary
 response is limited to 9 MiB and stderr to 64 KiB. The track model bounds its
 record count to 2,000, names to 256 bytes and details to 4,096 bytes; FASTA
-produces one reference interval. Cancellation, timeout and disposal terminate
+produces one reference interval and indexed text produces overlapping tracks. Cancellation, timeout and disposal terminate
 only the owned helper and its observed descendants.
 
 Genome accepts FASTA (`.fa`, `.fasta`, `.fna`, `.faa`, `.fas`), including
 uppercase names and `.gz`, `.bgz` or `.bgzip` suffixes. Indexed compressed
 queries require BGZF with FAI/GZI. Ordinary gzip and BGZF FASTA retain their
-separate record preview behavior independently of any genomic index.
+separate record preview behavior independently of any genomic index. BGZF
+VCF/BED/GFF/GTF additionally offer indexed text tracks with TBI/CSI; other
+source formats retain their currently registered editors.

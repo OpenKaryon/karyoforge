@@ -60,7 +60,10 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JBScrollPane(tracks), new JBScrollPane(details));
         split.setResizeWeight(.75); panel.add(split, BorderLayout.CENTER);
         status.setRows(3); panel.add(status, BorderLayout.SOUTH);
-        report("Enter contig:start-end (1-based inclusive, up to 1,000,000 bases), then Query locus. An existing .fai index is required; BGZF sources also need .gzi.");
+        String required = GenomeSourceKind.detect(file.getName()) == GenomeSourceKind.FASTA
+                ? "An existing .fai index is required; BGZF sources also need .gzi."
+                : "An existing .tbi or text .csi index is required.";
+        report("Enter contig:start-end (1-based inclusive, up to 1,000,000 bases), then Query locus. " + required);
     }
 
     public CompletableFuture<GenomeResult> queryLocus(String expression) {
@@ -76,9 +79,9 @@ public final class GenomeEditor extends UserDataHolderBase implements DocumentsE
         stop(false);
         var operation = new Read(region, file.getModificationStamp());
         active = operation; locus.setText(region.toString());
-        report("Querying existing FASTA index for " + region + "…");
+        report("Querying existing genomic index for " + region + "…");
         Path path = file.toNioPath();
-        new Task.Backgroundable(project, "Query indexed FASTA locus", true) {
+        new Task.Backgroundable(project, "Query indexed genomic locus", true) {
             private GenomeResult result;
             private IOException failure;
             @Override public void run(@NotNull ProgressIndicator indicator) {

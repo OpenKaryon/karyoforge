@@ -10,9 +10,18 @@ public final class GenomeWorker {
         GenomeResult result;
         try {
             if (args.length != 2) throw new IllegalArgumentException("An indexed source and one explicit locus are required.");
-            result = new FastaLocusReader().query(Path.of(args[0]), GenomeRegion.parse(args[1]), () -> {
+            Path source = Path.of(args[0]);var region = GenomeRegion.parse(args[1]);
+            Runnable cancellation = () -> {
                 if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException("Indexed query cancelled.");
-            });
+            };
+            var kind = GenomeSourceKind.detect(source.getFileName().toString());
+            if (kind == null) throw new IOException("A supported indexed local genomic source is required.");
+            result = switch (kind) {
+                case FASTA -> new FastaLocusReader().query(source, region, cancellation);
+                case VCF_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.VCF, cancellation);
+                case BED_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.BED, cancellation);
+                case ANNOTATION_TABIX -> new TabixTextReader().query(source, region, TabixTextReader.Format.ANNOTATION, cancellation);
+            };
         } catch (IOException | IllegalArgumentException | java.util.concurrent.CancellationException failure) {
             GenomeWire.error(System.out, failure.getMessage());
             return;

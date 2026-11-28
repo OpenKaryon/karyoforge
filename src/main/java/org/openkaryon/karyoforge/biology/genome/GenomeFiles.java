@@ -35,6 +35,9 @@ final class GenomeFiles {
         return index;
     }
     static java.util.List<Path> indexes(Path source) throws IOException {
+        var kind = GenomeSourceKind.detect(source.getFileName().toString());
+        if (kind == null) throw new IOException("A supported indexed local genomic source is required.");
+        if (kind != GenomeSourceKind.FASTA) return java.util.List.of(TabixTextReader.index(source));
         Path fai = fastaIndex(source);
         return org.openkaryon.karyoforge.data.preview.PreviewFiles.compressed(source.getFileName().toString())
                 ? java.util.List.of(fai, gziIndex(source)) : java.util.List.of(fai);

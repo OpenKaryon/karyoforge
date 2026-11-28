@@ -1,0 +1,1 @@
+chr1	fixture	exon	8	12	.	-	0	ID=exon1;Name=literal

@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic interoperability fixtures generated with signed Debian HTSlib packages",
+  "tools": {
+    "bgzip": "bgzip (htslib) 1.16",
+    "tabix": "tabix (htslib) 1.16",
+    "samtools": "samtools 1.16.1",
+    "bcftools": "bcftools 1.16"
+  },
+  "locus": "chr1:10-12",
+  "cases": [
+    {
+      "family": "vcf",
+      "index": "tbi",
+      "source": "variants-tbi.vcf.bgz",
+      "indexFile": "variants-tbi.vcf.bgz.tbi",
+      "expected": "variants-tbi.vcf.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 2
+    },
+    {
+      "family": "vcf",
+      "index": "csi",
+      "source": "variants-csi.vcf.bgz",
+      "indexFile": "variants-csi.vcf.bgz.csi",
+      "expected": "variants-csi.vcf.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 2
+    },
+    {
+      "family": "bed",
+      "index": "tbi",
+      "source": "intervals-tbi.bed.bgz",
+      "indexFile": "intervals-tbi.bed.bgz.tbi",
+      "expected": "intervals-tbi.bed.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 2
+    },
+    {
+      "family": "bed",
+      "index": "csi",
+      "source": "intervals-csi.bed.bgz",
+      "indexFile": "intervals-csi.bed.bgz.csi",
+      "expected": "intervals-csi.bed.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 2
+    },
+    {
+      "family": "gff",
+      "index": "tbi",
+      "source": "annotations-tbi.gff3.bgz",
+      "indexFile": "annotations-tbi.gff3.bgz.tbi",
+      "expected": "annotations-tbi.gff3.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 1
+    },
+    {
+      "family": "gff",
+      "index": "csi",
+      "source": "annotations-csi.gff3.bgz",
+      "indexFile": "annotations-csi.gff3.bgz.csi",
+      "expected": "annotations-csi.gff3.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 1
+    },
+    {
+      "family": "gtf",
+      "index": "tbi",
+      "source": "annotations-tbi.gtf.bgz",
+      "indexFile": "annotations-tbi.gtf.bgz.tbi",
+      "expected": "annotations-tbi.gtf.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 1
+    },
+    {
+      "family": "gtf",
+      "index": "csi",
+      "source": "annotations-csi.gtf.bgz",
+      "indexFile": "annotations-csi.gtf.bgz.csi",
+      "expected": "annotations-csi.gtf.bgz.expected.txt",
+      "locus": "chr1:10-12",
+      "records": 1
+    }
+  ],
+  "sha256": {
+    "annotations-csi.gff3.bgz": "d2952cb44c45e5635184f4156f13956c586b52e0d4190f71412b2e5150244af2",
+    "annotations-csi.gff3.bgz.csi": "8030f6b54ae73caddc200a956e1a9776a882c8178287edc8fe12395cf4276016",
+    "annotations-csi.gff3.bgz.expected.txt": "bcae14c692a4ae2c9a007de0b9fe8ae92114fdbbf192e5b026c39a0eafca52df",
+    "annotations-csi.gtf.bgz": "446cc500094fee061b5d8b2870272e55e67aecaa11f5edaa20a2a2d3770fc6a8",
+    "annotations-csi.gtf.bgz.csi": "c44808d05f671fa9461f6c8be49518446074ba0e5af294c884fbccca3ca55602",
+    "annotations-csi.gtf.bgz.expected.txt": "5e3be455806b614575b4aae493a22989cf5711e9ed5466f2f538867fd6fe78d2",
+    "annotations-tbi.gff3.bgz": "d2952cb44c45e5635184f4156f13956c586b52e0d4190f71412b2e5150244af2",
+    "annotations-tbi.gff3.bgz.expected.txt": "bcae14c692a4ae2c9a007de0b9fe8ae92114fdbbf192e5b026c39a0eafca52df",
+    "annotations-tbi.gff3.bgz.tbi": "4ff81ecbb2d496c24dab7d4b7da690b369ccb214c6b69cfa5c6e390b7b913db7",
+    "annotations-tbi.gtf.bgz": "446cc500094fee061b5d8b2870272e55e67aecaa11f5edaa20a2a2d3770fc6a8",
+    "annotations-tbi.gtf.bgz.expected.txt": "5e3be455806b614575b4aae493a22989cf5711e9ed5466f2f538867fd6fe78d2",
+    "annotations-tbi.gtf.bgz.tbi": "18889cd91331cb08c97d92d9642cb92d95788a3fbb52a548ad5ee578a655abc2",
+    "intervals-csi.bed.bgz": "0e82440f99a6ea89fd0ff6dbe535565727066ce7058465b878470aa2c6c3c771",
+    "intervals-csi.bed.bgz.csi": "9c3a822ac1e5fe566c8006a6701ab70c1a3e9fe6690c78608d42da9b02472a61",
+    "intervals-csi.bed.bgz.expected.txt": "64492c0a8d4cbe1b9c5bf7840e75787650aeaf42e93462c36ea81d1a83c5ab50",
+    "intervals-tbi.bed.bgz": "0e82440f99a6ea89fd0ff6dbe535565727066ce7058465b878470aa2c6c3c771",
+    "intervals-tbi.bed.bgz.expected.txt": "64492c0a8d4cbe1b9c5bf7840e75787650aeaf42e93462c36ea81d1a83c5ab50",
+    "intervals-tbi.bed.bgz.tbi": "942a6d1446df6c03d9034602f248bb389a6e62fe1ba2cf8f5175f37ed6ad0f79",
+    "variants-csi.vcf.bgz": "dcf6a63aa930ba663c73060dab5c5aa904922173bdacb04277cb0a3894ea0013",
+    "variants-csi.vcf.bgz.csi": "4836c7c04369231b1a390a2a8d05eba8744b3a7577a6b0a4870799401a0347a1",
+    "variants-csi.vcf.bgz.expected.txt": "86bc43fc3ba5729858641055f9b7a9a7331fce8dc88d6517ab76aed486656f8d",
+    "variants-tbi.vcf.bgz": "dcf6a63aa930ba663c73060dab5c5aa904922173bdacb04277cb0a3894ea0013",
+    "variants-tbi.vcf.bgz.expected.txt": "86bc43fc3ba5729858641055f9b7a9a7331fce8dc88d6517ab76aed486656f8d",
+    "variants-tbi.vcf.bgz.tbi": "80ba905e0ee5968e99676cfe865b84110cba6385f8bcace35bc78a3ebe7c9ce9"
+  }
+}

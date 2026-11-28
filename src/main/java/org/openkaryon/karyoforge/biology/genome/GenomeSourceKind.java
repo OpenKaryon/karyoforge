@@ -1,0 +1,17 @@
+package org.openkaryon.karyoforge.biology.genome;
+
+import org.openkaryon.karyoforge.data.preview.PreviewFiles;
+
+/** Only implemented indexed transports are offered; other files retain their ordinary previews. */
+enum GenomeSourceKind {
+    FASTA, VCF_TABIX, BED_TABIX, ANNOTATION_TABIX;
+    static GenomeSourceKind detect(String name) {
+        return switch (PreviewFiles.extension(name)) {
+            case "fa", "fasta", "fna", "faa", "fas" -> FASTA;
+            case "vcf" -> PreviewFiles.compressed(name) ? VCF_TABIX : null;
+            case "bed" -> PreviewFiles.compressed(name) ? BED_TABIX : null;
+            case "gff", "gff3", "gtf" -> PreviewFiles.compressed(name) ? ANNOTATION_TABIX : null;
+            default -> null;
+        };
+    }
+}

@@ -10,6 +10,7 @@ public final class IndexedBgzfInput extends InputStream {
     public IndexedBgzfInput(Path path, long virtualOffset, long maxRawBytes, Runnable cancellation) throws IOException {
         source = new BgzfInput(path, virtualOffset, cancellation, maxRawBytes);
     }
+    public void seek(long virtualOffset) throws IOException { source.seek(virtualOffset); }
     public long bytesRead() { return source.bytesRead(); }
     public long virtualOffset() { return source.virtualOffset(); }
     @Override public int read() throws IOException { return source.read(); }

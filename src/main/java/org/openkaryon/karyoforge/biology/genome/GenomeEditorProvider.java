@@ -7,17 +7,16 @@ import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
-import org.openkaryon.karyoforge.data.preview.PreviewFiles;
 
 /** Available on matching local files; existing Preview/Text selection remains authoritative. */
 public final class GenomeEditorProvider implements FileEditorProvider, DumbAware {
     public static final String ID = "org.openkaryon.karyoforge.biology.genome";
     @Override public boolean accept(@NotNull Project project, @NotNull VirtualFile file) {
         if (file.isDirectory() || !file.isInLocalFileSystem()) return false;
-        return switch (PreviewFiles.extension(file.getName())) { case "fa", "fasta", "fna", "faa", "fas" -> true; default -> false; };
+        return GenomeSourceKind.detect(file.getName()) != null;
     }
     @Override public @NotNull FileEditor createEditor(@NotNull Project project, @NotNull VirtualFile file) {
-        if (!accept(project, file)) throw new IllegalArgumentException("Indexed FASTA Genome requires a supported local FASTA source.");
+        if (!accept(project, file)) throw new IllegalArgumentException("Genome requires a supported local indexed source.");
         return new GenomeEditor(project, file);
     }
     @Override public @NotNull String getEditorTypeId() { return ID; }

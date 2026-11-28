@@ -1,0 +1,2 @@
+chr1	5	long	A	<DEL>	.	PASS	END=20
+chr1	11	deletion	AC	A	.	PASS	.
