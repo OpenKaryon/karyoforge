@@ -42,7 +42,8 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     private final JPanel panel = new JPanel(new BorderLayout());
     private final JComponent component;
     private final JTextField condition = new JTextField(), applied = new JTextField();
-    private final JTextArea status = text("Variant filter status"), details = text("Variant details");
+    private final JTextArea status = text("Variant filter status");
+    private final VariantDetailsPanel detailView;
     private final JPanel presetsPanel = new JPanel();
     private final Map<String, JCheckBox> boxes = new LinkedHashMap<>();
     private List<VariantFilterPresets.Resolution> resolutions = List.of();
@@ -72,6 +73,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     public VariantFilterEditor(Project project, VirtualFile file) {this(project, file, VariantEditorBackend::open, VariantFilterPresetSettings.getInstance());}
     VariantFilterEditor(Project project, VirtualFile file, VariantEditorBackend.Opener opener, VariantFilterPresetSettings settings) {
         this.project = project;this.file = file;this.opener = opener;this.settings = settings;
+        detailView = new VariantDetailsPanel(project, file, () -> {if (!disposed) controls();});
         component = EditorFileContext.wrap(panel, project, file, this);
         condition.getAccessibleContext().setAccessibleName("Filter condition");applied.getAccessibleContext().setAccessibleName("Applied filter");applied.setEditable(false);
         condition.addActionListener(event -> applyFilter());
@@ -94,7 +96,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
             @Override public void mouseClicked(java.awt.event.MouseEvent event) {int view = table.columnAtPoint(event.getPoint());if (event.getButton() == java.awt.event.MouseEvent.BUTTON1 && view >= 0 && backend != null && active == null) {int column = model.columns[table.convertColumnIndexToModel(view)];sortBy(column, order == null || order.column() != column || !order.ascending());}}
         });
         table.getSelectionModel().addListSelectionListener(event -> {if (!event.getValueIsAdjusting()) showDetails();});
-        var rows = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JBScrollPane(table), new JBScrollPane(details));rows.setResizeWeight(.8);
+        var rows = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JBScrollPane(table), detailView);rows.setResizeWeight(.8);
         var center = new JPanel(new BorderLayout());center.add(filters, BorderLayout.NORTH);center.add(rows, BorderLayout.CENTER);
         var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, west, center);split.setDividerLocation(300);panel.add(split, BorderLayout.CENTER);
         status.setRows(3);panel.add(new JBScrollPane(status), BorderLayout.SOUTH);
@@ -173,7 +175,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         })), result -> report("Exported " + result.rows() + " matching records (" + result.bytes() + " bytes) to " + target + "."), result -> {});
     }
     private <T> CompletableFuture<Void> launch(String title, Work<T> work, java.util.function.Consumer<T> accept, java.util.function.Consumer<T> discard) {
-        stop(false);var request = new Request<T>(file.getModificationStamp());active = request;report(title + "… The last completed page remains available.");
+        detailView.stop();stop(false);var request = new Request<T>(file.getModificationStamp());active = request;report(title + "… The last completed page remains available.");
         new Task.Backgroundable(project, title, true) {
             @Override public void run(@NotNull ProgressIndicator indicator) {
                 request.indicator = indicator;Runnable check = () -> {if (request.cancelled || disposed || project.isDisposed()) throw new ProcessCanceledException();indicator.checkCanceled();};
@@ -188,6 +190,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
                     if (current && isValid() && !project.isDisposed()) report(changed ? "The source changed. Save Text and Reload; the last completed page remains available." : "Variant operation failed or stopped: " + message(error) + "\nThe last completed page remains available.");
                     request.future.completeExceptionally(error);
                 }else {accept.accept(request.result);request.future.complete(null);}
+                if (current && active == null && !request.cancelled && !changed && isValid() && !project.isDisposed()) showDetails();
                 if (isValid() && !project.isDisposed()) controls();
             }
             @Override public void onSuccess() {done();}
@@ -205,7 +208,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     private static void ui() {if (!ApplicationManager.getApplication().isDispatchThread()) throw new IllegalStateException("Use the variant editor on the UI thread.");}
     public void stop() {ui();stop(true);}
     private void stop(boolean notify) {
-        var request = active;active = null;if (request == null) return;request.cancelled = true;if (request.indicator != null) request.indicator.cancel();
+        boolean detailStopped = detailView.stop();var request = active;active = null;if (request == null) {if (notify && detailStopped && isValid()) report("Stopped. The last completed page remains available.");return;}request.cancelled = true;if (request.indicator != null) request.indicator.cancel();
         request.future.completeExceptionally(new CancellationException("Variant operation stopped or replaced."));if (notify && isValid()) report("Stopped. The last completed page remains available.");
     }
     private static void release(VariantEditorBackend owner, VariantSelection.Handle chosen, VariantOrder.Handle order) {
@@ -258,16 +261,15 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         if (new NativeDialog(project, "Variant Columns", content).showAndGet()) showColumns(list.getSelectedIndices());
     }
     private void showDetails() {
-        int row = table.getSelectedRow();if (row < 0 || row >= model.rows.size()) {details.setText("");return;}var item = model.rows.get(table.convertRowIndexToModel(row));var text = new StringBuilder("Source record ").append(item.index() + 1).append('\n');
-        for (int view = 0; view < table.getColumnCount(); view++) {int column = table.convertColumnIndexToModel(view);var value = item.cells().get(column);text.append(model.getColumnName(column)).append(": ").append(value.text() == null ? "(missing)" : value.text()).append(value.clipped() ? " [clipped to 4 KiB]" : "").append('\n');}
-        if (item.note() != null) text.append("Transcript: ").append(item.note()).append(item.noteClipped() ? " [clipped to 4 KiB]" : "");details.setText(text.toString());details.setCaretPosition(0);
+        int row = table.getSelectedRow();if (active != null || row < 0 || row >= model.rows.size()) {detailView.clear();return;}
+        detailView.select(backend, model.rows.get(table.convertRowIndexToModel(row)).index());
     }
     private void showStatus() {
         var summary = backend.summary();table.getTableHeader().repaint();report(selection.matches() + " / " + summary.rows() + " matching records · showing " + (model.rows.isEmpty() ? 0 : model.first + 1) + "–" + model.next + "\n" + (summary.warning() == null ? "" : summary.warning() + (summary.warningClipped() ? " [clipped]" : "")) + String.join("\n", settings.loadWarnings()) + (defaultColumnOmissions == 0 ? "" : "\nAutomatic column selection was limited to 256; choose other fields in Columns.") + "\nOrder: " + (order == null ? "source" : summary.columns().get(order.column()).name() + (order.ascending() ? " ascending" : " descending")));
     }
     private void report(String message) {status.setText(message);status.setCaretPosition(0);controls();}
     private void controls() {
-        boolean ready = backend != null && active == null && isValid();exportVcf.setEnabled(ready);exportTsv.setEnabled(ready);sortColumn.setEnabled(ready);ascending.setEnabled(ready);descending.setEnabled(ready);sourceOrder.setEnabled(ready && order != null);firstPage.setEnabled(ready && model.first > 0);apply.setEnabled(ready);columns.setEnabled(ready);save.setEnabled(ready);manage.setEnabled(active == null && isValid());reload.setEnabled(isValid());stop.setEnabled(active != null);previous.setEnabled(ready && model.first > 0);next.setEnabled(ready && selection != null && model.next < selection.matches());
+        boolean ready = backend != null && active == null && isValid();exportVcf.setEnabled(ready);exportTsv.setEnabled(ready);sortColumn.setEnabled(ready);ascending.setEnabled(ready);descending.setEnabled(ready);sourceOrder.setEnabled(ready && order != null);firstPage.setEnabled(ready && model.first > 0);apply.setEnabled(ready);columns.setEnabled(ready);save.setEnabled(ready);manage.setEnabled(active == null && isValid());reload.setEnabled(isValid());stop.setEnabled(active != null || detailView.busy());previous.setEnabled(ready && model.first > 0);next.setEnabled(ready && selection != null && model.next < selection.matches());
     }
     private static JButton button(String title, Runnable action) {var button = new JButton(title);button.addActionListener(event -> action.run());return button;}
     private static JTextArea text(String name) {var area = new JTextArea();area.setEditable(false);area.setLineWrap(true);area.getAccessibleContext().setAccessibleName(name);return area;}
@@ -278,7 +280,8 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     public String appliedFilter() {return applied.getText();}
     public JBTable table() {return table;}
     public List<JCheckBox> presets() {return List.copyOf(boxes.values());}
-    public String detailsText() {return details.getText();}
+    public String detailsText() {return detailView.text();}
+    VariantDetailsPanel detailsView() {return detailView;}
     @Override public @NotNull JComponent getComponent() {return component;}
     @Override public JComponent getPreferredFocusedComponent() {return condition;}
     @Override public @NotNull String getName() {return "Variant Filter";}
@@ -289,7 +292,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     @Override public Document @NotNull [] getDocuments() {return Document.EMPTY_ARRAY;}
     @Override public void addPropertyChangeListener(@NotNull PropertyChangeListener listener) {}
     @Override public void removePropertyChangeListener(@NotNull PropertyChangeListener listener) {}
-    @Override public void dispose() {disposed = true;stop(false);if (backend != null) backend.close();backend = null;selection = null;order = null;model.rows = List.of();model.summary = null;panel.removeAll();}
+    @Override public void dispose() {disposed = true;stop(false);detailView.close();if (backend != null) backend.close();backend = null;selection = null;order = null;model.rows = List.of();model.summary = null;panel.removeAll();}
     private record Loaded(VariantEditorBackend backend, VariantSelection.Handle selection, VariantOrder.Handle order, VariantEditorBackend.View page) {}
     @FunctionalInterface private interface Work<T> {T run(Runnable cancellation) throws Exception;}
     private static final class Request<T> {final long stamp;final CompletableFuture<Void> future = new CompletableFuture<>();volatile boolean cancelled;volatile ProgressIndicator indicator;T result;Throwable failure;Request(long stamp) {this.stamp = stamp;}}

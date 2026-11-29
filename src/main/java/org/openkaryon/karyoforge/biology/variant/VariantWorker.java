@@ -18,6 +18,7 @@ public final class VariantWorker {
             try {
                 reply = switch (request.context().operation()) {
                     case IMPORT, DESCRIBE -> new VariantWire.Reply(summary(store), null);
+                    case DETAILS -> new VariantWire.Reply(null, null, null, null, null, null, null, VariantDetails.read(store, request.detail(), cancellation));
                     case PAGE -> new VariantWire.Reply(null, page(store, request, cancellation));
                     case FILTER -> {
                         var selected = VariantFilter.select(request.expression(), store, request.writeBudget(), request.context().request(), cancellation);

@@ -78,6 +78,13 @@ public final class VariantRuntime {
         public Page page(int first, int rows, int[] columns, Duration timeout, Runnable cancellation) throws IOException {
             var request = request(VariantWire.Operation.PAGE, source, handle, null, first, rows, columns);var page = operate(request, timeout, cancellation).page();if (page.totalRows() != summary.rows()) throw new IOException("Variant page has a different source row count.");return page;
         }
+        public VariantDetails.Page details(VariantDetails.Query query, Runnable cancellation) throws IOException {return details(query, Duration.ofSeconds(30), cancellation);}
+        public VariantDetails.Page details(VariantDetails.Query query, Duration timeout, Runnable cancellation) throws IOException {
+            checkOpen(cancellation);if (query.row() >= summary.rows() || query.firstColumn() > summary.columns().size()) throw new IllegalArgumentException("Choose a detail row and field cursor within this source.");
+            var context = new VariantWire.Context(UUID.randomUUID(), VariantWire.Operation.DETAILS, UUID.fromString(handle.token()));
+            var page = operate(new VariantWire.Request(context, source, handle, null, 0, 0, new int[0], null, 0, null, -1, false, null, query), timeout, cancellation).details();
+            if (page.sourceRows() != summary.rows() || page.schemaColumns() != summary.columns().size()) throw new IOException("Variant details have a different source or schema size.");return page;
+        }
         public Summary refresh(Runnable cancellation) throws IOException {return operate(request(VariantWire.Operation.DESCRIBE, source, handle, null, 0, 0, new int[0]), Duration.ofSeconds(30), cancellation).summary();}
         public VariantSelection.Handle select(String expression, Runnable cancellation) throws IOException, VariantFilter.SyntaxError {
             checkOpen(cancellation);long budget = Files.getFileStore(handle.directory()).getUsableSpace() - 256L * 1024 * 1024;if (budget < 1) throw new IOException("Variant filtering requires 256 MiB of reserved free space.");return select(expression, budget, Duration.ofMinutes(2), cancellation);

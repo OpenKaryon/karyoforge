@@ -24,6 +24,7 @@ interface VariantEditorBackend extends AutoCloseable {
         return order == null ? View.of(before ? pageBefore(selection, first, columns, cancellation) : page(selection, first, columns, cancellation)) : View.of(before ? pageBefore(order, first, columns, cancellation) : page(order, first, columns, cancellation));
     }
     default VariantExport.Result export(VariantSelection.Handle selection, VariantOrder.Handle order, int[] columns, VariantExport.Format format, Path target, Runnable cancellation, Runnable beforePublish) throws IOException {throw new IOException("This source backend does not support export.");}
+    default VariantDetails.Page details(VariantDetails.Query query, Runnable cancellation) throws IOException {throw new IOException("This source backend does not support complete details.");}
     void release(VariantSelection.Handle selection) throws IOException;
     default void release(VariantOrder.Handle order) throws IOException {throw new IOException("This source backend does not own variant orders.");}
     @Override void close();
@@ -38,6 +39,7 @@ interface VariantEditorBackend extends AutoCloseable {
             @Override public VariantRuntime.OrderedPage page(VariantOrder.Handle order, int first, int[] columns, Runnable check) throws IOException {return session.page(order, first, 100, columns, check);}
             @Override public VariantRuntime.OrderedPage pageBefore(VariantOrder.Handle order, int end, int[] columns, Runnable check) throws IOException {return session.pageBefore(order, end, 100, columns, check);}
             @Override public VariantExport.Result export(VariantSelection.Handle selection, VariantOrder.Handle order, int[] columns, VariantExport.Format format, Path target, Runnable check, Runnable beforePublish) throws IOException {return session.export(selection, order, columns, format, target, check, beforePublish);}
+            @Override public VariantDetails.Page details(VariantDetails.Query query, Runnable check) throws IOException {return session.details(query, check);}
             @Override public void release(VariantSelection.Handle selection) throws IOException {session.release(selection, () -> {});}
             @Override public void release(VariantOrder.Handle order) throws IOException {session.release(order, () -> {});}
             @Override public void close() {session.close();}

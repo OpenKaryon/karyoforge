@@ -55,10 +55,28 @@ fields, with literal labels identifying those properties. Hidden fields remain
 available for explicit selection, filtering, sorting and export. **Reload**
 restores the source's automatic column selection.
 
-Selecting a row shows its source record number, displayed values and transcript
-choice note. Missing values are distinguished in details; values and notes
-clipped to the worker's 4 KiB text limit are explicitly marked there. Source
-annotation names, cells and preset names use literal Swing text rendering.
+Selecting a row reads every populated schema field, including hidden table
+columns, in the background. Its transcript-choice note appears before the fields.
+Missing values are omitted. The source record number identifies the original
+record even when the table is filtered or sorted. **Next fields** and **Previous
+fields** navigate the complete schema; the detail status states the current range
+and total, including positions of missing fields. An empty range is explicit.
+Source annotation names, cells, details and preset names use literal Swing text.
+
+Detail reads use their own cancellation identity. Changing the selected row,
+replacing the table, **Stop** or closing the editor cancels pending details;
+late replies cannot replace another row or source. A failed detail-page read or
+Stop retains the completed field page for the same row and source. Save unsaved
+Text changes and Reload before requesting details from a changed source.
+A row selected during main work is read when that current operation finishes;
+Stop, replacement and changed-source guards prevent automatic stale reads.
+
+Each detail page spans at most 64 schema fields and carries at most 2 MiB of
+value/note text. Individual values are bounded to 64 KiB of UTF-8, transcript
+notes to 4 KiB and rendered field names to 512 bytes. Clipped prefixes keep whole
+Unicode code points and have explicit markers. Field navigation remains available
+when the combined text budget ends a page early. Complete model values remain
+available through TSV export; the source is never changed by inspection.
 
 **Export VCF** saves the complete accepted selection in original source order;
 a `.gz` filename writes BGZF. **Export TSV** saves complete model values from all
@@ -82,6 +100,30 @@ Closing the editor cancels pending work and asynchronously disposes its source
 cache. Late requests cannot publish into a closed editor or replace a newer
 result. Native file context supports ordinary IDE actions without borrowing a
 text document or adding the read-only table to undo history.
+
+## Owned detail queries
+
+`VariantDetails.Query` addresses a zero-based source row and first schema column.
+`VariantRuntime.Session.details` validates those coordinates against its immutable
+summary before starting a child. Its default 30-second deadline includes the
+operation-gate wait and worker execution. It uses the same source/cache ownership,
+cancellation and unchanged-source checks as other owned operations.
+
+The strict detail request carries no filter, order, write budget or output path.
+Replies bind the request/cache identity, exact source row and field cursor, source
+row count and schema size. The bounded field list must be strictly increasing and
+fall inside the reported range. Duplicate fields, missing values, invalid flags,
+text/count limits, truncation and trailing data are rejected. Every nonterminal
+page advances its schema cursor, including ranges containing only missing values.
+
+The child parses the complete source row and obtains its defensive value array
+once per query. It sends supported non-null fields in schema order under the
+page/prefix limits. Names are resolved from the parent's frozen summary rather
+than repeated in worker replies. The native panel has a separate request identity,
+owner, source row, modification stamp and field-navigation history. Completion
+also checks unsaved Text, project/editor lifetime and current request ownership.
+Queued or late work cannot populate a replaced selection or a reloaded source.
+
 
 ## Header-driven columns
 

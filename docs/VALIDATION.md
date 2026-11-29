@@ -141,6 +141,51 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Owned complete variant details acceptance
+
+There are 499 distinct passing native biology, preview, owned-process and editor
+checks. The complete 496-check suite covers the detail models, protocol and
+workers. All 38 affected editor checks pass with completed-detail retention and
+post-operation row selection, including additional failed-filter, irregular
+previous-range and selection-during-export cases.
+Backend/protocol/worker sources remain identical between the full suite and the
+editor recheck. GUI-test-only updates retain the same verified plugin and Windows
+distribution. No native checks fail, error or skip.
+
+Twenty-four new detail checks cover hidden non-null fields and transcript notes,
+empty field ranges, exact schema cursors, duplicate/range/text limits, strict
+flags, truncation and trailing bytes, source/session ownership, cancellation,
+deadlines and real plain/gzip/BGZF children. A source record over 4 MiB retains all
+64 long Unicode annotation fields across text-bounded pages; explicit 64 KiB
+prefixes keep whole code points. All 311 production backend checks pass with a
+32 MiB parent heap; large record parsing remains in the bounded owned child.
+
+Native editor checks verify original source-row identity in a sorted view,
+hidden annotation/sample fields, transcript-note ordering, rapid selection and
+reload replacement, Stop, unsaved or changed sources, disposal and late replies.
+Completed details survive real TSV export and a failed filter; failed or cancelled
+field reads retain the accepted field page. A row selected during export reads its details
+after current main work completes without another selection gesture; Stop,
+replacement and changed-source guards remain authoritative. Previous navigation restores stored
+cursors rather than assuming a constant field stride.
+
+Five source comparisons match 978 populated fields and notes from 14 actual
+reference records: packed annotation/sample VCF, ordinary gzip, BGZF, a wide
+300-field Unicode/multiline source and an empty source. The public comparison
+uses actual owned children with a 32 MiB parent; the reference uses a 256 MiB heap.
+
+Two isolated Windows VM GUI scenarios pass against the frozen verified
+distribution. Sorted rows expose hidden fields and selected transcript notes;
+rapid row changes retain the latest original source identity and replacing the
+table clears old details. A 307-column source reaches its last field and exact
+previous range with explicit long-value clipping and literal text. The existing
+80-column wide-table scenario retains six-row byte-limited pages, exact source
+and sorted Previous/First navigation, 4 KiB table prefixes and complete
+6,000-character row-detail values. The GUI bundle includes the same annotated VCF fixture used by native/reference
+checks. Original source hashes/bytes are preserved.
+Strict plugin/structure and Windows startup verification, all 76 Make checks,
+lint and public audit pass.
+
 ## Native annotation column defaults acceptance
 
 All 35 targeted native variant column, editor, sorting and export checks pass
@@ -166,8 +211,7 @@ reload restores automatic columns and an empty gzip retains the four fixed
 fields. The existing complete filtering, annotation preset, sorted/source-order
 navigation, regex-failure retention and Text/Preview scenario also passes. Source
 bytes remain unchanged. Strict plugin/structure and Windows distribution
-verification, all 76 Make checks, lint and public audit pass. This acceptance
-does not claim complete annotation row details.
+verification, all 76 Make checks, lint and public audit pass. Complete detail inspection has independent native and VM coverage.
 
 ## Owned native variant export acceptance
 
@@ -263,8 +307,8 @@ directions, filtered while preserving the active order and restored to source
 order; existing preset, regex-error, gzip and Preview/Text workflows remain
 usable. A wide 20-record source selects 80 long-value columns, produces six-row
 pages under the 2 MiB text budget and verifies exact Previous/First navigation in
-source and sorted views. Its selected-row details prove the expected source
-record numbers and explicit clipping notes. Original source bytes/hashes remain
+source and sorted views. Its owned selected-row details prove the expected
+source record numbers and complete long values beside bounded table prefixes. Original source bytes/hashes remain
 unchanged. Strict plugin/structure and Windows distribution verification, all
 76 Make tool checks, lint and public audit passed.
 

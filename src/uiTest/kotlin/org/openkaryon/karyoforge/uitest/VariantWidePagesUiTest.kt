@@ -1,7 +1,9 @@
 package org.openkaryon.karyoforge.uitest
 
+import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import com.intellij.driver.model.OnDispatcher
+import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.driver.sdk.ui.components.elements.dialog
 import com.intellij.driver.sdk.ui.components.elements.button
@@ -40,8 +42,8 @@ class VariantWidePagesUiTest {
         VmIde.context("variant-wide-pages", project).runIdeWithDriver(runTimeout = 20.minutes).useDriverAndCloseIde {
             waitForPythonIndexing(10.minutes)
             openOwnedFile(source)
+            selectVariantFilter()
             ideFrame {
-                x { byVisibleText("Variant Filter") }.shouldBe("Wide VCF exposes native filtering", present, 2.minutes).click()
                 val status = x { byAccessibleName("Variant filter status") }
                 status.shouldBe("Import reads all twenty wide records", { nativeDocumentText().startsWith("20 / 20 matching records") }, 2.minutes)
                 button { byVisibleText("Columns…") }.click()
@@ -61,15 +63,16 @@ class VariantWidePagesUiTest {
                 status.shouldBe("Previous returns to the immediately preceding partial page", { nativeDocumentText().contains("showing 7–12") }, 1.minutes)
                 withContext(OnDispatcher.EDT) { grid.setRowSelectionInterval(0, 0) }
                 val details = x { byAccessibleName("Variant details") }
-                assertTrue(details.nativeDocumentText().startsWith("Source record 7\n"))
-                assertTrue(details.nativeDocumentText().contains("[clipped to 4 KiB]"))
+                details.shouldBe("Complete hidden fields follow source record seven", { fullDetailText().startsWith("Source record 7\n") && fullDetailText().contains("T0: $value\n") }, 2.minutes)
+                assertEquals(4096, grid.getValueAt(0, 0).length)
+                assertTrue(!details.fullDetailText().contains("[clipped to 4 KiB]"))
                 button { byVisibleText("First page") }.click()
                 status.shouldBe("First page is explicit", { nativeDocumentText().contains("showing 1–6") }, 1.minutes)
                 comboBox { byAccessibleName("Sort column") }.selectItem("POS")
                 button { byVisibleText("Sort descending") }.click()
                 status.shouldBe("Hidden sort column orders the complete result", { nativeDocumentText().contains("POS descending") && nativeDocumentText().contains("showing 1–6") }, 1.minutes)
                 withContext(OnDispatcher.EDT) { grid.setRowSelectionInterval(0, 0) }
-                assertTrue(details.nativeDocumentText().startsWith("Source record 20\n"))
+                details.shouldBe("Sorted details follow source record twenty", { fullDetailText().startsWith("Source record 20\n") && fullDetailText().contains("T0: $value\n") }, 2.minutes)
                 button { byVisibleText("Next page") }.click()
                 status.shouldBe("Sorted second page is complete", { nativeDocumentText().contains("showing 7–12") }, 1.minutes)
                 button { byVisibleText("Next page") }.click()
@@ -77,13 +80,25 @@ class VariantWidePagesUiTest {
                 button { byVisibleText("Previous page") }.click()
                 status.shouldBe("Sorted previous preserves match ordinals under the text budget", { nativeDocumentText().contains("showing 7–12") }, 1.minutes)
                 withContext(OnDispatcher.EDT) { grid.setRowSelectionInterval(0, 0) }
-                assertTrue(details.nativeDocumentText().startsWith("Source record 14\n"))
+                details.shouldBe("Sorted previous details follow source record fourteen", { fullDetailText().startsWith("Source record 14\n") && fullDetailText().contains("T0: $value\n") }, 2.minutes)
             }
         }
         assertTrue(original.contentEquals(digest(source)))
         VmIde.assertNoConsentCrash()
-        println("Ready: wide literal values retain clipping notes, exact previous/first pages and complete-result ordering through native controls")
+        println("Ready: wide literal values retain bounded table prefixes, complete owned row details, exact previous/first pages and complete-result ordering through native controls")
     }
+    private fun Driver.selectVariantFilter() {
+        ideFrame {
+            val status = x { byAccessibleName("Variant filter status") }
+            awaitCondition("The native Variant Filter panel is selected", 2.minutes) {
+                if (status.present()) true else {
+                    x { and(byClass("TabLabel"), byAccessibleName("Variant Filter")) }.shouldBe("The companion tab is ready", present, 1.minutes).click()
+                    status.present()
+                }
+            }
+        }
+    }
+    private fun UiComponent.fullDetailText(): String = driver.withContext(OnDispatcher.EDT) { cast(component, WideNativeText::class).getText() }
     private fun digest(path: java.nio.file.Path): ByteArray = Files.newInputStream(path).use { input ->
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(8192)
@@ -102,5 +117,9 @@ private interface VariantColumnChoices { fun setSelectionInterval(first: Int, la
 @Remote("javax.swing.JTable")
 private interface WideVariantGrid {
     fun getRowCount(): Int
+    fun getValueAt(row: Int, column: Int): String
     fun setRowSelectionInterval(first: Int, last: Int)
 }
+
+@Remote("javax.swing.text.JTextComponent")
+private interface WideNativeText { fun getText(): String }

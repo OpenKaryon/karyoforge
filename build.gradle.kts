@@ -20,6 +20,7 @@ sourceSets { create("uiTest") }
 
 tasks.named<Copy>("processUiTestResources") {
     from("src/test/resources/genome") { into("genome") }
+    from("src/test/resources/variant") { include("annotated.vcf"); into("variant") }
 }
 val htsjdkSources by configurations.creating {
     isCanBeConsumed = false
