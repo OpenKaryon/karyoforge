@@ -1,0 +1,17 @@
+##fileformat=VCFv4.3
+##INFO=<ID=CSQ,Number=.,Type=String,Description="VEP consequence fields. Format: Allele|Consequence|IMPACT|SYMBOL|MANE_SELECT|CANONICAL|PICK|HGVSp|gnomADe_AF|gnomADg_AF|PolyPhen|CADD_PHRED">
+##INFO=<ID=gnomADe_AF,Number=.,Type=String,Description="Separate source INFO frequency, independently populated">
+##INFO=<ID=SpliceAI,Number=.,Type=String,Description="Secondary annotations. Format: ALLELE|SYMBOL|DS_AG|DS_AL|DS_DG|DS_DL">
+##INFO=<ID=FLAG,Number=0,Type=Flag,Description="Presence flag">
+##INFO=<ID=CHROM,Number=1,Type=String,Description="A source INFO key colliding with a fixed column">
+##INFO=<ID=NOTE,Number=1,Type=String,Description="Literal annotation, commas and \"quoted text\"">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Sample frequency">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1	S2
+chr1	100	model-one	A	G	30	PASS	CSQ=G|intron_variant|MODIFIER|GENE_A||YES|1||0.3|0.31|benign(0.01)|,G|synonymous_variant|LOW|GENE_B|NM_1|||p.Gly1%3D|0.002|0.003|benign(0.01)|;SpliceAI=G|GENE_A|0.99|0|0|0,G|GENE_B|0|0.2|0|0;FLAG;CHROM=literal;NOTE=one%3Btwo%3Dthree	GT:DP:GQ:AD:AF	0/1:15:50:10,5:0.3333	1|1:20:60:0,20:1
+chr1	200	model-two	C	T	.	LowQual	CSQ=T|missense_variant|MODERATE|GENE_C||YES||p.Arg2His|6.84182e-07||probably_damaging(0.968)|25.1;SpliceAI=T|GENE_C|0|0|0.03|0;NOTE=p.Gly%253D	GT:DP:GQ:AD:AF	1/2:30:80:10,5,15:0.2,0.5	0|.:10:.:10,.:.
+chr2	300	model-three	G	A	.	.	CSQ=A|splice_region_variant&synonymous_variant|LOW|GENE_D|||1|p.Leu3%3D||||;SpliceAI=A|OTHER|0.1|0|0|0,A|OTHER|0|0.25|0|0	GT:DP:GQ:AD:AF	1:4:10:0,4:1	.:.:.:.:.
+chr2	400	model-four	T	C	.	PASS	CSQ=C|intron_variant|MODIFIER|GENE_E||||||||;NOTE=unclassified	GT:DP:GQ:AD:AF	0/.:5:.:5,.:.	1/.:5:.:0,5:1

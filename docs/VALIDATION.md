@@ -141,6 +141,26 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Annotated variant model acceptance
+
+All 296 focused native biology, preview and icon checks passed without failures,
+errors or skips. Twenty-five model checks cover immutable VCF declarations,
+packed VEP/SnpEff/generic header names, transcript priority, secondary-gene
+selection, INFO/annotation/sample collisions, numeric inference, derived values,
+UTF-8 percent escapes, partial/mixed-ploidy calls and cancelled-row ownership.
+The same 25 checks passed against current public production classes with a
+32 MiB Java heap. Streaming inference processed 20,000 distinct approximately
+6 KiB rows without retaining them; limits reject oversized metadata, rows,
+compound annotation expansion and multiplied secondary-prefix column names.
+
+The synthetic four-row VCF produced the same 46 column names, kinds, order and
+every nullable cell as separately compiled read-only reference model classes.
+Independent assertions check expected transcript and derived values. Additional
+cases verify VCF Inf/NaN spellings, invalid UTF-8 percent runs, exact FORMAT-key
+case, sample-origin ownership and defensive row arrays. Strict plugin/structure
+verification, 76 tool checks, lint and public audit passed. This acceptance covers
+the Java data-model APIs described in [Annotated variants](ANNOTATED_VARIANTS.md).
+
 ## Indexed BCF acceptance
 
 All 271 focused native biology, preview and icon checks passed without failures,

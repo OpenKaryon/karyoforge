@@ -1,0 +1,7 @@
+{
+  "syntheticData": true,
+  "source": "Manually authored VCF 4.3 declarations and records; expected values asserted independently by native tests.",
+  "sha256": {
+    "annotated.vcf": "06f4f8c7579591333db76e8e738ce65b3d0d2e2ea89a9883c305dfb6baf75ace"
+  }
+}

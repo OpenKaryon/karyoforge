@@ -148,3 +148,6 @@ provide local checks and entry points; Gradle owns Java/platform compilation.
 Documentation records actual availability, technical contracts and evidence.
 Build output, installed IDEs, local profiles and raw performance recordings are
 not source artifacts. Dependencies/assets retain their notices and provenance.
+
+The biology annotation [data model](ANNOTATED_VARIANTS.md) defines header-driven
+variant columns, transcript selection, value rules and streaming type inference.
