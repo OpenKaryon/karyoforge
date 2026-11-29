@@ -108,7 +108,7 @@ public final class VariantCache {
             }
         }
     }
-    private static boolean allowed(String name) {return List.of(MARKER, LOCK, "source.vcf", "spool", "offsets", "schema", "schema.pending").contains(name) || name.matches("[0-9]{1,4}\\.(num|txt|dict)") || name.matches("filter-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(tmp|bits|meta)");}
+    private static boolean allowed(String name) {return List.of(MARKER, LOCK, "source.vcf", "spool", "offsets", "schema", "schema.pending").contains(name) || name.matches("[0-9]{1,4}\\.(num|txt|dict)") || name.matches("filter-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(tmp|bits|meta)") || name.matches("order-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(rows|meta)") || name.matches("sort-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.tmp");}
     /** Only old marked sessions with a dead creator and an available operation lock are reclaimed. */
     public static int sweep(Path root, Duration age, Runnable cancellation) throws IOException {
         if (age.compareTo(Duration.ofDays(1)) < 0) throw new IllegalArgumentException("Variant cache retention must be at least one day.");

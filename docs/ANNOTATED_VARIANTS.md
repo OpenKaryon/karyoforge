@@ -24,8 +24,19 @@ cancels work; invalid expressions, failed reloads and stale or cancelled request
 retain the last completed table. Save unsaved Text changes before reading,
 filtering or paging, then use **Reload** after changing the source.
 
+Choose a **Sort column**, then **Sort ascending** or **Sort descending**, or
+click a displayed column header to toggle its direction. Sorting applies to the
+complete matching result. Its indicator follows the source column when headers
+are dragged; the status names the active sort even if that column is hidden.
+Changing the filter preserves the completed sort definition. **Source order**
+keeps the accepted filter and returns its matches to source order. Failed or
+cancelled sorts retain the completed selection, order and page together.
+
 The table requests at most 100 matching records per page. **Previous page** and
-**Next page** address match ordinals across the complete result; filtering is
+**Next page** address match ordinals across the complete result. **First page**
+returns explicitly to ordinal zero. Previous pages are materialized backwards
+from the current first ordinal under the same text budget, so early page endings
+do not cause navigation to jump over preceding matches. Filtering is
 not limited to the displayed page. **Columns** selects 1 to 256 source/derived
 columns. Drag table headers to rearrange them; paging preserves that order.
 Selecting a row shows its source record number, displayed values and transcript
@@ -368,3 +379,66 @@ supported; unsupported encodings produce a load diagnostic. For machine
 provisioning, copy a configured profile's options file into
 `/etc/karyoforge/defaults/options/` or `/etc/karyoforge/managed/options/` using the
 [launcher provisioning rules](LINUX_DISTRIBUTION.md#machine-provisioning).
+
+## Disk-backed selection orders
+
+`VariantOrder.sort` creates an independently retained numeric or text order of a
+`VariantSelection.Handle`. Its handle binds the exact source cache, selection,
+column, direction and a unique order identity. Sorting does not change the
+source-ordered selection or the `FilteredPage` contract. `page` returns at most
+200 source row IDs by sorted match ordinal; `scan` streams the complete order.
+`detach` retains the files, and `reopen` validates the source, parent selection,
+schema and metadata. Releasing the parent invalidates ordered reads. `close`
+removes only that order's files and still works after the source changes.
+
+Numbers use Java double comparison. Text uses Java's Unicode case-insensitive
+comparison, including supplementary case pairs. Missing values remain last in
+both directions. Equal keys retain ascending source row order in both
+directions, including different case spellings; dictionary-backed and source
+fallback text use the same rule. Keys are complete display-model values rather
+than clipped table strings, so long common prefixes and text beyond 4 KiB affect
+the result correctly.
+
+The sorter reads numeric/code columns sequentially alongside a bounded ranked-mask
+cursor. Text with a retained dictionary stores each selected dictionary key once;
+high-cardinality fallback reads selected complete source values. Normalized text
+keys live in checksummed 1024-code-point blocks on disk. The reader retains only
+four key blocks, so merging long keys does not retain one complete string per
+input. Input records use a checksummed spool, at most 32768 entries per in-memory
+run, a 16-way merge fan-in and eight bounded merge levels. No row-count-sized
+number or row-index array is created. At most 128 scratch files and 64 retained
+orders are supported per source cache.
+
+The cumulative disk-write budget includes keys, every intermediate merge pass,
+final row blocks and metadata. Cancellation and failures reclaim newly created
+files without changing existing selections or orders. Parent request preparation
+refuses reused final or scratch identities; post-worker cleanup is restricted
+to the exact request namespace and recognized filenames. Unknown neighbors are
+retained. Final row blocks include source-bound checksums, validate source row
+ranges and expose explicit match ordinals independently of source row order.
+
+## Owned ordering commands
+
+`VariantRuntime.Session.sort` runs complete-result ordering in an owned Java
+child with an explicit cumulative write budget and deadline. The default sort
+deadline is fifteen minutes and the default budget reserves 256 MiB of free
+space. Parent source sessions adopt at most 64 known orders. A reply must match
+the exact parent selection, request identity, source column and direction before
+adoption. Cancellation, timeout, malformed output and late completion reclaim
+only that new request's files after its child exits. Closing a session cancels
+work and purges all its owned selections, orders and scratch files.
+
+Ordered pages have their own typed result, distinct from ascending-source
+`FilteredPage` data. Every row ID is in range and distinct within its page;
+selection/order ownership, requested columns, match ordinals and text limits
+remain validated. Filtered and ordered page-before commands use an exact end
+ordinal, at most 200 source IDs and the same 2 MiB text budget. Neither navigation
+path retains an unbounded page history or a complete result array.
+
+Orders must be released before their parent selection. Releasing an order or
+selection validates session ownership but does not need the original source to
+remain readable. Unknown, forged, released and dependent handles fail without
+changing completed views. The native editor creates and reads new orders off the
+UI thread, adopts filter/order/page replacements together and releases the prior
+order before its selection. Untrusted column names and cell values remain
+literal native text.

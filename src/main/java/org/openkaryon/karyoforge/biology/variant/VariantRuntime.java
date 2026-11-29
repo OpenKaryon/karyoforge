@@ -45,6 +45,14 @@ public final class VariantRuntime {
         }
         @Override public int[] columns() {return columns.clone();}
     }
+    public record OrderedPage(VariantOrder.Handle order, int first, int next, int[] columns, List<Row> rows) {
+        public OrderedPage {
+            columns = columns.clone();rows = List.copyOf(rows);require(order != null && first >= 0 && next >= first && next <= order.selection().matches() && rows.size() == next - first && rows.size() <= VariantWire.MAX_ROWS && columns.length <= VariantWire.MAX_COLUMNS, "Invalid bounded ordered variant page.");
+            var unique = new java.util.HashSet<Integer>();for (int column : columns) require(column >= 0 && column < VariantSchema.MAX_COLUMNS && unique.add(column), "Invalid ordered variant page columns.");long bytes = 0;var sourceRows = new java.util.HashSet<Integer>();
+            for (var row : rows) {require(row.index() < order.selection().rows() && sourceRows.add(row.index()) && row.cells().size() == columns.length, "Ordered page rows differ from their source or columns.");bytes += VariantWire.bytes(row.note());for (var cell : row.cells()) bytes += VariantWire.bytes(cell.text());}require(bytes <= VariantWire.MAX_PAGE_TEXT, "Ordered page exceeds its combined text budget.");
+        }
+        @Override public int[] columns() {return columns.clone();}
+    }
     private VariantRuntime() {}
     private static void require(boolean condition, String message) {if (!condition) throw new IllegalArgumentException(message);}
     private static void bounded(String value, int maximum) {require(value != null && StandardCharsets.UTF_8.newEncoder().canEncode(value) && VariantWire.bytes(value) <= maximum, "Variant result text exceeds its UTF-8 bound.");}
@@ -62,7 +70,7 @@ public final class VariantRuntime {
     private static void purge(VariantCache.Handle handle) throws IOException {if (Files.notExists(handle.directory())) return;try (var lease = VariantCache.acquire(handle)) {lease.delete();}}
     public static final class Session implements AutoCloseable {
         private final Path source;private final VariantCache.Handle handle;private final Summary summary;private final VariantSource.Stamp original;
-        private final Semaphore operation = new Semaphore(1, true);private final CompletableFuture<Void> disposed = new CompletableFuture<>();private volatile boolean closed;private final java.util.Map<UUID, VariantSelection.Handle> selections = new java.util.HashMap<>();
+        private final Semaphore operation = new Semaphore(1, true);private final CompletableFuture<Void> disposed = new CompletableFuture<>();private volatile boolean closed;private final java.util.Map<UUID, VariantSelection.Handle> selections = new java.util.HashMap<>();private final java.util.Map<UUID, VariantOrder.Handle> orders = new java.util.HashMap<>();
         private Session(Path source, VariantCache.Handle handle, Summary summary, VariantSource.Stamp original) {this.source = source;this.handle = handle;this.summary = summary;this.original = original;}
         public Summary summary() {return summary;}
         public CompletionStage<Void> disposal() {return disposed.minimalCompletionStage();}
@@ -82,14 +90,39 @@ public final class VariantRuntime {
         public FilteredPage page(VariantSelection.Handle selection, int first, int rows, int[] columns, Duration timeout, Runnable cancellation) throws IOException {
             if (selection == null || !selection.cache().equals(UUID.fromString(handle.token()))) throw new IOException("Variant selection is foreign or no longer owned by this session.");var context = new VariantWire.Context(UUID.randomUUID(), VariantWire.Operation.FILTER_PAGE, UUID.fromString(handle.token()));return operate(new VariantWire.Request(context, source, handle, null, first, rows, columns, null, 0, selection), timeout, cancellation).filteredPage();
         }
+        public FilteredPage pageBefore(VariantSelection.Handle selection, int end, int rows, int[] columns, Runnable cancellation) throws IOException {
+            if (selection == null || !selection.cache().equals(UUID.fromString(handle.token()))) throw new IOException("Variant selection is foreign or no longer owned by this session.");
+            var context = new VariantWire.Context(UUID.randomUUID(), VariantWire.Operation.FILTER_BEFORE, UUID.fromString(handle.token()));return operate(new VariantWire.Request(context, source, handle, null, end, rows, columns, null, 0, selection), Duration.ofSeconds(30), cancellation).filteredPage();
+        }
+        public VariantOrder.Handle sort(VariantSelection.Handle selection, int column, boolean ascending, Runnable cancellation) throws IOException {
+            checkOpen(cancellation);long budget = Files.getFileStore(handle.directory()).getUsableSpace() - 256L * 1024 * 1024;if (budget < 1) throw new IOException("Variant sorting requires 256 MiB of reserved free space.");return sort(selection, column, ascending, budget, Duration.ofMinutes(15), cancellation);
+        }
+        public VariantOrder.Handle sort(VariantSelection.Handle selection, int column, boolean ascending, long writeBudget, Duration timeout, Runnable cancellation) throws IOException {
+            if (selection == null || !selection.cache().equals(UUID.fromString(handle.token()))) throw new IOException("Variant selection is foreign or no longer owned by this session.");
+            if (column < 0 || column >= summary.columns().size()) throw new IllegalArgumentException("Choose a sort column from this source.");var context = new VariantWire.Context(UUID.randomUUID(), VariantWire.Operation.SORT, UUID.fromString(handle.token()));return operate(new VariantWire.Request(context, source, handle, null, 0, 0, new int[0], null, writeBudget, selection, column, ascending, null), timeout, cancellation).order();
+        }
+        public OrderedPage page(VariantOrder.Handle order, int first, int rows, int[] columns, Runnable cancellation) throws IOException {return orderedPage(order, first, rows, columns, false, cancellation);}
+        public OrderedPage pageBefore(VariantOrder.Handle order, int end, int rows, int[] columns, Runnable cancellation) throws IOException {return orderedPage(order, end, rows, columns, true, cancellation);}
+        private OrderedPage orderedPage(VariantOrder.Handle order, int first, int rows, int[] columns, boolean before, Runnable cancellation) throws IOException {
+            if (order == null || !order.selection().cache().equals(UUID.fromString(handle.token()))) throw new IOException("Variant order is foreign or no longer owned by this session.");
+            var context = new VariantWire.Context(UUID.randomUUID(), before ? VariantWire.Operation.ORDER_BEFORE : VariantWire.Operation.ORDER_PAGE, UUID.fromString(handle.token()));return operate(new VariantWire.Request(context, source, handle, null, first, rows, columns, null, 0, null, -1, false, order), Duration.ofSeconds(30), cancellation).orderedPage();
+        }
+        public void release(VariantOrder.Handle order, Runnable cancellation) throws IOException {
+            boolean acquired = false;long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+            try {
+                checkOpen(cancellation);while (!(acquired = operation.tryAcquire(50, TimeUnit.MILLISECONDS))) {checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new IOException("Variant order release reached its queued deadline.");}
+                checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new IOException("Variant order release reached its queued deadline.");known(order);VariantOrder.reclaimRequest(handle, order.id(), false);orders.remove(order.id());checkOpen(cancellation);
+            }catch (InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IOException("Variant order release was interrupted.", interrupted);}finally {if (acquired) operation.release();}
+        }
         public void release(VariantSelection.Handle selection, Runnable cancellation) throws IOException {
             boolean acquired = false;long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             try {
                 checkOpen(cancellation);while (!(acquired = operation.tryAcquire(50, TimeUnit.MILLISECONDS))) {checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new IOException("Variant selection release reached its queued deadline.");}
-                checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new IOException("Variant selection release reached its queued deadline.");known(selection);VariantSelection.reclaimRequest(handle, selection.id(), false);selections.remove(selection.id());checkOpen(cancellation);
+                checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new IOException("Variant selection release reached its queued deadline.");known(selection);if (orders.values().stream().anyMatch(order -> order.selection().equals(selection))) throw new IOException("Release dependent variant orders before their selection.");VariantSelection.reclaimRequest(handle, selection.id(), false);selections.remove(selection.id());checkOpen(cancellation);
             }catch (InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IOException("Variant selection release was interrupted.", interrupted);}finally {if (acquired) operation.release();}
         }
         private void known(VariantSelection.Handle selection) throws IOException {if (selection == null || !selection.equals(selections.get(selection.id()))) throw new IOException("Variant selection is foreign, released or no longer owned by this session.");}
+        private void known(VariantOrder.Handle order) throws IOException {if (order == null || !order.equals(orders.get(order.id()))) throw new IOException("Variant order is foreign, released or no longer owned by this session.");known(order.selection());}
         private void checkOpen(Runnable cancellation) {if (closed) throw new java.util.concurrent.CancellationException("Variant session closed.");cancellation.run();}
         private VariantWire.Reply operate(VariantWire.Request request, Duration timeout, Runnable cancellation) throws IOException {
             if (timeout.isZero() || timeout.isNegative() || timeout.compareTo(Duration.ofMinutes(15)) > 0) throw new IllegalArgumentException("Invalid variant operation deadline.");long deadline = System.nanoTime() + timeout.toNanos();boolean acquired = false, prepared = false, adopted = false;Throwable error = null;
@@ -97,7 +130,9 @@ public final class VariantRuntime {
             try {
                 check.run();while (!(acquired = operation.tryAcquire(50, TimeUnit.MILLISECONDS))) {check.run();if (System.nanoTime() >= deadline) throw new IOException("Variant operation reached its queued deadline.");}
                 check.run();original.check(source);
-                if (request.context().operation() == VariantWire.Operation.FILTER_PAGE) known(request.selection());
+                if (VariantWire.filtered(request.context().operation()) || request.context().operation() == VariantWire.Operation.SORT) known(request.selection());
+                if (VariantWire.ordered(request.context().operation())) known(request.order());
+                if (request.context().operation() == VariantWire.Operation.SORT) {if (orders.size() >= 64) throw new IOException("Release an unused variant order before sorting; at most 64 are retained.");VariantOrder.prepareRequest(handle, request.context().request());prepared = true;}
                 if (request.context().operation() == VariantWire.Operation.FILTER) {
                     if (selections.size() >= 64) throw new IOException("Release an unused variant selection before filtering; at most 64 are retained.");VariantSelection.prepareRequest(handle, request.context().request());prepared = true;
                 }
@@ -106,17 +141,18 @@ public final class VariantRuntime {
                 if (reply.selection() != null) {
                     if (reply.selection().rows() != summary.rows()) throw new IOException("Variant selection has a different source row count.");VariantSelection.reclaimRequest(handle, request.context().request(), true);check.run();original.check(source);selections.put(reply.selection().id(), reply.selection());adopted = true;
                 }
+                if (reply.order() != null) {known(reply.order().selection());VariantOrder.reclaimRequest(handle, request.context().request(), true);check.run();original.check(source);orders.put(reply.order().id(), reply.order());adopted = true;}
                 return reply;
             } catch (InterruptedException interrupted) {Thread.currentThread().interrupt();var failure = new IOException("Variant operation was interrupted.", interrupted);error = failure;throw failure;}
             catch (IOException | RuntimeException | Error failure) {error = failure;throw failure;}
             finally {
-                try {if (prepared && !adopted) try {VariantSelection.reclaimRequest(handle, request.context().request(), false);}catch (IOException cleanup) {if (error != null) error.addSuppressed(cleanup);else throw cleanup;}}
+                try {if (prepared && !adopted) try {if (request.context().operation() == VariantWire.Operation.SORT) VariantOrder.reclaimRequest(handle, request.context().request(), false);else VariantSelection.reclaimRequest(handle, request.context().request(), false);}catch (IOException cleanup) {if (error != null) error.addSuppressed(cleanup);else throw cleanup;}}
                 finally {if (acquired) operation.release();}
             }
         }
         @Override public synchronized void close() {
             if (closed) return;closed = true;Thread.ofVirtual().name("karyoforge-variant-disposal").start(() -> {
-                boolean acquired = false;try {operation.acquire();acquired = true;purge(handle);disposed.complete(null);}catch (Throwable failure) {disposed.completeExceptionally(failure);}finally {if (acquired) {selections.clear();operation.release();}}
+                boolean acquired = false;try {operation.acquire();acquired = true;purge(handle);disposed.complete(null);}catch (Throwable failure) {disposed.completeExceptionally(failure);}finally {if (acquired) {orders.clear();selections.clear();operation.release();}}
             });
         }
     }

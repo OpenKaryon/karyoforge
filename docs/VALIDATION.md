@@ -141,6 +141,70 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native whole-result sorting acceptance
+
+All 428 focused native biology, preview, process and editor checks passed without
+failures, errors or skips. Eighteen new checks cover strict sort/ordered-page
+requests, exact before-page ranges, nonmonotonic distinct row IDs, malformed and
+truncated messages, parent selection/request identity, column and direction.
+All 259 backend checks also passed against current production classes with a
+32 MiB heap, including the complete three-million-match ordering case.
+
+Actual Java children sort plain, ordinary gzip and BGZF sources. Checks verify
+numeric and text ordering, ordered and source-before pages, foreign/forged and
+released handles, dependency-safe release, source-change rejection and
+source-independent cleanup. A heavy complete-key sort reaches its owned deadline;
+active cancellation and session close stop its child and reclaim scratch data.
+Cancellation after completed order files but before adoption removes only that
+new order and retains the old selection and order.
+
+Native editor tests verify complete-source sorting, preservation of the active
+order when applying a filter, source-order switching, header-column mapping after
+dragging, direction toggles, exact previous pages when page sizes vary, unsaved
+Text rejection, retained accepted views on failure and disposal of late results.
+The source table keeps its own file context and literal text rendering.
+
+Two isolated Windows VM GUI scenarios exercise the packaged distribution through
+its native controls. A 205-record source is sorted across page boundaries in both
+directions, filtered while preserving the active order and restored to source
+order; existing preset, regex-error, gzip and Preview/Text workflows remain
+usable. A wide 20-record source selects 80 long-value columns, produces six-row
+pages under the 2 MiB text budget and verifies exact Previous/First navigation in
+source and sorted views. Its selected-row details prove the expected source
+record numbers and explicit clipping notes. Original source bytes/hashes remain
+unchanged. Strict plugin/structure and Windows distribution verification, all
+76 Make tool checks, lint and public audit passed.
+
+## Disk-backed variant order acceptance
+
+All 410 focused native checks passed without failures, errors or skips. Thirteen
+new order checks cover ascending/descending numeric and text keys, missing-last
+behavior, stable source ties, dictionary and high-cardinality fallback, Unicode
+case pairs, full long keys, merge levels and bounded cross-block pages.
+
+All 248 backend checks passed against current production classes with a 32 MiB
+heap. A source exceeding 100 MiB with three million matches is imported, sorted
+and streamed in exact reverse source order without complete number/order arrays.
+Both endpoint pages are checked; the original source-ordered selection remains
+unchanged, and scratch files are absent after completion. Long-prefix text checks
+compare values beyond the display clipping limit and across disk key blocks.
+
+Independent execution of the reference sorting method and current public classes
+compares 56 orders over annotated, numeric/missing and case-variant sources.
+Fifty-three match exactly. Three equal-case text orders intentionally use stable
+source ties, consistently for dictionaries and fallback, rather than distinct
+dictionary-entry ranks. The delivered Unicode comparison rule is also checked
+against Java's case-insensitive comparator in both directions.
+
+Checks cover empty/singleton detach/reopen, parent release, source deletion,
+foreign handles, reused identities, bounded budgets and cancellation at several
+phases. They reject corrupted scratch data even when size/time are retained,
+detect a damaged middle row block, and preserve previously retained results.
+Exact request cleanup leaves other request namespaces and unknown neighbors
+untouched. Native plugin/structure verification, 76 Make checks, lint and public
+audit passed. See [Annotated variants](ANNOTATED_VARIANTS.md#disk-backed-selection-orders)
+for the API and resource bounds.
+
 ## Native variant filter acceptance
 
 All 397 focused native checks passed without failures, errors or skips. Twelve

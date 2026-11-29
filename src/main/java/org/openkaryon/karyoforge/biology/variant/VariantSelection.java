@@ -105,6 +105,8 @@ public final class VariantSelection implements AutoCloseable {
             }
         }cancellation.run();check();return rows;
     }
+    VariantMasks.Cursor cursor(Runnable cancellation) throws IOException {check();return new VariantMasks.Cursor(context, mask, cancellation);}
+    void checkUnchanged() throws IOException {check();}
     public void scan(RowVisitor visitor, Runnable cancellation) throws IOException {
         check();try (var cursor = new VariantMasks.Cursor(context, mask, cancellation)) {for (int row = 0; row < handle.rows(); row++) if (cursor.next()) visitor.row(row);cursor.finish();}cancellation.run();check();
     }

@@ -23,7 +23,15 @@ public final class VariantWorker {
                         var selected = VariantFilter.select(request.expression(), store, request.writeBudget(), request.context().request(), cancellation);
                         try {yield new VariantWire.Reply(null, null, selected.handle(), null);}finally {selected.detach();}
                     }
-                    case FILTER_PAGE -> {
+                    case SORT -> {
+                        var order = VariantOrder.sort(store, new VariantOrder.Handle(request.selection(), request.context().request(), request.sortColumn(), request.ascending()), request.writeBudget(), 32_768, cancellation);
+                        try {yield new VariantWire.Reply(null, null, null, null, order.handle(), null);}finally {order.detach();}
+                    }
+                    case ORDER_PAGE, ORDER_BEFORE -> {
+                        var order = VariantOrder.reopen(store, request.order(), cancellation);
+                        try {yield new VariantWire.Reply(null, null, null, null, null, orderedPage(store, order, request, cancellation));}finally {order.detach();}
+                    }
+                    case FILTER_PAGE, FILTER_BEFORE -> {
                         var selected = VariantSelection.reopen(store, request.selection(), cancellation);
                         try {yield new VariantWire.Reply(null, null, null, filteredPage(store, selected, request, cancellation));}finally {selected.detach();}
                     }
@@ -54,9 +62,17 @@ public final class VariantWorker {
         for (int index = request.first(); index < end; index++) {var row = row(store, index, columns, cancellation);int bytes = bytes(row);if (bytes > remaining) break;remaining -= bytes;rows.add(row);}
         return new VariantRuntime.Page(store.rows(), request.first(), request.first() + rows.size(), columns, rows);
     }
+    private static java.util.List<VariantRuntime.Row> selectedRows(VariantStore store, int[] indices, int[] columns, boolean before, Runnable cancellation) throws IOException {
+        columns(store, columns);var rows = new ArrayList<VariantRuntime.Row>();int remaining = VariantWire.MAX_PAGE_TEXT;
+        for (int at = 0; at < indices.length; at++) {int index = indices[before ? indices.length - 1 - at : at];var row = row(store, index, columns, cancellation);int bytes = bytes(row);if (bytes > remaining) break;remaining -= bytes;rows.add(row);}if (before) java.util.Collections.reverse(rows);return rows;
+    }
+    private static int first(VariantWire.Request request, int matches) throws IOException {if (request.first() > matches) throw new IOException("Variant page starts beyond its result.");return VariantWire.before(request.context().operation()) ? Math.max(0, request.first() - request.rows()) : request.first();}
     static VariantRuntime.FilteredPage filteredPage(VariantStore store, VariantSelection selection, VariantWire.Request request, Runnable cancellation) throws IOException {
-        int[] columns = request.columns();columns(store, columns);var rows = new ArrayList<VariantRuntime.Row>();int remaining = VariantWire.MAX_PAGE_TEXT;
-        for (int index : selection.page(request.first(), request.rows(), cancellation)) {var row = row(store, index, columns, cancellation);int bytes = bytes(row);if (bytes > remaining) break;remaining -= bytes;rows.add(row);}
-        return new VariantRuntime.FilteredPage(selection.handle(), request.first(), request.first() + rows.size(), columns, rows);
+        boolean before = VariantWire.before(request.context().operation());int first = first(request, selection.handle().matches());int[] columns = request.columns();var rows = selectedRows(store, selection.page(first, before ? request.first() - first : request.rows(), cancellation), columns, before, cancellation);
+        return new VariantRuntime.FilteredPage(selection.handle(), before ? request.first() - rows.size() : first, before ? request.first() : first + rows.size(), columns, rows);
+    }
+    static VariantRuntime.OrderedPage orderedPage(VariantStore store, VariantOrder order, VariantWire.Request request, Runnable cancellation) throws IOException {
+        boolean before = VariantWire.before(request.context().operation());int first = first(request, order.handle().selection().matches());int[] columns = request.columns();var rows = selectedRows(store, order.page(first, before ? request.first() - first : request.rows(), cancellation), columns, before, cancellation);
+        return new VariantRuntime.OrderedPage(order.handle(), before ? request.first() - rows.size() : first, before ? request.first() : first + rows.size(), columns, rows);
     }
 }
