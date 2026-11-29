@@ -1,4 +1,4 @@
-# Annotated variant data model
+# Annotated variants
 
 The `biology.variant` model interprets saved VCF header lines and individual data
 rows. `VariantHeader` retains immutable declarations, source header lines and
@@ -6,6 +6,46 @@ sample order. `VariantSchema` supplies named columns, nullable display values,
 transcript-choice notes and derived values. Source rows are supplied by the
 caller; VariantHeader and VariantSchema perform no file I/O. VariantStore owns
 local source/cache access as described below.
+
+## Native Variant Filter editor
+
+Local `.vcf`, `.vcf.gz`, `.vcf.bgz` and `.vcf.bgzf` files expose a **Variant
+Filter** companion tab. Existing Text, Preview and indexed Genome editors remain
+available. Merely constructing the tab creates no document or cache and starts no
+worker. Selecting it imports a source snapshot in the background. BCF uses its
+existing indexed Genome workflow.
+
+Check available presets and enter an optional condition, then choose **Apply**.
+Selected presets and the condition are joined with AND; each expression keeps
+its grouping. Presets whose required columns are unavailable are disabled.
+The applied expression is shown separately from the editable condition. User
+regular expressions execute only in the bounded owned Java worker. **Stop**
+cancels work; invalid expressions, failed reloads and stale or cancelled requests
+retain the last completed table. Save unsaved Text changes before reading,
+filtering or paging, then use **Reload** after changing the source.
+
+The table requests at most 100 matching records per page. **Previous page** and
+**Next page** address match ordinals across the complete result; filtering is
+not limited to the displayed page. **Columns** selects 1 to 256 source/derived
+columns. Drag table headers to rearrange them; paging preserves that order.
+Selecting a row shows its source record number, displayed values and transcript
+choice note. Missing values are distinguished in details; values and notes
+clipped to the worker's 4 KiB text limit are explicitly marked there. Source
+annotation names, cells and preset names use literal Swing text rendering.
+
+**Save as preset** stores the current selected predicates and condition.
+**Manage presets** edits names and ordered alternatives, removes presets or
+restores the built-in catalog. Each alternative has its own multiline editor.
+Changes validate before acceptance, preserve stable identities and reject a
+stale catalog draft when another editor has saved newer settings. The application
+settings persist the resulting catalog as described below.
+
+Reload adopts a complete new session and first page together, then disposes the
+previous session. Failed or abandoned imports close only their own candidate.
+Closing the editor cancels pending work and asynchronously disposes its source
+cache. Late requests cannot publish into a closed editor or replace a newer
+result. Native file context supports ordinary IDE actions without borrowing a
+text document or adding the read-only table to undo history.
 
 ## Header-driven columns
 
@@ -166,3 +206,165 @@ page text budget. `next` identifies the continuation when the text budget yields
 a shorter page. Missing values remain distinct from empty text. Clipped display
 values do not alter the complete source rows or store values. Invalid page
 requests fail without replacing the source or discarding a healthy cache.
+
+## Filter expressions and retained selections
+
+`VariantFilter.parse` accepts blank expressions (all source rows), parentheses,
+`and`/`or`/`not` and their `&&`/`||`/`!` aliases, numeric/text comparisons,
+`in`/`not in`, `contains`/`not contains`, regular expressions with `~`/`!~` and
+`is missing`/`is present` tests. Single `&`/`|` also join conditions. `not` binds
+before `and`, which binds before `or`. Single/double quotes delimit values;
+backticks delimit unusual column names. A backslash quotes the following
+character inside any quoted token, so a literal regex backslash needs escaping.
+`SyntaxError.position()` is a character offset suitable for an editor diagnostic.
+
+Column names resolve without case sensitivity and accept optional `INFO/`
+prefixes. Text equality checks both the complete value and its individual terms,
+ignoring case and treating underscores as spaces. FILTER terms use semicolons;
+clinical-significance fields also split slash and pipe separators. Other text
+lists use ampersands and commas. Contains checks the normalized complete cell;
+regex checks the original decoded cell with case-insensitive matching. Missing
+values do not match ordinary comparisons, including negative comparisons; use
+explicit missing/present tests or boolean negation when including them. Numeric
+columns compare their retained numeric values, including the existing maximum
+of usable list terms. A numeric NaN is missing. Comparison targets use Java
+floating-point spelling, including `Infinity` and `NaN`.
+
+`check` validates every branch against the complete schema before column data
+is scanned. Unknown columns include up to five similar names; text/number misuse,
+invalid numeric targets and regex syntax have explicit diagnostics. Expressions
+are bounded to 64 KiB of valid UTF-8, 4,096 tokens, 64 nesting levels and 1,024
+values per comparison list. The parsed expression and reported column set do
+not expose mutable syntax structures.
+
+`select(expression, store, writeBudget, cancellation)` runs synchronously and
+returns an owned `VariantSelection`. Numeric columns and dictionary codes are
+streamed; each text dictionary value is tested once. High-cardinality columns
+read complete source-backed values only for rows still in the current domain.
+AND conditions prioritize indexed work; OR evaluates remaining rows and NOT
+complements its current domain. Callers run this disk I/O away from the UI thread.
+For user-supplied expressions, use `VariantRuntime.Session.select` below. A Java
+regex matcher cannot be reliably preempted by a cancellation callback alone;
+the owned process supplies the hard deadline and termination boundary.
+
+Intermediate masks live on disk. Each fixed block represents 8,192 source rows
+with a prefix match count and a SHA-256 bound to the cache token, selection ID,
+schema fingerprint, source row count and block position. Invalid ranks, nonzero
+padding and changed/truncated blocks fail. At most 256 intermediate files and
+64 retained selections are supported per cache. The caller's positive disk-write
+budget accounts for all intermediate and final writes, including files later
+removed. Failed or cancelled evaluations remove their own intermediate files
+and preserve previously retained selections.
+
+A retained selection stores immutable expression/ownership metadata and source
+order. `page(firstMatch, count)` returns at most 200 source row indexes using
+ranked blocks; match ordinals are distinct from source row indexes. Paging
+validates the blocks it touches, including binary-search probes. A complete
+`scan` validates every block and rank. Callers publish scan output only after the
+operation succeeds. Neither operation allocates an array for the entire result.
+`detach` preserves files for another owned worker; `reopen` requires the explicit
+store and original handle. `close` deletes only that selection's owned files,
+even when its original source changed. Cache shutdown checks every direct child
+before deleting anything. It waits up to one second for transient foreign entries
+to disappear and retains persistent unknown files. Windows empty-directory
+removal retries preserve directory identity and never delete additional children.
+
+## Worker filters and selected pages
+
+`VariantRuntime.Session.select` evaluates an expression in an owned variant Java
+process and returns an adopted selection handle. It defaults to two minutes and
+a cumulative disk-write budget based on the cache filesystem's available space
+with 256 MiB reserved. The explicit overload accepts a positive write budget and
+a deadline up to 15 minutes. Null and blank expressions select all source rows.
+The existing per-session operation gate and shared two-worker process limit
+apply; queued time counts toward the deadline. Filtering never compiles or runs
+user regex patterns in the IDE process.
+
+Syntax failures arrive as `VariantFilter.SyntaxError`, including the exact
+character position and a bounded message. Truncated, malformed, wrong-operation,
+wrong-request or wrong-cache replies fail before adoption. A selection's ID is
+chosen by the parent request. The worker streams the final ranked mask under
+that ID, binding its checksums to the requested cache/schema/source ownership.
+Only complete results with the original source identity are adopted. Up to 64
+selections may be retained in a session; explicitly `release` unused handles.
+
+`Session.page(selection, firstMatch, count, columns, cancellation)` decodes an
+entire selected page in one child process. Match ordinals remain separate from
+the source row indexes carried by each returned row. Rows retain source order;
+columns retain caller order. The same 200-row, 256-column, 4 KiB cell/note and
+2 MiB combined text limits apply, with clipping flags and a `next` match ordinal
+for continuation. Foreign, forged, released and closed-session handles are
+rejected. A failed page read preserves the retained selection.
+
+Cancellation, deadline, protocol failure or a source change terminates the owned
+worker before parent cleanup acquires the cache lock. Cleanup removes that
+request's unfinished result and recognized temporary masks, retaining previously
+adopted selections and unknown neighboring files. This also covers cancellation
+after result metadata was committed but before the IDE accepted its reply.
+Explicit release deletes only owned selection files and does not require the
+original source to still exist. Session close cancels active work and reclaims
+its cache asynchronously through `disposal()`.
+
+## Filter preset catalog and native settings
+
+`VariantFilterPresets` supplies nine named filters over existing annotations:
+
+| Preset | Condition and alternative fields |
+| --- | --- |
+| Not common | `gnomAD_max_AF < 0.05` or missing |
+| Rare or absent | `gnomAD_max_AF < 0.01` or missing |
+| High or moderate impact | `IMPACT` or `Annotation_Impact` in `HIGH, MODERATE` |
+| Splicing | `SpliceAI_max >= 0.2` |
+| ClinVar pathogenic terms | `clinvar_ClinicalSignificance`, `CLNSIG`, `ClinVar_CLNSIG` or `CLIN_SIG` in `pathogenic, likely pathogenic` |
+| Exclude ClinVar benign terms | Negate membership in `benign, likely benign` using the same aliases |
+| REVEL score | `REVEL` or `REVEL_score >= 0.644` |
+| AlphaMissense score | `am_pathogenicity`, `AlphaMissense_score` or `AlphaMissense >= 0.564` |
+| Passed caller filters | `FILTER = PASS` |
+
+The first alternative whose referenced columns exist is used, including optional
+`INFO/` prefixes and case-insensitive field matching. Availability checks field
+existence, including empty columns. They preserve alternative order and parse
+syntax without compiling regex or evaluating column types. Invalid filter-language syntax and
+missing fields skip an alternative; a preset with no usable alternative is
+unavailable. `resolveAll` builds one bounded column index for a complete catalog
+using the worker's summary, without opening the VCF in the IDE.
+
+These are comparisons over annotation values. The ClinVar exclusion keeps
+missing values; its positive pathogenic-term counterpart requires a matching
+term. The AlphaMissense numeric filter includes the exact value `0.564`. The
+provider's separately supplied class uses a strict `> 0.564` cutoff, as documented
+in its [data README](https://storage.googleapis.com/dm_alphamissense/README.pdf).
+Existing annotation class values and original source rows remain unchanged.
+
+`combine` joins selected available presets and the free condition with AND,
+parenthesizing individual parts to preserve OR precedence. The free condition
+is parsed first for its own syntax offsets; the combined expression must still
+fit the normal syntax, nesting and 64 KiB bounds. Evaluation uses the owned
+session commands above.
+
+`VariantFilterPresetSettings` is a native application service stored in
+`options/karyoforge-variant-filters.xml` under component name
+`org.openkaryon.karyoforge.variant.filters`, with roaming disabled. Presets and
+snapshots are defensively copied. Saving the same trimmed name replaces that
+preset at the end of the list while keeping its identity. Names are matched
+exactly; case-distinct names remain distinct. Removal, an explicitly empty
+catalog and custom alternatives survive reload. A stale settings draft cannot
+overwrite a catalog changed by another editor. Reset restores the nine defaults.
+
+A catalog supports 128 presets, 16 alternatives per preset, 256 UTF-8 bytes per
+name, 64 KiB per expression and 1 MiB of combined identity/name/expression text.
+Names exclude control characters; persisted text must use supported Unicode.
+State normalization inspects at most 512 entries, 2,097,152 expression input
+UTF-16 units and 2 MiB of decoded expression text, retaining bounded valid entries in
+order and at most 16 diagnostics. Malformed alternatives and duplicate entries
+are omitted; syntax-invalid text is retained for editing but skipped during
+availability resolution. Malformed nonempty input with no usable entries keeps
+the existing catalog. Missing provisioned identities are generated deterministically.
+
+Ordinary settings remain readable XML. Entries containing supplementary Unicode
+use bounded, strictly decoded UTF-8 Base64 fields so native XML serialization
+preserves complete names and expressions. Existing plain-text entries remain
+supported; unsupported encodings produce a load diagnostic. For machine
+provisioning, copy a configured profile's options file into
+`/etc/karyoforge/defaults/options/` or `/etc/karyoforge/managed/options/` using the
+[launcher provisioning rules](LINUX_DISTRIBUTION.md#machine-provisioning).

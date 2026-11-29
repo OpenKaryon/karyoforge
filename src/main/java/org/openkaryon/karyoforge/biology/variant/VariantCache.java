@@ -71,19 +71,44 @@ public final class VariantCache {
         }
         void unchangedOwner() throws IOException {if (closed) throw new IOException("Variant cache is closed.");marker(handle);}
         public void delete() throws IOException {
-            unchangedOwner();var children = new ArrayList<Path>();
-            try (DirectoryStream<Path> files = Files.newDirectoryStream(handle.directory())) {
-                for (Path file : files) {if (children.size() == 16_384 || !allowed(file.getFileName().toString())) throw new IOException("Unexpected files in the owned variant cache; retaining it.");regular(file);children.add(file);}
+            unchangedOwner();var directoryIdentity = Files.readAttributes(handle.directory(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);var children = new ArrayList<Path>();
+            for (int attempt = 0; ; attempt++) {
+                unchangedOwner();children.clear();Path unexpected = null;
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(handle.directory())) {
+                    for (Path file : files) {
+                        if (children.size() == 16_384 || !allowed(file.getFileName().toString())) {unexpected = file;break;}
+                        regular(file);children.add(file);
+                    }
+                }
+                if (unexpected == null) break;
+                if (attempt == 40) throw new IOException("Unexpected files in the owned variant cache; retaining it: " + unexpected.getFileName());
+                pauseCleanup();
             }
             // Validate all direct children before deleting any; this cache never creates subdirectories.
             for (Path file : children) if (!file.getFileName().toString().equals(LOCK)) Files.delete(file);
-            close();Files.delete(handle.directory().resolve(LOCK));Files.delete(handle.directory());
+            close();Files.delete(handle.directory().resolve(LOCK));deleteEmptyDirectory(handle.directory(), directoryIdentity);
         }
         @Override public void close() throws IOException {
             if (closed) return;closed = true;try {lock.release();} finally {channel.close();}
         }
     }
-    private static boolean allowed(String name) {return List.of(MARKER, LOCK, "source.vcf", "spool", "offsets", "schema", "schema.pending").contains(name) || name.matches("[0-9]{1,4}\\.(num|txt|dict)");}
+    private static void pauseCleanup() throws IOException {
+        try {Thread.sleep(25);}catch (InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IOException("Variant cache cleanup was interrupted.", interrupted);}
+    }
+    // Windows can briefly retain pending directory entries after all owned files were deleted.
+    // Retry only removal of the same empty directory; never remove additional children here.
+    private static void deleteEmptyDirectory(Path directory, BasicFileAttributes identity) throws IOException {
+        for (int attempt = 0; ; attempt++) {
+            var current = Files.readAttributes(directory, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!current.isDirectory() || !directory.toRealPath().equals(directory) || !java.util.Objects.equals(current.fileKey(), identity.fileKey()) || !current.creationTime().equals(identity.creationTime())) throw new IOException("Variant cache directory identity changed during cleanup.");
+            try {Files.delete(directory);return;}
+            catch (java.nio.file.DirectoryNotEmptyException pending) {
+                if (attempt == 40) throw pending;
+                pauseCleanup();
+            }
+        }
+    }
+    private static boolean allowed(String name) {return List.of(MARKER, LOCK, "source.vcf", "spool", "offsets", "schema", "schema.pending").contains(name) || name.matches("[0-9]{1,4}\\.(num|txt|dict)") || name.matches("filter-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(tmp|bits|meta)");}
     /** Only old marked sessions with a dead creator and an available operation lock are reclaimed. */
     public static int sweep(Path root, Duration age, Runnable cancellation) throws IOException {
         if (age.compareTo(Duration.ofDays(1)) < 0) throw new IllegalArgumentException("Variant cache retention must be at least one day.");

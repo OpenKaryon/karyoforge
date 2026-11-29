@@ -141,6 +141,128 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native variant filter acceptance
+
+All 397 focused native checks passed without failures, errors or skips. Twelve
+editor checks cover passive construction, background-only import, single lazy
+activation, registered VCF editor coexistence, actual worker filtering and regex
+diagnostics, gzip source retention and no forced compressed-file document.
+They verify unsaved Text rejection, bounded pages and column choice, literal
+names/cells, clipped details and preserved header order across page changes.
+
+Controlled late imports and filters verify cancellation, abandoned-candidate
+disposal, exact selection release, source-change rejection and unchanged prior
+pages. Reload updates column labels even when numeric column indices match the
+previous schema. Native preset controls save/remove combined conditions; the
+multiline alternative dialog preserves independent expressions and Unicode.
+
+The packaged Windows IDE passed an isolated VM GUI scenario through the actual
+visible controls. It imports 205 records, navigates to a second page, filters the
+complete source, combines a caller preset with a free condition, and retains the
+accepted two-row result after an invalid regex. It switches through Preview/Text,
+opens ordinary gzip and applies a real REVEL annotation predicate. Both original
+sources remain byte-identical, and no index is created. The test uses the owned
+VM runtime and test-only Driver bridge; no host desktop automation is needed.
+Strict plugin/structure verification, Windows distribution verification, all
+76 Make tool checks, lint and public audit also passed.
+
+## Variant preset catalog acceptance
+
+All 385 focused native biology, preview, icon, process and preset checks passed
+without failures, errors or skips. Nineteen new checks cover immutable catalogs,
+field availability, composition and native settings. All 235 backend checks
+also passed against current public classes with a 32 MiB heap. Preset availability
+uses only bounded syntax and column metadata; an invalid regex remains available
+when its fields exist and is diagnosed by the owned worker when applied.
+
+Independent reference compilation confirms all 19 ordered alternatives of the
+nine built-ins, 27 availability resolutions and 17 exact row selections across
+annotated, alternate-field and empty-primary-field sources. Checks retain the
+first available field even when its values are missing, preserve INFO aliases
+and Unicode case-insensitive field matching, and keep AND/OR grouping intact.
+Free-condition errors are reported first; combined conditions retain global
+size/nesting limits.
+
+The registered application service writes its public component through the
+actual IDE component store inside the isolated test checkout. A fresh settings
+instance reloads that native options XML, preserving default/custom definitions,
+quotes, multiline expressions and supplementary Unicode. Unicode-bearing entries
+use bounded strict UTF-8 storage encoding; ordinary entries remain readable XML.
+Malformed encoded text cannot silently become replacement characters.
+
+Tests cover exact-name replacement, stable identities, removal and empty-catalog
+reload, reset, stale-draft rejection and defensive snapshots. Oversized catalogs,
+alternatives and combined text remain bounded; malformed entries preserve valid
+neighbors and no-valid-entry input retains the current catalog. Loading inspects
+bounded prefixes even when given an Integer.MAX_VALUE-sized list view and caps
+its diagnostics. Strict plugin/structure verification, 76 tool checks, lint and
+audit passed. See [Annotated variants](ANNOTATED_VARIANTS.md) for the API and
+[Linux distribution](LINUX_DISTRIBUTION.md#machine-provisioning) for options-file
+provisioning.
+
+## Owned variant filter commands acceptance
+
+All 366 focused native biology, preview, icon and process checks passed without
+failures, errors or skips. Fifteen new checks cover filter requests, selected
+pages, diagnostics and adopted selection ownership. All 227 backend checks
+also passed against current public classes with a 32 MiB heap; owned workers
+retain their separate 192 MiB heap cap and shared two-process limit.
+
+Actual Java children filter plain VCF, ordinary gzip and BGZF. Sparse pages
+preserve selected source indexes, match ordinals, requested column order and
+original source bytes. A 256-column Unicode page reaches its combined text
+budget, reports clipping and continues at the correct match ordinal. Protocol
+checks reject every truncation of both request/result forms, trailing bytes,
+foreign contexts, altered selections, wrong views and invalid diagnostics.
+Typed syntax errors preserve their exact expression offsets.
+
+A real polynomial-backtracking regex over a 10,000-character text cell reaches
+its two-second owned deadline after creating a mask. Active cancellation and
+session close terminate the actual regex worker and reclaim abandoned masks.
+Another test cancels after committed result metadata exists but before the IDE
+adopts its reply; the exact new result disappears and the previous selection
+remains readable. All cases finish with zero active child processes.
+
+Failed syntax, disk-write limits and page errors retain earlier selections.
+Foreign, forged and released handles cannot launch another worker. The session's
+64-selection limit rejects before launch and permits explicit release/reuse.
+Release also works after the original source is deleted. Request cleanup retains
+unrelated selections, unknown cache neighbors and the original source. Strict
+plugin/structure verification, 76 tool checks, lint and audit passed. See
+[Annotated variants](ANNOTATED_VARIANTS.md) for the owned session API.
+
+## Variant filter engine acceptance
+
+All 351 focused native biology, preview, icon and process checks passed without
+failures, errors or skips. Eighteen new checks cover typed boolean filters and
+retained ranked selections. All 212 backend checks also passed against current
+public classes with a 32 MiB heap. A 300,000-row source over 12 MiB exercises
+streaming numeric predicates and indexed narrowing before high-cardinality
+source-row regex fallback. A separate 32 MiB Java process reopens the explicitly
+selected cache and retained selection without import-time objects.
+
+The independently compiled private filter and current public classes give
+identical selected source-row indexes and syntax positions/messages for 130
+expressions over the same annotated fixture. Cases include precedence,
+negation, INFO aliases, text/list normalization, numeric comparisons, missing
+values, regex and early unknown-field/type errors. The reference uses its own
+HTSJDK 5.0.2 dependency; the public runtime remains on HTSJDK 6.0.0.
+
+Pages cover dense, sparse, empty and partial blocks and preserve source row
+order. Checks reject corrupted metadata, ranks and padding, changed inputs and
+cancelled reads. They distinguish bounded touched-block validation from a
+complete scan, including corruption with preserved timestamps. Failed/cancelled
+filters and disk-write limits preserve existing selections and remove temporary
+files. A 64-selection limit permits explicit release and prevents unbounded
+retention. All 1,000 production-class create/read/close cycles and final cache
+cleanup passed with a 32 MiB heap.
+
+Cleanup retains persistent foreign files. A controlled foreign writer verifies
+that transient entries disappear under their own ownership before any cache
+files are deleted. Strict plugin/structure verification, 76 tool checks, lint
+and audit passed. This acceptance covers the synchronous backend APIs in
+[Annotated variants](ANNOTATED_VARIANTS.md).
+
 ## Owned variant runtime acceptance
 
 All 333 focused native biology, preview, icon and process checks passed without

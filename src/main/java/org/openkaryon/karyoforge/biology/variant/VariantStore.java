@@ -127,6 +127,8 @@ public final class VariantStore implements AutoCloseable {
         if (closed) throw new IOException("Variant store is closed.");lease.unchangedOwner();metadata.originalStamp().check(original);metadata.dataStamp().check(data);
         for (String name : List.of("schema", "offsets")) {Path path = lease.path(name);var stamp = snapshots.get(path);if (stamp != null) stamp.check(path);}
     }
+    Path operationFile(String name) throws IOException {return lease.path(name);}
+    VariantCache.Handle operationHandle() throws IOException {lease.unchangedOwner();return lease.handle();}
     public void checkUnchanged() throws IOException {checkInputs();}
     public VariantSchema schema() {return schema;}
     public int rows() {return metadata.rows();}
