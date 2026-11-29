@@ -1,5 +1,10 @@
 # Nextflow editing
 
+Select the Nextflow language focus or Bioinformatics module in **Tools >
+KaryoForge > Presets & Modules** to expose the recommended application settings,
+then reopen Settings. Explicit **Set Up Project** remains available to configure
+a detected Nextflow project without changing those defaults.
+
 KaryoForge recognizes `.nf` scripts and files named `nextflow.config`. The
 editor highlights keywords, numbers, comments, and quoted strings, including
 multiline strings. It supports line and block comments and native pairing for

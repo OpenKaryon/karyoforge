@@ -306,6 +306,7 @@ tasks.test {
     if (sqliteDriver.isBlank()) {
         exclude("**/SqliteJdbcSessionTest.class")
         exclude("**/DatabaseEditorResultsTest.class")
+        exclude("**/DatabaseUsageOwnershipTest.class")
     }
     systemProperty("karyoforge.database.sqlite.driver", sqliteDriver)
     val postgresDriver = providers.gradleProperty("postgresDriver").orElse("").get()

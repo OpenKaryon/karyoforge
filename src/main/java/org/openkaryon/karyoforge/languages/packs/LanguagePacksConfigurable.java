@@ -25,6 +25,15 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public final class LanguagePacksConfigurable implements SearchableConfigurable {
+    private final LanguagePack[] offered;
+    public LanguagePacksConfigurable() { this(false); }
+    public LanguagePacksConfigurable(boolean recommendedOnly) {
+        var request = org.openkaryon.karyoforge.usage.UsageCapabilities.request(null, java.util.Set.of(), java.util.Set.of(), java.util.Set.of());
+        var selection = request.effectiveSelection();
+        boolean all = !recommendedOnly || Boolean.TRUE.equals(selection.overrides().get("language-servers"));
+        offered = java.util.Arrays.stream(LanguagePack.values()).filter(pack -> all || selection.languages().contains(pack.key())
+                || selection.modules().contains("bioinformatics") && (pack == LanguagePack.WDL || pack == LanguagePack.CWL)).toArray(LanguagePack[]::new);
+    }
     private static final Gson JSON = new Gson();
     private final Map<LanguagePack, Draft> drafts = new EnumMap<>(LanguagePack.class);
 
@@ -44,7 +53,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
 
     @Override
     public JComponent createComponent() {
-        selector = new JComboBox<>(LanguagePack.values());
+        selector = new JComboBox<>(offered);
         enabled = new JBCheckBox("Enable this language server");
         executable = new TextFieldWithBrowseButton();
         executable.getTextField().getAccessibleContext().setAccessibleName("Language server executable");
@@ -158,7 +167,7 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
         if (selector == null) return;
         var stored = LanguagePackSettings.getInstance();
         drafts.clear();
-        for (var pack : LanguagePack.values()) {
+        for (var pack : offered) {
             var profile = stored.profile(pack);
             drafts.put(pack, new Draft(profile.enabled, profile.executable, String.join("\n", profile.arguments),
                     profile.environment.isEmpty() ? "" : JSON.toJson(profile.environment),

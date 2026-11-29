@@ -105,7 +105,7 @@ public static class KaryoForgeUiPower {
     }
     $notebookFixtures = Join-Path $request.payload 'notebook-fixtures'
     $notebookPython = ''
-    $includeNotebook = -not $request.select.Count -or @($request.select | Where-Object { $_ -cmatch '^org\.openkaryon\.karyoforge\.uitest\.Notebook' }).Count -gt 0
+    $includeNotebook = -not $request.select.Count -or @($request.select | Where-Object { $_ -cmatch '^org\.openkaryon\.karyoforge\.uitest\.(Notebook|UsageVisibilityUiTest(?:$|#commonFilesAndExplicitNotebookExecutionRemainAvailableInEveryRole$))' }).Count -gt 0
     if ($includeNotebook -and (Test-Path -LiteralPath (Join-Path $notebookFixtures 'manifest.json'))) {
         $notebookRuntime = Join-Path $root 'notebook-runtime'
         $setupLog = Join-Path $results 'notebook-runtime-setup.log'

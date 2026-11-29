@@ -14,15 +14,20 @@ import static org.openkaryon.karyoforge.remote.RemoteToolsPanelTest.component;
 
 public final class RemoteToolsRuntimeIntegrationTest extends BasePlatformTestCase {
     private RemoteHosts.Snapshot original;
+    private org.jdom.Element originalUsage;
 
     @Override protected void setUp() throws Exception {
         super.setUp();
+        originalUsage = org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance().getState();
         original = RemoteHosts.getInstance().getState();
     }
 
     @Override protected void tearDown() throws Exception {
         try { RemoteHosts.getInstance().loadState(original); }
-        finally { super.tearDown(); }
+                finally {
+            org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance().loadState(originalUsage);
+            super.tearDown();
+        }
     }
 
     public void testThePanelRunsLiteralArgumentsAndVariablesWithRemoteOutputAndExitStatus() throws Exception {
@@ -94,6 +99,13 @@ public final class RemoteToolsRuntimeIntegrationTest extends BasePlatformTestCas
             ready(panel, capture);
             assertFalse(component(panel, "remoteRunSsh", JButton.class).isEnabled());
             assertFalse(component(panel, "remoteProbePython", JButton.class).isEnabled());
+            var usage = org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance();
+            usage.finish(usage.snapshot().revision(), new org.openkaryon.karyoforge.usage.UsageSelection(
+                    java.util.Set.of("everyday"), java.util.Set.of(), java.util.Set.of(), java.util.Map.of("remote-hpc", false)));
+            assertTrue(org.openkaryon.karyoforge.usage.UsageUi.getInstance(getProject()).activeCapabilities()
+                    .contains(org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC));
+            assertTrue(org.openkaryon.karyoforge.usage.UsageUi.visible(getProject(),
+                    org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC, null));
             assertTrue(component(panel, "remoteStop", JButton.class).isEnabled());
             var active = panel.activeProcess();
             component(panel, "remoteRunSsh", JButton.class).doClick();

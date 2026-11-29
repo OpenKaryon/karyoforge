@@ -141,6 +141,46 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native preset onboarding acceptance
+
+All 82 affected native checks pass with no failures, errors or skips, including
+11 onboarding/UI transaction checks, the 23 usage-model checks, 30 project-setup
+checks and 18 existing IDE-preference checks. Native checks cover three screens,
+Back/Cancel/Skip/Finish, application/project scope, stale Settings drafts, inherited
+defaults changing during a project draft, read-only unsupported schemas, literal
+provider requirements and Welcome/action registration. The wizard is nonmodal.
+
+Two isolated Windows VM scenarios pass. The onboarding scenario exercises actual automatic first-run setup,
+discarded choices, combined roles, selected languages/modules, preview and Back,
+then Finish without interpreter assignment. It saves an independent General
+editing project override through Skip and restarts the same project/profile.
+Both scopes persist in native storage, and completed onboarding is not reopened
+automatically. Existing GUI scenarios use an explicit accepted common-core profile
+instead of encountering unrelated onboarding. Strict plugin/structure verification
+and packaged Windows startup pass with the existing API compatibility baseline.
+The existing project-setup scenario also repeats cancellation, explicit interpreter
+assignment and execution, then restarts with the optional LSP plugin disabled.
+
+## Workspace usage model acceptance
+
+All 41 affected native checks pass without failures, errors or skips, including
+23 usage-model checks and 18 existing IDE-preference checks. The decision matrix
+covers all 16 role combinations and all 16 module combinations, independent
+language focuses, manual overrides, explicit context, active operations, missing
+providers and isolated project selections. Unknown IDs grant no capability.
+
+Native application/workspace services verify separate scopes, inheritance reset,
+non-roaming/local storage, XML reload and preservation of SDKs, runs and existing
+project-setup preferences. State checks cover Finish/Skip/dismissal, stale and
+competing drafts, deep copies, unknown extension fields, newer/malformed versions
+and explicit unversioned-state migration. Two regression checks first reproduce,
+then verify fixes for incomplete XML entries and duplicate known overrides.
+
+Strict plugin/structure verification retains the existing compatibility baseline.
+The model has no startup registration and changes no menu, editor, runtime or
+tool-window registration. Its acceptance covers decision and persistence APIs;
+it does not claim a user-visible preset wizard or GUI visibility acceptance.
+
 ## Native project setup acceptance
 
 There are 92 distinct passing affected native checks with no failures, errors or
@@ -1747,3 +1787,58 @@ These checks do not establish installer/uninstaller interaction, Linux/macOS
 runtime behavior, pixel-by-pixel splash fidelity, remote notebook kernels,
 interactive widgets or genomic/workflow capabilities. Historical reference
 reports remain separate from executed public-plugin acceptance.
+
+## Contextual workflow visibility acceptance
+
+The default native regression passed all 826 checks. The contextual UI change
+also passed 155 distinct affected native/runtime checks,
+including ten real owned SSH/Slurm fixture checks and twelve new visibility,
+settings and database-ownership checks. Strict plugin verification remains
+Compatible with the existing seven scheduled-removal, two deprecated and six
+experimental API diagnostics. Both General editing and Software Development
+portable Windows startup profiles passed the Settings registration checks.
+
+Three GUI methods passed in completed leaf-test reports on the separate Windows
+11 VM using the same frozen
+portable IDE and isolated versioned test payloads. They covered common CSV, Markdown, FASTA and VCF
+views and repeated explicit notebook execution across all four roles; live
+Settings tree changes; database connection/result/control retention after
+module-off; and restored Slurm history with every optional module off. These
+checks verify this UI change and do not replace whole-product or Linux runtime
+acceptance. Test-only SQLite JDBC remains an explicit GUI payload input.
+
+The current Linux amd64 package was rebuilt and installed in an owned Linux
+container. Both General editing and Software Development passed headless
+Settings/provider startup verification. This does not establish a graphical
+Linux desktop acceptance result.
+
+## Simultaneous project scope acceptance
+
+Two completed GUI methods passed on the separate Windows 11 VM with the same
+frozen portable IDE and test payload: simultaneous-project scope and the
+existing first-run onboarding/restart scenario. The project check exercised
+independent palette/window choices in two actual frames, fixed-scope application
+Settings, explicit inheritance/default changes, and saving a frontend file.
+The shared Swing text reader uses a single EDT operation. These are GUI-harness
+changes; production sources, plugin and portable IDE bytes are unchanged from
+the preceding contextual-visibility acceptance. The default native regression
+and strict verifier results recorded for that artifact remain its product
+evidence. The source-tool checks and publication hooks passed for this commit.
+
+## Large and compressed viewer role acceptance
+
+One completed Windows VM GUI invocation checked all four usage roles using the
+unchanged portable product artifact. It exercised exact gzip CSV Next/Previous
+pages, a 67,109,888-base FASTA record in both plain and gzip files, and a real
+BGZF BED/TBI query with two overlapping results. Editors were recreated between
+source visits. Displayed sequence details stayed bounded, input SHA-256 values
+remained unchanged and no replacement indexes were created. The native usage
+wizard confirmed that file use did not select optional modules or language
+focuses. The first harness attempt rejected Close All Tabs before any editor
+existed; the corrected test guards that initial state. No product change is
+claimed for that harness correction.
+
+The GUI JUnit report has one successful method and no failures, errors or skips.
+This supplements the existing four-role common-file/notebook and individual
+indexed-format scenarios; it is not a count of distinct runtime-engine tests.
+Source-tool checks and publication hooks passed for the feature.

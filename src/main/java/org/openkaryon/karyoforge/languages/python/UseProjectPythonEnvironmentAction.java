@@ -14,10 +14,11 @@ public final class UseProjectPythonEnvironmentAction extends DumbAwareAction {
     @Override public @NotNull ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.BGT; }
 
     @Override public void update(@NotNull AnActionEvent event) {
-        event.getPresentation().setEnabledAndVisible(PythonModuleContext.available(event.getProject()));
+        event.getPresentation().setEnabledAndVisible(PythonModuleContext.visible(event));
     }
 
     @Override public void actionPerformed(@NotNull AnActionEvent event) {
+        if (!PythonModuleContext.visible(event)) return;
         Module module = PythonModuleContext.choose(event);
         if (module != null) choose(module);
     }

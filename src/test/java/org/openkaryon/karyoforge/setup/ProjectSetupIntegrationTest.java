@@ -136,9 +136,13 @@ public final class ProjectSetupIntegrationTest extends BasePlatformTestCase {
     }
     public void testEntryPointsGlobalOfferAndProjectDismissalUseNativeStateWithoutOffersInTests() throws Exception {
         assertTrue(ActionManager.getInstance().getAction(ProjectSetupAction.ID) instanceof ProjectSetupAction); assertTrue(new SetupPreferences.Snapshot().offerOnOpen);
-        SetupPreferences.getInstance().setOfferOnOpen(true); assertTrue(ProjectSetupStartup.allowed(getProject())); assertFalse(ProjectSetupStartup.shouldOffer(getProject()));
-        PropertiesComponent.getInstance(getProject()).setValue(ProjectSetupLauncher.DISMISSED, true); assertFalse(ProjectSetupStartup.allowed(getProject()));
-        PropertiesComponent.getInstance(getProject()).unsetValue(ProjectSetupLauncher.DISMISSED); SetupPreferences.getInstance().setOfferOnOpen(false); assertFalse(ProjectSetupStartup.allowed(getProject()));
+        var usage = org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance(); var previous = usage.getState();
+        try {
+            usage.finish(usage.snapshot().revision(), new org.openkaryon.karyoforge.usage.UsageSelection(Set.of("development"), Set.of(), Set.of("python"), Map.of()));
+            SetupPreferences.getInstance().setOfferOnOpen(true); assertTrue(ProjectSetupStartup.allowed(getProject())); assertFalse(ProjectSetupStartup.shouldOffer(getProject()));
+            PropertiesComponent.getInstance(getProject()).setValue(ProjectSetupLauncher.DISMISSED, true); assertFalse(ProjectSetupStartup.allowed(getProject()));
+            PropertiesComponent.getInstance(getProject()).unsetValue(ProjectSetupLauncher.DISMISSED); SetupPreferences.getInstance().setOfferOnOpen(false); assertFalse(ProjectSetupStartup.allowed(getProject()));
+        } finally { usage.loadState(previous); }
     }
     public void testUneditedOfferDoesNotOverwritePreferenceChangedWhileDialogWasOpen() throws Exception {
         Path root = root("no technology"); SetupPreferences.getInstance().setOfferOnOpen(true); var dialog = new ProjectSetupDialog(getProject(), assess(root, tools(root)));

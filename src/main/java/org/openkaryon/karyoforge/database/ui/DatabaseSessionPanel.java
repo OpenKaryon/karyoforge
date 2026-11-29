@@ -54,6 +54,7 @@ import java.util.function.Supplier;
 /** One preserved source view, connection and command lane in the project. */
 final class DatabaseSessionPanel extends JPanel implements Disposable {
     private final Project project;
+    private final org.openkaryon.karyoforge.usage.UsageUi.Retention usage;
     private final DatabaseEditorBridge editorBridge;
     private final DatabaseDriverCleanup cleanup = ApplicationManager.getApplication().getService(DatabaseDriverCleanup.class);
     private final Runnable onStateChanged;
@@ -124,6 +125,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
                          Runnable onStateChanged) {
         super(new BorderLayout(0, 4));
         this.project = project;
+        usage = org.openkaryon.karyoforge.usage.UsageUi.getInstance(project).retain(org.openkaryon.karyoforge.usage.UsageCatalog.Capability.DATABASES);
         this.profile = profile;
         this.editorBridge = editorBridge;
         this.onStateChanged = onStateChanged;
@@ -1021,6 +1023,9 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
 
     private void updateControls() {
         boolean cleanupPending = cleanupPending();
+        usage.setRequired(connected || busy || cleanupPending || inlineResults.fetched != null
+                || editorResults.values().stream().anyMatch(result -> result.fetched != null)
+                || tablePage != null || !drafts.isEmpty());
         connect.setEnabled(!busy && !connected && !cleanupPending);
         testConnection.setEnabled(!busy && !cleanupPending);
         retryCleanup.setVisible(cleanupPending);
@@ -1075,6 +1080,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
 
     @Override public void dispose() {
         disposed = true;
+        com.intellij.openapi.util.Disposer.dispose(usage);
         if (active != null) cancels.execute(active::stop);
         String sourceId = profile.id();
         commands.execute(() -> {

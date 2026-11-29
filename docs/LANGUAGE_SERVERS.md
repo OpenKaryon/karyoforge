@@ -1,5 +1,11 @@
 # Language servers
 
+Select the corresponding language focus in **Tools > KaryoForge > Presets &
+Modules** to expose the recommended Language Servers page, then reopen Settings.
+Explicit **Set Up Project** can also open the full supported language-pack dialog
+without changing application defaults. The application page follows application
+choices, independently of a local project override.
+
 KaryoForge uses the platform editor for syntax highlighting, comments, and
 bracket pairing. An external language server can supply diagnostics, cross-file
 navigation, and Structure over standard input and output.

@@ -1,5 +1,10 @@
 # Gradle and Maven imports
 
+The application **Build Tool Imports** page is recommended for **Software
+Development** or a selected **JVM** language focus. Choose these through **Tools >
+KaryoForge > Presets & Modules**, then reopen Settings. Hiding the page does not
+rewrite existing import preferences or project build files.
+
 **Settings → Tools → KaryoForge → Build Tool Imports** has a **Require explicit
 import and reload** preference. It is enabled by default.
 

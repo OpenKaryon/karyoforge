@@ -27,6 +27,11 @@
                         dynamic="true"/>
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="org.openkaryon.karyoforge.usage.UsageStartup"/>
+        <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.usage.defaults"
+                                 displayName="Presets &amp; Modules" instance="org.openkaryon.karyoforge.usage.UsageConfigurable"/>
+        <projectConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.usage.project"
+                             displayName="Project Presets &amp; Modules" instance="org.openkaryon.karyoforge.usage.UsageConfigurable$Local"/>
         <notificationGroup id="KaryoForge Project Setup" displayType="BALLOON"/>
         <postStartupActivity implementation="org.openkaryon.karyoforge.setup.ProjectSetupStartup"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.projectSetup"
@@ -74,7 +79,7 @@
                                  instance="org.openkaryon.karyoforge.settings.RunSettingsConfigurable"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.buildImports"
                                  displayName="Build Tool Imports"
-                                 instance="org.openkaryon.karyoforge.settings.BuildImportConfigurable"/>
+                                 provider="org.openkaryon.karyoforge.usage.UsageSettingsProviders$Imports"/>
         <postStartupActivity implementation="org.openkaryon.karyoforge.settings.RunDefaultsStartup"/>
         <configurationType implementation="org.openkaryon.karyoforge.run.ShellRunType"/>
         <configurationType implementation="org.openkaryon.karyoforge.run.NextflowRunType"/>
@@ -84,7 +89,7 @@
         <programRunner implementation="org.openkaryon.karyoforge.run.ScriptProgramRunner"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.remote.hosts"
                                  displayName="Remote Hosts"
-                                 instance="org.openkaryon.karyoforge.remote.RemoteHostsConfigurable"/>
+                                 provider="org.openkaryon.karyoforge.usage.UsageSettingsProviders$Remote"/>
         <lang.inspectionSuppressor language=""
                                   implementationClass="org.openkaryon.karyoforge.settings.SpellingInspectionSuppressor"/>
         <editorNotificationProvider implementation="org.openkaryon.karyoforge.languages.python.PythonInterpreterNotification"/>
@@ -93,10 +98,13 @@
                                   implementationClass="org.openkaryon.karyoforge.languages.python.MissingPythonInterpreterSuppressor"/>
     </extensions>
     <applicationListeners>
+        <listener class="org.openkaryon.karyoforge.usage.UsageWelcomeListener" topic="com.intellij.ide.AppLifecycleListener"/>
         <listener class="org.openkaryon.karyoforge.settings.BuildImportProjectListener"
                   topic="com.intellij.openapi.project.ProjectManagerListener"/>
     </applicationListeners>
     <projectListeners>
+        <listener class="org.openkaryon.karyoforge.usage.UsageWindowListener" topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
+        <listener class="org.openkaryon.karyoforge.usage.UsageWindowListener" topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
         <listener class="org.openkaryon.karyoforge.database.ui.DatabaseEditorSelectionListener"
                   topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
     </projectListeners>
@@ -117,6 +125,14 @@
             <add-to-group group-id="ToolsMenu" anchor="before" relative-to-action="org.openkaryon.karyoforge.tools"/>
         </action>
         <group id="org.openkaryon.karyoforge.tools" text="KaryoForge" popup="true">
+            <action id="org.openkaryon.karyoforge.usage.change" text="Presets &amp; Modules..."
+                    description="Review application workflow defaults without installing or starting tools"
+                    class="org.openkaryon.karyoforge.usage.ChangeUsageAction">
+                <add-to-group group-id="WelcomeScreen.QuickStart" anchor="last"/>
+            </action>
+            <action id="org.openkaryon.karyoforge.usage.project" text="Project Presets &amp; Modules..."
+                    description="Override workflow preferences for this project only"
+                    class="org.openkaryon.karyoforge.usage.ChangeUsageAction$Local"/>
             <action id="org.openkaryon.karyoforge.setup.project" text="Set Up Project..."
                     description="Inspect project technologies and choose existing interpreters and language servers"
                     class="org.openkaryon.karyoforge.setup.ProjectSetupAction"/>

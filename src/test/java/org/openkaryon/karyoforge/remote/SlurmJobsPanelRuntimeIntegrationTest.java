@@ -18,10 +18,12 @@ import static org.openkaryon.karyoforge.remote.RemoteToolsPanelTest.component;
 
 public final class SlurmJobsPanelRuntimeIntegrationTest extends BasePlatformTestCase {
     private RemoteHosts.Snapshot originalHosts;
+    private org.jdom.Element originalUsage;
     private SlurmJobService.Snapshot originalJobs;
 
     @Override protected void setUp() throws Exception {
         super.setUp();
+        originalUsage = org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance().getState();
         originalHosts = RemoteHosts.getInstance().getState();
         originalJobs = SlurmJobService.getInstance(getProject()).getState();
         SlurmJobService.getInstance(getProject()).loadState(new SlurmJobService.Snapshot());
@@ -31,7 +33,10 @@ public final class SlurmJobsPanelRuntimeIntegrationTest extends BasePlatformTest
         try {
             RemoteHosts.getInstance().loadState(originalHosts);
             SlurmJobService.getInstance(getProject()).loadState(originalJobs);
-        } finally { super.tearDown(); }
+        }         finally {
+            org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance().loadState(originalUsage);
+            super.tearDown();
+        }
     }
 
     public void testSubmissionAndHistoricalLogsKeepTheOriginalHostAfterProfilesAreRemoved() throws Exception {
@@ -157,6 +162,13 @@ public final class SlurmJobsPanelRuntimeIntegrationTest extends BasePlatformTest
                 PlatformTestUtil.waitWithEventsDispatching("The owned panel batch starts", () -> handler.isProcessTerminated()
                         || capture.getOutput().getStdout().contains("owned panel waiting"), 35);
                 assertFalse(capture.getOutput().getStderr(), handler.isProcessTerminated());
+            var usage = org.openkaryon.karyoforge.usage.ApplicationUsagePreferences.getInstance();
+            usage.finish(usage.snapshot().revision(), new org.openkaryon.karyoforge.usage.UsageSelection(
+                    java.util.Set.of("everyday"), java.util.Set.of(), java.util.Set.of(), java.util.Map.of("remote-hpc", false)));
+            assertTrue(org.openkaryon.karyoforge.usage.UsageUi.getInstance(getProject()).activeCapabilities()
+                    .contains(org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC));
+            assertTrue(org.openkaryon.karyoforge.usage.UsageUi.visible(getProject(),
+                    org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC, null));
                 if (dispose) Disposer.dispose(panel);
                 else component(panel, "slurmStop", JButton.class).doClick();
                 PlatformTestUtil.waitWithEventsDispatching("The panel confirms remote cancellation", handler::isProcessTerminated, 40);

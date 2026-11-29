@@ -18,6 +18,11 @@ public final class PythonModuleContext {
         return project != null && !project.isDisposed() && ModuleManager.getInstance(project).getModules().length > 0;
     }
 
+    public static boolean visible(AnActionEvent event) {
+        return available(event.getProject()) && org.openkaryon.karyoforge.usage.UsageActions.allowed(event,
+                org.openkaryon.karyoforge.usage.UsageCatalog.Capability.PYTHON_SETUP);
+    }
+
     public static @Nullable Module choose(AnActionEvent event) {
         Project project = event.getProject();
         if (!available(project)) return null;

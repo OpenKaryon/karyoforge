@@ -20,11 +20,11 @@ public final class NewStudyAction extends DumbAwareAction {
     @Override public @NotNull ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.BGT; }
     @Override public void update(@NotNull AnActionEvent event) {
         var project = event.getProject();
-        event.getPresentation().setEnabledAndVisible(project != null && !project.isDisposed());
+        event.getPresentation().setEnabledAndVisible(project != null && !project.isDisposed() && org.openkaryon.karyoforge.usage.UsageActions.allowed(event, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.STUDIES));
     }
     @Override public void actionPerformed(@NotNull AnActionEvent event) {
         var project = event.getProject();
-        if (project == null || project.isDisposed()) return;
+        if (project == null || project.isDisposed() || !org.openkaryon.karyoforge.usage.UsageActions.allowed(event, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.STUDIES)) return;
         var dialog = new StudyDialog(project);
         if (dialog.showAndGet()) start(project, dialog.choice());
     }

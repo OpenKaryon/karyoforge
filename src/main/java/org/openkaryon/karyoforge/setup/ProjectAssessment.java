@@ -55,11 +55,16 @@ public final class ProjectAssessment {
     private ProjectAssessment() {}
 
     public static Result read(Project project, Path root, SetupTools tools, boolean probePython, Runnable check) throws IOException {
+        return read(project, root, tools, probePython, kind -> true, check);
+    }
+    public static Result read(Project project, Path root, SetupTools tools, boolean probePython,
+                              java.util.function.Predicate<ProjectKind> include, Runnable check) throws IOException {
         var scan = ProjectScan.read(root, ProjectScan.DEFAULT_BOUNDS, check); var items = new ArrayList<Item>();
         List<SetupPython.Candidate> interpreters = null;
         for (var entry : scan.matches().entrySet()) {
             check.run(); if (project.isDisposed()) throw new IOException("The project closed during assessment.");
-            ProjectKind kind = entry.getKey(); var evidence = entry.getValue();
+            ProjectKind kind = entry.getKey(); if (!include.test(kind)) continue;
+            var evidence = entry.getValue();
             if ((kind == ProjectKind.PYTHON || kind == ProjectKind.JUPYTER) && interpreters == null) {
                 var roots = new ArrayList<>(SetupPython.roots(project)); if (!roots.contains(root)) roots.add(root);
                 interpreters = probePython ? SetupPython.discover(roots, tools, check) : SetupPython.quick(roots, tools, check);

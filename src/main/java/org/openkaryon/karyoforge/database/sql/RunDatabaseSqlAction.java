@@ -26,7 +26,7 @@ public class RunDatabaseSqlAction extends AnAction implements DumbAware {
     @Override public void update(@NotNull AnActionEvent event) {
         var editor = event.getData(CommonDataKeys.EDITOR);
         var file = editor == null ? null : FileDocumentManager.getInstance().getFile(editor.getDocument());
-        event.getPresentation().setEnabledAndVisible(event.getProject() != null && accepts(file));
+        event.getPresentation().setEnabledAndVisible(event.getProject() != null && accepts(file) && org.openkaryon.karyoforge.usage.UsageUi.visible(event.getProject(), org.openkaryon.karyoforge.usage.UsageCatalog.Capability.DATABASES, file));
     }
 
     @Override public void actionPerformed(@NotNull AnActionEvent event) {

@@ -29,6 +29,8 @@ class SnakemakeRunType : ConfigurationTypeBase(
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {
+            override fun isApplicable(project: Project): Boolean = org.openkaryon.karyoforge.usage.UsageUi.workflowAvailable(
+                project, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.SNAKEMAKE_SETUP)
             override fun getId(): String = "Snakemake"
 
             override fun getOptionsClass(): Class<SnakemakeRunOptions> = SnakemakeRunOptions::class.java

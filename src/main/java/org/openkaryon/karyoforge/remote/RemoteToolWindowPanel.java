@@ -34,6 +34,7 @@ import java.util.UUID;
 /** Opening or editing the panel is local; only explicit command/probe actions start SSH. */
 final class RemoteToolWindowPanel extends JPanel implements Disposable {
     private final Project project;
+    private final org.openkaryon.karyoforge.usage.UsageUi.Retention usage;
     private final ConsoleView console;
     private final ComboBox<RemoteHostProfile> profiles = new ComboBox<>();
     private final JBTextField directory = field("remoteWorkingDirectory", "");
@@ -53,6 +54,7 @@ final class RemoteToolWindowPanel extends JPanel implements Disposable {
     RemoteToolWindowPanel(Project project) {
         super(new BorderLayout(0, 6));
         this.project = project;
+        usage = org.openkaryon.karyoforge.usage.UsageUi.getInstance(project).retain(org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC);
         setName("karyoforgeRemotePanel");
         profiles.setName("remoteHostProfile");
         profiles.getAccessibleContext().setAccessibleName("Remote host profile");
@@ -144,6 +146,7 @@ final class RemoteToolWindowPanel extends JPanel implements Disposable {
 
     private void updateButtons() {
         boolean busy = active != null && !active.isProcessTerminated();
+        usage.setRequired(active != null);
         boolean ready = !disposed && selectedProfile() != null && !busy;
         run.setEnabled(ready);
         probePython.setEnabled(ready);
@@ -213,6 +216,7 @@ final class RemoteToolWindowPanel extends JPanel implements Disposable {
 
     @Override public void dispose() {
         disposed = true;
+        com.intellij.openapi.util.Disposer.dispose(usage);
         var handler = active;
         if (handler != null && !handler.isProcessTerminated()) handler.requestCancellation();
     }

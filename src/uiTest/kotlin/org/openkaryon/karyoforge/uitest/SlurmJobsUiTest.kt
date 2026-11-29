@@ -28,6 +28,7 @@ class SlurmJobsUiTest {
             Files.copy(fixture, project.resolve(".idea").createDirectories().resolve("workspace.xml"))
         }
         val context = VmIde.context("slurm-jobs", project)
+        VmIde.usage(context) // Saved job ownership keeps controls reachable with every optional module off.
         context.paths.configDir.resolve("options/karyoforge-remote-hosts.xml").writeText("""
             <application><component name="org.openkaryon.karyoforge.remote.hosts">
               <option name="entries"><list><Entry>

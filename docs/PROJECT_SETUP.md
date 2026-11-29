@@ -87,6 +87,12 @@ environment and target in Run Configurations before execution. See
 
 ## Startup offers and persistence
 
+Automatic recommendations wait until preset onboarding is completed or dismissed.
+They follow explicit language focuses and the optional Bioinformatics module;
+General editing with no language focus produces no unrelated tool suggestions.
+Each detected technology is filtered independently. Existing global/project
+Don't Ask choices remain effective. See [presets and local preferences](USAGE_MODEL.md).
+
 By default, opening a project can offer a nonmodal **Set Up Project...**
 notification when Python needs setup, an installed server can be enabled or a
 new run recommendation is available. The startup check reads names, filesystem

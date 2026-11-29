@@ -49,6 +49,8 @@ class RScriptRunType : ConfigurationTypeBase(
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {
+            override fun isApplicable(project: Project): Boolean = org.openkaryon.karyoforge.usage.UsageUi.workflowAvailable(
+                project, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.R_SETUP)
             override fun getId(): String = "R script"
 
             override fun getOptionsClass(): Class<RScriptRunOptions> = RScriptRunOptions::class.java

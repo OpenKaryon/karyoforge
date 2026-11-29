@@ -11,13 +11,13 @@ public final class OpenRemoteToolsAction extends DumbAwareAction {
 
     @Override public void update(@NotNull AnActionEvent event) {
         var project = event.getProject();
-        event.getPresentation().setEnabledAndVisible(project != null && !project.isDisposed());
+        event.getPresentation().setEnabledAndVisible(project != null && !project.isDisposed() && org.openkaryon.karyoforge.usage.UsageActions.allowed(event, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC));
     }
 
     @Override public void actionPerformed(@NotNull AnActionEvent event) {
         var project = event.getProject();
-        if (project == null || project.isDisposed()) return;
+        if (project == null || project.isDisposed() || !org.openkaryon.karyoforge.usage.UsageActions.allowed(event, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC)) return;
         var window = ToolWindowManager.getInstance(project).getToolWindow(RemoteToolWindowFactory.ID);
-        if (window != null) window.activate(null);
+        if (window != null) { window.setAvailable(true); window.activate(null); }
     }
 }

@@ -33,6 +33,7 @@ public final class SlurmJobService implements PersistentStateComponent<SlurmJobS
         }
         if (before != null && !before.jobId().isEmpty() && before.job().terminal() && before.exitCode() != null && !receipt.job().terminal()) return;
         entries.put(receipt.token(), receipt);
+        org.openkaryon.karyoforge.usage.UsageUi.preferencesChanged(null);
     }
 
     public SlurmReceipt recover(SlurmReceipt receipt, Path local) throws ExecutionException {
@@ -155,6 +156,7 @@ public final class SlurmJobService implements PersistentStateComponent<SlurmJobS
 
     @Override public synchronized void loadState(@NotNull Snapshot snapshot) {
         entries.clear();
+        org.openkaryon.karyoforge.usage.UsageUi.preferencesChanged(null);
         if (snapshot.jobs == null) return;
         for (var saved : snapshot.jobs) {
             try {

@@ -26,6 +26,8 @@ public final class DatabaseEditorBridge {
 
     public DatabaseEditorBridge(Project project) { this.project = project; }
 
+    public static boolean ownsFile(VirtualFile file) { return file instanceof DatabaseConsoleFile || file instanceof DatabaseTableFile; }
+
     void attach(DatabasesPanel owner) { panel = owner; }
 
     void detach(DatabasesPanel owner) {
@@ -84,14 +86,15 @@ public final class DatabaseEditorBridge {
 
     void editTable(String sourceId, SchemaObject object) {
         var window = ToolWindowManager.getInstance(project).getToolWindow(DatabasesToolWindowFactory.ID);
-        if (window != null) window.show(() -> {
+        if (window != null) { window.setAvailable(true); window.show(() -> {
             if (panel != null) panel.editTable(sourceId, object);
-        });
+        }); }
     }
 
     public void run(VirtualFile editor, String text, int start, int end, boolean explain) {
         var window = ToolWindowManager.getInstance(project).getToolWindow(DatabasesToolWindowFactory.ID);
         if (window == null) return;
+        window.setAvailable(true);
         var console = editor instanceof DatabaseConsoleFile file ? file : null;
         var binding = console == null ? null : console.binding();
         window.show(() -> {

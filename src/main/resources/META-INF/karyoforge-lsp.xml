@@ -68,9 +68,9 @@
                                      implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.languageServers"
                                  displayName="Language Servers"
-                                 instance="org.openkaryon.karyoforge.languages.packs.LanguagePacksConfigurable"/>
+                                 provider="org.openkaryon.karyoforge.languages.packs.UsageLanguageSettingsProviders$Packs"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.settings.nextflow"
                                  displayName="Nextflow"
-                                 instance="org.openkaryon.karyoforge.languages.nextflow.NextflowServerConfigurable"/>
+                                 provider="org.openkaryon.karyoforge.languages.packs.UsageLanguageSettingsProviders$Nextflow"/>
     </extensions>
 </idea-plugin>

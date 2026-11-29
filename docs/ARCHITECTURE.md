@@ -39,10 +39,8 @@ parsing lives in `biology.preview`. Page cursors retain byte offsets and source
 snapshots. Stop or editor disposal cancels the owned background read.
 See [local data previews](DATA_PREVIEWS.md).
 
-The boundaries below define ownership
-for application code; they are not claims that those features are implemented
-in this source snapshot. Create directories together with working code rather
-than empty scaffolding.
+The packages below own the delivered runtime responsibilities. Keep each
+provider integration separate from the common file/editor and preference model.
 
 `settings.EditorPreferences` owns application editing state independently of
 usage roles and workflow modules. Its settings page refreshes diagnostics only
@@ -52,24 +50,23 @@ after Apply, and its inspection overlay does not rewrite inspection profiles.
 | --- | --- |
 | `usage` | Usage roles, optional workflow catalog, capability resolution and scoped preferences |
 | `settings` | Shared settings, explicit import/default behavior and reversible UI preferences |
-| `setup` | Role/module selection and explicit technology/runtime configuration |
+| `setup` | Bounded technology assessment and explicit runtime configuration |
 | `data` | Generic tables, text/log previews, paging and bounded shared input infrastructure |
 | `database` | JDBC driver leases, project session ownership and native database tools |
 | `notebook` | Notebook document model, editor, saved outputs and explicit kernel execution |
 | `biology` | Sequence/variant formats, indexed genomic views and biological study workflows |
 | `languages` | Language ownership, grammars, SDK integration and explicitly selected language servers |
-| `execution` | Run configurations, process lifecycle, environments and container adapters |
-| `workflows` | Pipeline-language integration and explicit graph inspection |
+| `run` | Native run configurations, process lifecycle, environments and container adapters |
+| `dag` | Explicit local pipeline graph inspection |
 | `database` | Connection profiles, SQL context, consoles, tables and results |
 | `remote` | SSH transport, Slurm jobs, logs and owned cancellation |
-| `agents` | Explicit console-agent integration, session persistence and optional entry points |
-| `ui` | Shared UI components, actions/palette infrastructure and icons |
+| `actions` | Workflow action groups and the native workflow palette |
 
 `biology` is a peer of generic data/notebook/language/execution facilities. CSV,
 TSV and log readers belong to generic data infrastructure even when they are
 used by biological viewers. Pipeline execution is not intrinsically biological.
 Language-specific children can live under `languages`, pipeline/graph support
-under `workflows`, and container support under `execution`.
+under `dag`, and container support under `run`.
 
 These ownership rules regroup reference responsibilities without requiring one
 Gradle subproject or installable plugin per package. Optional plugin descriptors
@@ -114,17 +111,23 @@ and workflow recommendations; it must not gate opening or operating an explicitl
 opened common file. Notebooks retain explicit execution in every usage role.
 
 The optional workflow IDs are `bioinformatics`, `databases`, `remote-hpc`,
-`console-agents` and `containers`. Selecting a role does not select these modules,
+and `containers`. Selecting a role does not select these modules,
 install plugins, start servers, connect to services or execute code. Application
 defaults and local project overrides have separate scopes. Common files, active
 operation controls and explicit manual choices take precedence over unrelated
 workflow recommendations.
 
+The implemented [usage model](USAGE_MODEL.md) defines immutable selections,
+explicit context/activity inputs and versioned application/workspace services.
+Its native nonmodal wizard, Settings pages and Welcome/project startup entry
+points share those services. Passive project-tool recommendations use the same
+language/module preferences without assigning a role from detected files.
+
 ## Persistence and provider ownership
 
 Project-owned runtime/component identifiers use the public namespace. A source
 package rename must be checked independently from persistence identity, saved
-run configurations, credential lookup and agent-session restoration. Importing
+run configurations and credential lookup. Importing
 older configuration requires an explicit conversion boundary; do not silently
 discard data or retain obsolete project identity throughout the runtime.
 
@@ -133,10 +136,10 @@ platform stores rather than being copied into usage preferences. Active Stop
 and management controls remain reachable after a role/module preference changes.
 Application Settings must not follow whichever project last received focus.
 
-The reference notebook imports Python APIs, so PythonCore remains a declared
-common dependency in the reference baseline. R/LSP integrations require
-descriptor and class-loading checks before they can become optional. Their
-actual source coupling is described in [the reference audit](REFERENCE_AUDIT.md).
+The common notebook editor uses Python APIs, so PythonCore remains a declared
+common dependency. Public LSP integration uses an optional descriptor; the R
+editor can be installed separately. Workflow visibility does not unload a plugin.
+The source comparison is recorded in [the reference audit](REFERENCE_AUDIT.md).
 
 ## Repository responsibilities
 

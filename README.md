@@ -32,6 +32,7 @@ when running its audit.
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)
+- [Presets, modules and local preferences](docs/USAGE_MODEL.md)
 - [Project setup and recommendations](docs/PROJECT_SETUP.md)
 - [Study scaffolds](docs/STUDIES.md)
 - [Pipeline graphs](docs/PIPELINE_GRAPHS.md)

@@ -18,11 +18,12 @@ public final class ChoosePythonInterpreterAction extends DumbAwareAction {
 
     @Override
     public void update(@NotNull AnActionEvent event) {
-        event.getPresentation().setEnabledAndVisible(PythonModuleContext.available(event.getProject()));
+        event.getPresentation().setEnabledAndVisible(PythonModuleContext.visible(event));
     }
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
+        if (!PythonModuleContext.visible(event)) return;
         Module module = PythonModuleContext.choose(event);
         if (module != null) choose(module);
     }

@@ -1,8 +1,8 @@
 # Windows VM GUI acceptance
 
 The GUI suite drives the public KaryoForge distribution with IDE Starter and
-Driver pinned to IC-252.28539.97. Kotlin is restricted to `src/uiTest`; its test
-runtime is separate from the Java product plugin. The bundle includes the
+Driver pinned to IC-252.28539.97. The Kotlin GUI suite has its own test
+runtime, separate from the shipped Java/Kotlin product plugin. The bundle includes the
 pinned SDK's Performance Testing plugin as test-only data. Each owned profile
 installs that plugin to provide Driver's server bridge; the public IDE archives
 do not include it. No GUI task runs an IDE on the development desktop.
@@ -427,3 +427,35 @@ record and verifies its full length and the next page. `FastqPreviewUiTest`
 covers multiline raw quality and a length mismatch. `VcfPreviewUiTest` checks
 metadata, pagination and literal sample fields. All four compare the source bytes
 before and after browsing the preview.
+
+## Workspace scope and onboarding scenarios
+
+`UsageScopeUiTest` opens two owned projects simultaneously in separate native
+frames. Different project overrides must keep independent workflow palette
+entries, tool-window availability and project drafts across repeated focus
+changes. Application Settings must keep their application scope in both frames.
+The scenario restores inheritance for one project, changes application defaults
+from the other, edits and saves a frontend source file, then closes one frame
+without closing the remaining project. Trust is limited to the owned fixture;
+the test leaves Microsoft Defender exclusions unchecked.
+
+`UsageOnboardingUiTest` checks cancellation, completion, project Skip and a warm
+restart with isolated native preferences. Shared text assertions read an entire
+Swing text component in one EDT call, avoiding a stale document-length read
+while native documents change. Neither scenario changes the VM power plan or
+the owner's IDE preferences.
+
+## Data viewers across usage roles
+
+`UsageDataViewsUiTest` selects General editing, Software Development, Science &
+data and ML & AI through the native preference transaction. Every role must
+retain exact gzip CSV paging with literal text, complete sequence length and
+GC calculation for a FASTA record larger than 64 MiB in plain and gzip sources,
+and an explicit query through an existing BGZF BED/TBI pair.
+
+Editors close between source visits, so the indexed case starts without a
+previously completed query. The scenario checks bounded displayed details,
+hashes every input through a small streaming buffer and rejects unexpected
+index creation. After browsing, the usage wizard must still show no selected
+optional modules or Python/R/Nextflow language focuses. It uses synthetic owned
+files and leaves the VM account's regular projects and preferences untouched.

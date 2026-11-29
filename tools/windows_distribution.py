@@ -196,9 +196,18 @@ def portable(app: Path, inputs: dict) -> Path:
 
 
 def smoke(app: Path) -> None:
+    for role in ("everyday", "development"):
+        smoke_profile(app, role)
+
+
+def smoke_profile(app: Path, role: str) -> None:
     product = json.loads((app / "product-info.json").read_text(encoding="utf-8"))
     launch = product["launch"][0]
-    profile = Path(tempfile.mkdtemp(prefix="smoke-", dir=WORK))
+    profile = Path(tempfile.mkdtemp(prefix=f"smoke-{role}-", dir=WORK))
+    usage = profile / "config/options/karyoforge-usage.xml"
+    usage.parent.mkdir(parents=True, exist_ok=True)
+    usage.write_text('<application><component name="' + PUBLIC_ID + '.usage" version="1" onboarding="COMPLETED">'
+                     '<roles><id value="' + role + '"/></roles></component></application>', encoding="utf-8")
     arguments = [value.replace("%IDE_HOME%", str(app)) for value in launch["additionalJvmArguments"]]
     arguments.extend(["-Xmx2g", "-Djava.awt.headless=true", "-Didea.home.path=" + str(app),
                       "-Dintellij.platform.load.app.info.from.resources=true",
@@ -217,7 +226,9 @@ def smoke(app: Path) -> None:
              "traverseUI", profile / "search-options", "true"], stdout=log, stderr=subprocess.STDOUT,
             env=environment, cwd=app, timeout=180)
     expected = {
-        PUBLIC_ID: {PUBLIC_ID + ".settings", PUBLIC_ID + ".settings.buildImports"},
+        PUBLIC_ID: {PUBLIC_ID + ".settings", PUBLIC_ID + ".settings.runs", PUBLIC_ID + ".settings.projectSetup",
+                    PUBLIC_ID + ".usage.defaults", PUBLIC_ID + ".usage.project"}
+                   | ({PUBLIC_ID + ".settings.buildImports"} if role == "development" else set()),
         "PythonCore": {"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable"},
         "com.intellij.gradle": {"reference.settingsdialog.project.gradle"},
         "org.jetbrains.idea.maven": {"MavenSettings", "reference.settings.project.maven.importing"},
@@ -229,6 +240,13 @@ def smoke(app: Path) -> None:
         actual = {json.loads(line)["id"] for line in file.read_text(encoding="utf-8").splitlines() if line.strip()}
         if missing := settings_ids - actual:
             raise ValueError(f"Missing standalone settings for {name}: {', '.join(sorted(missing))}; see {profile}")
+    own_index = profile / "search-options" / f"p-{PUBLIC_ID}-searchableOptions.json"
+    own_ids = {json.loads(line)["id"] for line in own_index.read_text(encoding="utf-8").splitlines() if line.strip()}
+    forbidden = {PUBLIC_ID + ".remote.hosts", PUBLIC_ID + ".settings.nextflow", PUBLIC_ID + ".settings.languageServers"}
+    if role == "everyday":
+        forbidden.add(PUBLIC_ID + ".settings.buildImports")
+    if unexpected := own_ids & forbidden:
+        raise ValueError(f"Unselected workflow settings in {role}: {sorted(unexpected)}; see {profile}")
     print(f"Standalone headless startup passed with bundled Java, PythonCore, Gradle, Maven and KaryoForge; logs: {profile}",
           flush=True)
 

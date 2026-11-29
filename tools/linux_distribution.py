@@ -222,6 +222,17 @@ def check_package(archive: Path, inputs: dict) -> None:
 
 
 def smoke(root: Path, folder: Path) -> None:
+    for role in ("everyday", "development"):
+        profile = folder / role
+        profile.mkdir()
+        smoke_profile(root, profile, role)
+
+
+def smoke_profile(root: Path, folder: Path, role: str) -> None:
+    usage = folder / "config/options/karyoforge-usage.xml"
+    usage.parent.mkdir(parents=True, exist_ok=True)
+    usage.write_text('<application><component name="' + PUBLIC_ID + '.usage" version="1" onboarding="COMPLETED">'
+                     '<roles><id value="' + role + '"/></roles></component></application>', encoding="utf-8")
     home = folder / "home"
     home.mkdir()
     options = folder / "verify.vmoptions"
@@ -242,7 +253,9 @@ def smoke(root: Path, folder: Path) -> None:
     if output.returncode != 0:
         raise ValueError("Packaged Linux launcher failed:\n" + output.stdout[-5000:])
     for plugin, settings in {
-        PUBLIC_ID: {PUBLIC_ID + ".settings", PUBLIC_ID + ".settings.buildImports", PUBLIC_ID + ".settings.runs"},
+        PUBLIC_ID: {PUBLIC_ID + ".settings", PUBLIC_ID + ".settings.runs", PUBLIC_ID + ".settings.projectSetup",
+                    PUBLIC_ID + ".usage.defaults", PUBLIC_ID + ".usage.project"}
+                   | ({PUBLIC_ID + ".settings.buildImports"} if role == "development" else set()),
         "PythonCore": {"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable"},
         "com.intellij.gradle": {"reference.settingsdialog.project.gradle"},
         "org.jetbrains.idea.maven": {"MavenSettings", "reference.settings.project.maven.importing"},
@@ -253,6 +266,13 @@ def smoke(root: Path, folder: Path) -> None:
         actual = {json.loads(line)["id"] for line in index.read_text(encoding="utf-8").splitlines() if line.strip()}
         if not settings.issubset(actual):
             raise ValueError(f"Missing settings in standalone Linux startup: {plugin} {sorted(settings - actual)}")
+    own_index = search / f"p-{PUBLIC_ID}-searchableOptions.json"
+    own_ids = {json.loads(line)["id"] for line in own_index.read_text(encoding="utf-8").splitlines() if line.strip()}
+    forbidden = {PUBLIC_ID + ".remote.hosts", PUBLIC_ID + ".settings.nextflow", PUBLIC_ID + ".settings.languageServers"}
+    if role == "everyday":
+        forbidden.add(PUBLIC_ID + ".settings.buildImports")
+    if unexpected := own_ids & forbidden:
+        raise ValueError(f"Unselected workflow settings in {role}: {sorted(unexpected)}")
     print("Debian package verified with bundled Java, PythonCore, Gradle, Maven and KaryoForge", flush=True)
 
 

@@ -63,10 +63,25 @@ object VmIde {
             <entry key="ide.ui.native.file.chooser" value="false"/>
             </map></option></component></application>
         """.trimIndent())
+        // Functional scenarios explicitly enable the workflows they exercise; role/onboarding acceptance replaces this seed.
+        usage(context, listOf("development", "science-data", "ml-ai"),
+            listOf("bioinformatics", "databases", "remote-hpc", "containers"),
+            listOf("python", "r", "nextflow", "snakemake", "jvm", "web", "go", "rust", "c-cpp", "csharp", "php", "fortran", "wdl", "cwl", "haskell", "julia", "m68k", "makefile"))
         val memoryMb = System.getProperty("karyoforge.ui.ideMemoryMb", "1024").toInt()
         require(memoryMb in 768..4096) { "Invalid IDE heap limit" }
         return context.setMemorySize(memoryMb).disableReportingStatisticsToProduction(true)
             .disableFusSendingOnIdeClose().disableAutoImport(true)
+    }
+
+    fun usage(context: IDETestContext, roles: List<String> = listOf("everyday"), modules: List<String> = emptyList(), languages: List<String> = emptyList()) {
+        require(context.paths.configDir.toAbsolutePath().normalize().startsWith(root)) { "Usage fixtures must stay in the owned VM profile" }
+        fun ids(name: String, values: List<String>): String {
+            require(values.all { it.matches(Regex("[a-z0-9-]+")) })
+            return "<" + name + ">" + values.joinToString("") { "<id value=\"" + it + "\"/>" } + "</" + name + ">"
+        }
+        context.paths.configDir.resolve("options").createDirectories().resolve("karyoforge-usage.xml").writeText(
+            "<application><component name=\"org.openkaryon.karyoforge.usage\" version=\"1\" onboarding=\"COMPLETED\" migrationReviewed=\"true\">" +
+                ids("roles", roles) + ids("modules", modules) + ids("languages", languages) + "</component></application>")
     }
 
     fun assertNoConsentCrash() {

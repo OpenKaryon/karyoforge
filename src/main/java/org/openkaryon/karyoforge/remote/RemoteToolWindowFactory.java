@@ -10,6 +10,10 @@ import org.jetbrains.annotations.NotNull;
 public final class RemoteToolWindowFactory implements ToolWindowFactory, DumbAware {
     public static final String ID = "KaryoForge Remote";
 
+    @Override public boolean shouldBeAvailable(@NotNull Project project) {
+        return org.openkaryon.karyoforge.usage.UsageUi.windowAvailable(project, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC);
+    }
+    @Override public void init(@NotNull ToolWindow window) { org.openkaryon.karyoforge.usage.UsageUi.getInstance(window.getProject()).requestRefresh(); }
     @Override public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow window) {
         var panel = new RemoteToolWindowPanel(project);
         var content = ContentFactory.getInstance().createContent(panel, "SSH tools", false);

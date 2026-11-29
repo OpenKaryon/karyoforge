@@ -29,6 +29,8 @@ class NextflowRunType : ConfigurationTypeBase(
 ) {
     init {
         addFactory(object : ConfigurationFactory(this) {
+            override fun isApplicable(project: Project): Boolean = org.openkaryon.karyoforge.usage.UsageUi.workflowAvailable(
+                project, org.openkaryon.karyoforge.usage.UsageCatalog.Capability.NEXTFLOW_SETUP)
             override fun getId(): String = "Nextflow"
 
             override fun getOptionsClass(): Class<NextflowRunOptions> = NextflowRunOptions::class.java

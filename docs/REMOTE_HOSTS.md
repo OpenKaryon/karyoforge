@@ -1,5 +1,11 @@
 # Remote hosts
 
+Enable **Remote / HPC** in **Tools > KaryoForge > Presets & Modules**, then
+reopen Settings to expose the application **Remote Hosts** page. A project
+override controls its own remote workflow; it does not change application-page
+visibility. Existing runs and retained job/session management remain available
+when the workflow is subsequently hidden.
+
 Open **Settings → Tools → KaryoForge → Remote Hosts** to add, edit or remove
 saved OpenSSH profiles. Apply settings to save the changes in the local IDE
 profile. A profile stores a name, a host name, numeric address or OpenSSH

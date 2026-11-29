@@ -39,6 +39,7 @@ import java.util.UUID;
 /** The timer reads workspace history only. Network requests always follow an explicit action. */
 final class SlurmJobsPanel extends JPanel implements Disposable {
     private final Project project;
+    private final org.openkaryon.karyoforge.usage.UsageUi.Retention usage;
     private final SlurmJobService service;
     private final ConsoleView console;
     private final ComboBox<RemoteHostProfile> profiles = new ComboBox<>();
@@ -67,6 +68,7 @@ final class SlurmJobsPanel extends JPanel implements Disposable {
     SlurmJobsPanel(Project project) {
         super(new BorderLayout(0, 6));
         this.project = project;
+        usage = org.openkaryon.karyoforge.usage.UsageUi.getInstance(project).retain(org.openkaryon.karyoforge.usage.UsageCatalog.Capability.REMOTE_HPC);
         service = SlurmJobService.getInstance(project);
         setName("karyoforgeSlurmJobsPanel");
         profiles.setName("slurmHostProfile");
@@ -186,6 +188,7 @@ final class SlurmJobsPanel extends JPanel implements Disposable {
 
     private void updateButtons() {
         boolean busy = active != null && !active.isProcessTerminated();
+        usage.setRequired(busy || requesting || !model.entries.isEmpty());
         submit.setEnabled(!disposed && !busy && !requesting && selectedProfile() != null);
         stop.setEnabled(!disposed && busy);
         boolean selected = !disposed && !requesting && selectedJob() != null;
@@ -314,6 +317,7 @@ final class SlurmJobsPanel extends JPanel implements Disposable {
 
     @Override public void dispose() {
         disposed = true;
+        com.intellij.openapi.util.Disposer.dispose(usage);
         timer.stop();
         var handler = active;
         if (handler != null && !handler.isProcessTerminated()) handler.requestCancellation();

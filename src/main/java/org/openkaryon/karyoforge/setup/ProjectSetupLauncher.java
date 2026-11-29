@@ -28,11 +28,14 @@ public final class ProjectSetupLauncher {
                 indicator.checkCanceled(); if (project.isDisposed() || !request.equals(project.getUserData(REQUEST))) throw new ProcessCanceledException();
             }
             @Override public void run(@NotNull ProgressIndicator indicator) {
-                try { result = ProjectAssessment.read(project, Path.of(project.getBasePath()), SetupTools.system(), explicit, () -> check(indicator)); }
+                try { result = ProjectAssessment.read(project, Path.of(project.getBasePath()), SetupTools.system(), explicit,
+                        kind -> explicit || org.openkaryon.karyoforge.usage.UsageRecommendations.recommends(project, kind), () -> check(indicator)); }
                 catch (IOException failure) { throw new IllegalStateException("The project could not be inspected: " + failure.getMessage(), failure); }
             }
             @Override public void onSuccess() {
                 if (project.isDisposed() || !request.equals(project.getUserData(REQUEST)) || result == null) return;
+                if (!explicit) result = new ProjectAssessment.Result(result.items().stream()
+                        .filter(item -> org.openkaryon.karyoforge.usage.UsageRecommendations.recommends(project, item.kind())).toList(), result.scan());
                 if (explicit) {
                     var dialog = new ProjectSetupDialog(project, result);
                     if (dialog.showAndGet() && !dialog.applied().isEmpty()) report(project, "Set up: " + String.join("; ", dialog.applied()), NotificationType.INFORMATION);
