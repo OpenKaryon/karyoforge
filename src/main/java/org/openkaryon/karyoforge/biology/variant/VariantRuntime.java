@@ -64,7 +64,7 @@ public final class VariantRuntime {
     }
     private static VariantWire.Request request(VariantWire.Operation operation, Path source, VariantCache.Handle handle, VariantStore.Limits limits, int first, int rows, int[] columns) {return new VariantWire.Request(new VariantWire.Context(UUID.randomUUID(), operation, UUID.fromString(handle.token())), source, handle, limits, first, rows, columns);}
     static VariantWire.Reply exchange(VariantWire.Request request, Duration timeout, Progress progress, Runnable cancellation) throws IOException {
-        return OwnedJavaProcess.execute(VariantWorker.class, List.of(), List.of(VariantStore.class, org.openkaryon.karyoforge.data.preview.IndexedBgzfInput.class), OwnedJavaProcess.Profile.VARIANT, timeout, output -> VariantWire.request(output, request), input -> VariantWire.reply(input, request, progress), cancellation);
+        return OwnedJavaProcess.execute(VariantWorker.class, List.of(), List.of(VariantStore.class, org.openkaryon.karyoforge.data.preview.IndexedBgzfInput.class, htsjdk.samtools.util.zip.DeflaterFactory.class), OwnedJavaProcess.Profile.VARIANT, timeout, output -> VariantWire.request(output, request), input -> VariantWire.reply(input, request, progress), cancellation);
     }
 
     private static void purge(VariantCache.Handle handle) throws IOException {if (Files.notExists(handle.directory())) return;try (var lease = VariantCache.acquire(handle)) {lease.delete();}}
@@ -106,6 +106,43 @@ public final class VariantRuntime {
         private OrderedPage orderedPage(VariantOrder.Handle order, int first, int rows, int[] columns, boolean before, Runnable cancellation) throws IOException {
             if (order == null || !order.selection().cache().equals(UUID.fromString(handle.token()))) throw new IOException("Variant order is foreign or no longer owned by this session.");
             var context = new VariantWire.Context(UUID.randomUUID(), before ? VariantWire.Operation.ORDER_BEFORE : VariantWire.Operation.ORDER_PAGE, UUID.fromString(handle.token()));return operate(new VariantWire.Request(context, source, handle, null, first, rows, columns, null, 0, null, -1, false, order), Duration.ofSeconds(30), cancellation).orderedPage();
+        }
+        public VariantExport.Result export(VariantSelection.Handle selection, VariantOrder.Handle order, int[] columns, VariantExport.Format format, Path target, Runnable cancellation, Runnable beforePublish) throws IOException {
+            return export(selection, order, columns, format, target, Long.MAX_VALUE, Duration.ofMinutes(15), cancellation, beforePublish);
+        }
+        public VariantExport.Result export(VariantSelection.Handle selection, VariantOrder.Handle order, int[] columns, VariantExport.Format format, Path target, long byteBudget, Duration timeout, Runnable cancellation, Runnable beforePublish) throws IOException {
+            if (byteBudget < 1 || timeout.isZero() || timeout.isNegative() || timeout.compareTo(Duration.ofMinutes(15)) > 0) throw new IllegalArgumentException("Invalid variant export budget or deadline.");
+            java.util.Objects.requireNonNull(format);java.util.Objects.requireNonNull(beforePublish);
+            long deadline = System.nanoTime() + timeout.toNanos();boolean acquired = false, prepared = false;Throwable error = null;
+            Runnable check = () -> {checkOpen(cancellation);if (System.nanoTime() >= deadline) throw new java.io.UncheckedIOException(new IOException("Variant export reached its deadline."));};
+            UUID identity = UUID.randomUUID();
+            try {
+                check.run();while (!(acquired = operation.tryAcquire(50, TimeUnit.MILLISECONDS))) check.run();check.run();original.check(source);known(selection);if (order != null) known(order);
+                validateExportTarget(target);long budget = Math.min(byteBudget, exportSpace(target));
+                var operation = switch (format) {case VCF -> VariantWire.Operation.EXPORT_VCF;case BGZF -> VariantWire.Operation.EXPORT_BGZF;case TSV -> VariantWire.Operation.EXPORT_TSV;};
+                var request = new VariantWire.Request(new VariantWire.Context(identity, operation, UUID.fromString(handle.token())), source, handle, null, 0, 0, columns, null, budget, selection, -1, false, order);
+                for (int column : columns) if (column >= summary.columns().size()) throw new IllegalArgumentException("Choose export columns from this source.");
+                VariantExportArtifact.prepare(handle, identity);prepared = true;
+                try (var file = new VariantExportFile(target, budget, check)) {
+                    check.run();var exported = exchange(request, Duration.ofNanos(Math.max(1, deadline - System.nanoTime())), (fraction, rows) -> {}, check).exported();check.run();original.check(source);
+                    return VariantExportArtifact.publish(handle, identity, exported.result(), file, () -> {check.run();original.check(source);known(selection);if (order != null) known(order);validateExportTarget(target);beforePublish.run();check.run();original.check(source);}, check);
+                }
+            } catch (InterruptedException interrupted) {Thread.currentThread().interrupt();var failure = new IOException("Variant export was interrupted.", interrupted);error = failure;throw failure;}
+            catch (java.io.UncheckedIOException failure) {error = failure.getCause();throw failure.getCause();}
+            catch (IOException | RuntimeException | Error failure) {error = failure;throw failure;}
+            finally {
+                try {if (prepared) try {VariantExportArtifact.reclaim(handle, identity);}catch (IOException cleanup) {if (error != null) error.addSuppressed(cleanup);else throw cleanup;}}
+                finally {if (acquired) operation.release();}
+            }
+        }
+        private void validateExportTarget(Path target) throws IOException {
+            target = target.toAbsolutePath().normalize();if (target.getParent() == null) throw new IOException("Select a variant export filename.");Path resolved = target.getParent().toRealPath().resolve(target.getFileName());
+            if (resolved.startsWith(handle.directory().toRealPath()) || resolved.equals(source.toRealPath()) || Files.exists(resolved) && Files.isSameFile(resolved, source)) throw new IOException("Export variants outside the original source and its owned cache.");
+        }
+        private long exportSpace(Path target) throws IOException {
+            var cache = Files.getFileStore(handle.directory());var output = Files.getFileStore(target.toAbsolutePath().getParent().toRealPath());long reserve = 256L * 1024 * 1024;
+            long available = Math.min(cache.getUsableSpace() - reserve, output.getUsableSpace() - reserve);if (cache.equals(output)) available /= 2;
+            if (available < 1) throw new IOException("Variant export requires space for the worker artifact and target staging plus 256 MiB of reserved free space.");return available;
         }
         public void release(VariantOrder.Handle order, Runnable cancellation) throws IOException {
             boolean acquired = false;long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);

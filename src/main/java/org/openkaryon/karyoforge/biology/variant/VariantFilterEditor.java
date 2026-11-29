@@ -2,6 +2,9 @@ package org.openkaryon.karyoforge.biology.variant;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.fileChooser.FileChooserFactory;
+import com.intellij.openapi.fileChooser.FileSaverDescriptor;
+import java.nio.file.Path;
 import com.intellij.openapi.fileEditor.DocumentsEditor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorState;
@@ -56,6 +59,8 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     private final JButton sourceOrder = button("Source order", () -> sourceOrder());
     private final JButton next = button("Next page", () -> page(model.next, model.columns));
     private final JButton columns = button("Columns…", this::chooseColumns);
+    private final JButton exportVcf = button("Export VCF…", () -> exportDialog(true));
+    private final JButton exportTsv = button("Export TSV…", () -> exportDialog(false));
     private final JButton save = button("Save as preset…", this::saveDialog);
     private final JButton manage = button("Manage presets…", this::managePresets);
     private VariantEditorBackend backend;
@@ -70,7 +75,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         condition.getAccessibleContext().setAccessibleName("Filter condition");applied.getAccessibleContext().setAccessibleName("Applied filter");applied.setEditable(false);
         condition.addActionListener(event -> applyFilter());
         var toolbar = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 2));
-        for (var button : List.of(reload, stop, columns, firstPage, previous, next)) toolbar.add(button);
+        for (var button : List.of(reload, stop, columns, exportVcf, exportTsv, firstPage, previous, next)) toolbar.add(button);
         sortColumn.getAccessibleContext().setAccessibleName("Sort column");sortColumn.setRenderer(literalList());sortColumn.setPrototypeDisplayValue("Annotation column selection");toolbar.add(sortColumn);toolbar.add(ascending);toolbar.add(descending);toolbar.add(sourceOrder);
         panel.add(toolbar, BorderLayout.NORTH);
         var draft = new JPanel(new BorderLayout(4, 2));var label = new JLabel("Condition");label.setLabelFor(condition);draft.add(label, BorderLayout.WEST);draft.add(condition, BorderLayout.CENTER);draft.add(apply, BorderLayout.EAST);
@@ -148,6 +153,23 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         if (backend == null || selection == null || first < 0 || first > selection.matches()) return reject(new IllegalArgumentException("Choose a page within the current result."));
         var owner = backend;var chosen = selection;var sorted = order;int[] columns = shown.clone();
         return launch("Read variant page", check -> owner.view(chosen, sorted, first, columns, before, check), page -> {model.show(page);showStatus();}, page -> {});
+    }
+    private void exportDialog(boolean vcf) {
+        ui();if (guard() != null || backend == null || selection == null || active != null) return;
+        String base = file.getName().replaceFirst("(?i)\\.vcf(?:\\.gz|\\.bgz|\\.bgzf)?$", "");
+        var descriptor = new FileSaverDescriptor(vcf ? "Export Variants as VCF" : "Export Variants as TSV",
+            vcf ? "Original source-order records; a .gz filename writes BGZF." : "Complete selected columns and matching records in current table order.");
+        if (vcf) descriptor.withExtensionFilter("VCF and BGZF files", "vcf", "gz");else descriptor.withExtensionFilter("tsv");
+        var target = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project).save(file.getParent().toNioPath(), base + ".filtered." + (vcf ? "vcf" : "tsv"));
+        if (target != null) export(target.getFile().toPath(), vcf ? target.getFile().getName().endsWith(".gz") ? VariantExport.Format.BGZF : VariantExport.Format.VCF : VariantExport.Format.TSV);
+    }
+    public CompletableFuture<Void> export(Path target, VariantExport.Format format) {
+        ui();var rejected = guard();if (rejected != null) return rejected;if (backend == null || selection == null) return reject(new IOException("Read the source before exporting variants."));
+        var owner = backend;var selected = selection;var sorted = format == VariantExport.Format.TSV ? order : null;long stamp = file.getModificationStamp();
+        int[] shown = format == VariantExport.Format.TSV ? java.util.stream.IntStream.range(0, table.getColumnCount()).map(view -> model.columns[table.convertColumnIndexToModel(view)]).toArray() : new int[0];
+        return launch("Export variants", check -> owner.export(selected, sorted, shown, format, target, check, () -> ApplicationManager.getApplication().runReadAction(() -> {
+            check.run();if (!isValid() || unsaved() || stamp != file.getModificationStamp()) throw new CancellationException("The source changed. Save Text and Reload before exporting variants.");
+        })), result -> report("Exported " + result.rows() + " matching records (" + result.bytes() + " bytes) to " + target + "."), result -> {});
     }
     private <T> CompletableFuture<Void> launch(String title, Work<T> work, java.util.function.Consumer<T> accept, java.util.function.Consumer<T> discard) {
         stop(false);var request = new Request<T>(file.getModificationStamp());active = request;report(title + "… The last completed page remains available.");
@@ -250,7 +272,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     }
     private void report(String message) {status.setText(message);status.setCaretPosition(0);controls();}
     private void controls() {
-        boolean ready = backend != null && active == null && isValid();sortColumn.setEnabled(ready);ascending.setEnabled(ready);descending.setEnabled(ready);sourceOrder.setEnabled(ready && order != null);firstPage.setEnabled(ready && model.first > 0);apply.setEnabled(ready);columns.setEnabled(ready);save.setEnabled(ready);manage.setEnabled(active == null && isValid());reload.setEnabled(isValid());stop.setEnabled(active != null);previous.setEnabled(ready && model.first > 0);next.setEnabled(ready && selection != null && model.next < selection.matches());
+        boolean ready = backend != null && active == null && isValid();exportVcf.setEnabled(ready);exportTsv.setEnabled(ready);sortColumn.setEnabled(ready);ascending.setEnabled(ready);descending.setEnabled(ready);sourceOrder.setEnabled(ready && order != null);firstPage.setEnabled(ready && model.first > 0);apply.setEnabled(ready);columns.setEnabled(ready);save.setEnabled(ready);manage.setEnabled(active == null && isValid());reload.setEnabled(isValid());stop.setEnabled(active != null);previous.setEnabled(ready && model.first > 0);next.setEnabled(ready && selection != null && model.next < selection.matches());
     }
     private static JButton button(String title, Runnable action) {var button = new JButton(title);button.addActionListener(event -> action.run());return button;}
     private static JTextArea text(String name) {var area = new JTextArea();area.setEditable(false);area.setLineWrap(true);area.getAccessibleContext().setAccessibleName(name);return area;}

@@ -18,7 +18,8 @@ import java.util.UUID;
 final class VariantWire {
     static final int MAX_BYTES = 9 * 1024 * 1024, MAX_ROWS = 200, MAX_COLUMNS = 256, MAX_PAGE_TEXT = 2 * 1024 * 1024;
     private static final int MAGIC = 0x4b465632;
-    enum Operation { IMPORT, DESCRIBE, PAGE, FILTER, FILTER_PAGE, SORT, ORDER_PAGE, FILTER_BEFORE, ORDER_BEFORE }
+    enum Operation { IMPORT, DESCRIBE, PAGE, FILTER, FILTER_PAGE, SORT, ORDER_PAGE, FILTER_BEFORE, ORDER_BEFORE, EXPORT_VCF, EXPORT_BGZF, EXPORT_TSV }
+    static boolean exporting(Operation op) {return op == Operation.EXPORT_VCF || op == Operation.EXPORT_BGZF || op == Operation.EXPORT_TSV;}
     static boolean filtered(Operation op) {return op == Operation.FILTER_PAGE || op == Operation.FILTER_BEFORE;}
     static boolean ordered(Operation op) {return op == Operation.ORDER_PAGE || op == Operation.ORDER_BEFORE;}
     static boolean paging(Operation op) {return op == Operation.PAGE || filtered(op) || ordered(op);}
@@ -30,18 +31,23 @@ final class VariantWire {
         Request {
             source = source.toAbsolutePath().normalize();columns = columns.clone();
             if ((context.operation() == Operation.IMPORT) != (limits != null)) throw new IllegalArgumentException("Variant import limits differ from the requested operation.");
-            if (!context.cache().equals(UUID.fromString(handle.token())) || first < 0 || rows < 0 || rows > MAX_ROWS || columns.length > MAX_COLUMNS) throw new IllegalArgumentException("Invalid bounded variant operation request.");
-            boolean filter = context.operation() == Operation.FILTER, sort = context.operation() == Operation.SORT, selected = filtered(context.operation()) || sort, ordered = ordered(context.operation());
-            if (filter != (expression != null) || filter && (expression.length() > VariantFilter.MAX_BYTES || !StandardCharsets.UTF_8.newEncoder().canEncode(expression) || bytes(expression) > VariantFilter.MAX_BYTES) || (filter || sort ? writeBudget <= 0 : writeBudget != 0) || selected != (selection != null) || selected && !selection.cache().equals(context.cache())) throw new IllegalArgumentException("Variant selection request fields differ from their operation/cache.");
-            if ((sort ? sortColumn < 0 || sortColumn >= VariantSchema.MAX_COLUMNS : sortColumn != -1 || ascending) || ordered != (order != null) || ordered && !order.selection().cache().equals(context.cache()) || !paging(context.operation()) && (first != 0 || rows != 0 || columns.length != 0)) throw new IllegalArgumentException("Variant order/page fields differ from their operation/cache.");
+            if (!context.cache().equals(UUID.fromString(handle.token())) || first < 0 || rows < 0 || rows > MAX_ROWS || columns.length > (context.operation() == Operation.EXPORT_TSV ? VariantSchema.MAX_COLUMNS : MAX_COLUMNS)) throw new IllegalArgumentException("Invalid bounded variant operation request.");
+            boolean filter = context.operation() == Operation.FILTER, sort = context.operation() == Operation.SORT, export = exporting(context.operation()), tsv = context.operation() == Operation.EXPORT_TSV, selected = filtered(context.operation()) || sort || export, ordered = ordered(context.operation());
+            if (filter != (expression != null) || filter && (expression.length() > VariantFilter.MAX_BYTES || !StandardCharsets.UTF_8.newEncoder().canEncode(expression) || bytes(expression) > VariantFilter.MAX_BYTES) || (filter || sort || export ? writeBudget <= 0 : writeBudget != 0) || selected != (selection != null) || selected && !selection.cache().equals(context.cache())) throw new IllegalArgumentException("Variant selection request fields differ from their operation/cache.");
+            if ((sort ? sortColumn < 0 || sortColumn >= VariantSchema.MAX_COLUMNS : sortColumn != -1 || ascending) || (ordered || tsv && order != null) != (order != null) || order != null && (!order.selection().cache().equals(context.cache()) || tsv && !order.selection().equals(selection)) || !paging(context.operation()) && (first != 0 || rows != 0 || (tsv ? columns.length == 0 : columns.length != 0))) throw new IllegalArgumentException("Variant order/page fields differ from their operation/cache.");
             var unique = new java.util.HashSet<Integer>();for (int column : columns) if (column < 0 || column >= VariantSchema.MAX_COLUMNS || !unique.add(column)) throw new IllegalArgumentException("Invalid or repeated variant page column.");
         }
         @Override public int[] columns() {return columns.clone();}
     }
-    record Reply(VariantRuntime.Summary summary, VariantRuntime.Page page, VariantSelection.Handle selection, VariantRuntime.FilteredPage filteredPage, VariantOrder.Handle order, VariantRuntime.OrderedPage orderedPage) {
+    record Exported(VariantSelection.Handle selection, VariantOrder.Handle order, int[] columns, VariantExport.Result result) {
+        Exported {columns = columns.clone();java.util.Objects.requireNonNull(selection);java.util.Objects.requireNonNull(result);if (result.rows() != selection.matches() || order != null && !order.selection().equals(selection)) throw new IllegalArgumentException("Variant export result differs from its selection/order.");}
+        @Override public int[] columns() {return columns.clone();}
+    }
+    record Reply(VariantRuntime.Summary summary, VariantRuntime.Page page, VariantSelection.Handle selection, VariantRuntime.FilteredPage filteredPage, VariantOrder.Handle order, VariantRuntime.OrderedPage orderedPage, Exported exported) {
+        Reply(VariantRuntime.Summary summary, VariantRuntime.Page page, VariantSelection.Handle selection, VariantRuntime.FilteredPage filteredPage, VariantOrder.Handle order, VariantRuntime.OrderedPage orderedPage) {this(summary, page, selection, filteredPage, order, orderedPage, null);}
         Reply(VariantRuntime.Summary summary, VariantRuntime.Page page, VariantSelection.Handle selection, VariantRuntime.FilteredPage filteredPage) {this(summary, page, selection, filteredPage, null, null);}
         Reply(VariantRuntime.Summary summary, VariantRuntime.Page page) {this(summary, page, null, null);}
-        Reply {if ((summary == null ? 0 : 1) + (page == null ? 0 : 1) + (selection == null ? 0 : 1) + (filteredPage == null ? 0 : 1) + (order == null ? 0 : 1) + (orderedPage == null ? 0 : 1) != 1) throw new IllegalArgumentException("A variant reply requires exactly one result.");}
+        Reply {if ((summary == null ? 0 : 1) + (page == null ? 0 : 1) + (selection == null ? 0 : 1) + (filteredPage == null ? 0 : 1) + (order == null ? 0 : 1) + (orderedPage == null ? 0 : 1) + (exported == null ? 0 : 1) != 1) throw new IllegalArgumentException("A variant reply requires exactly one result.");}
     }
     static final class SyntaxFailure extends IOException {
         private final int position;SyntaxFailure(String message, int position) {super(message);this.position = position;}int position() {return position;}
@@ -55,6 +61,10 @@ final class VariantWire {
         if (filtered(request.context().operation()) || request.context().operation() == Operation.SORT) selection(output, request.selection());
         if (request.context().operation() == Operation.SORT) {output.writeInt(request.sortColumn());output.writeBoolean(request.ascending());output.writeLong(request.writeBudget());}
         if (ordered(request.context().operation())) order(output, request.order());
+        if (exporting(request.context().operation())) {
+            selection(output, request.selection());output.writeLong(request.writeBudget());
+            if (request.context().operation() == Operation.EXPORT_TSV) {columns(output, request.columns());output.writeBoolean(request.order() != null);if (request.order() != null) order(output, request.order());}
+        }
         output.flush();
     }
     static Request request(InputStream stream) throws IOException {
@@ -68,6 +78,10 @@ final class VariantWire {
             if (filtered(context.operation()) || context.operation() == Operation.SORT) selection = selection(input);
             if (context.operation() == Operation.SORT) {sortColumn = input.readInt();ascending = flag(input);budget = input.readLong();}
             if (ordered(context.operation())) order = order(input);
+            if (exporting(context.operation())) {
+                selection = selection(input);budget = input.readLong();
+                if (context.operation() == Operation.EXPORT_TSV) {columns = new int[count(input, VariantSchema.MAX_COLUMNS)];for (int index = 0; index < columns.length; index++) columns[index] = input.readInt();if (flag(input)) order = order(input);}
+            }
             if (input.read() != -1) throw new IOException("Unexpected trailing variant request data.");return new Request(context, source, handle, limits, first, rows, columns, expression, budget, selection, sortColumn, ascending, order);
         } catch (IllegalArgumentException invalid) {throw new IOException("Invalid variant operation request.", invalid);}
     }
@@ -84,7 +98,8 @@ final class VariantWire {
             else if (reply.selection() != null) {output.writeByte(2);selection(output, reply.selection());}
             else if (reply.filteredPage() != null) {output.writeByte(3);filteredPage(output, reply.filteredPage());}
             else if (reply.order() != null) {output.writeByte(4);order(output, reply.order());}
-            else {output.writeByte(5);orderedPage(output, reply.orderedPage());}output.flush();
+            else if (reply.orderedPage() != null) {output.writeByte(5);orderedPage(output, reply.orderedPage());}
+            else {output.writeByte(6);var result = reply.exported();selection(output, result.selection());output.writeBoolean(result.order() != null);if (result.order() != null) order(output, result.order());columns(output, result.columns());output.writeInt(result.result().rows());output.writeLong(result.result().bytes());text(output, result.result().sha256(), 64);}output.flush();
         }
         private void finish() throws IOException {if (finished) throw new IOException("Variant response already completed.");finished = true;}
     }
@@ -107,6 +122,10 @@ final class VariantWire {
                 else if (result == 3 && filtered(expected.context().operation())) reply = new Reply(null, null, null, filteredPage(input));
                 else if (result == 4 && expected.context().operation() == Operation.SORT) reply = new Reply(null, null, null, null, order(input), null);
                 else if (result == 5 && ordered(expected.context().operation())) reply = new Reply(null, null, null, null, null, orderedPage(input));
+                else if (result == 6 && exporting(expected.context().operation())) {
+                    var selected = selection(input);var sorted = flag(input) ? order(input) : null;int[] columns = new int[count(input, VariantSchema.MAX_COLUMNS)];for (int index = 0; index < columns.length; index++) columns[index] = input.readInt();
+                    var exported = new VariantExport.Result(input.readInt(), input.readLong(), text(input, 64));reply = new Reply(null, null, null, null, null, null, new Exported(selected, sorted, columns, exported));
+                }
                 else throw new IOException("Variant response has a different operation result.");
             } catch (IllegalArgumentException invalid) {throw new IOException("Invalid bounded variant response.", invalid);}
             if (reply.page() != null) {var page = reply.page();if (page.first() != expected.first() || page.rows().size() > expected.rows() || !java.util.Arrays.equals(page.columns(), expected.columns())) throw new IOException("Variant page belongs to another requested view.");}
@@ -114,6 +133,7 @@ final class VariantWire {
             if (reply.filteredPage() != null) {var page = reply.filteredPage();if (!page.selection().equals(expected.selection()) || !range(expected, page.first(), page.next(), page.rows().size()) || !java.util.Arrays.equals(page.columns(), expected.columns())) throw new IOException("Filtered variant page belongs to another requested selection/view.");}
             if (reply.order() != null) {var order = reply.order();if (!order.selection().equals(expected.selection()) || !order.id().equals(expected.context().request()) || order.column() != expected.sortColumn() || order.ascending() != expected.ascending()) throw new IOException("Variant order belongs to another sort request.");}
             if (reply.orderedPage() != null) {var page = reply.orderedPage();if (!page.order().equals(expected.order()) || !range(expected, page.first(), page.next(), page.rows().size()) || !java.util.Arrays.equals(page.columns(), expected.columns())) throw new IOException("Ordered page belongs to another request or view.");}
+            if (reply.exported() != null) {var exported = reply.exported();if (!exported.selection().equals(expected.selection()) || !java.util.Objects.equals(exported.order(), expected.order()) || !java.util.Arrays.equals(exported.columns(), expected.columns()) || exported.result().bytes() > expected.writeBudget()) throw new IOException("Variant export reply belongs to another requested selection/order/view or exceeds its budget.");}
             if (input.read() != -1) throw new IOException("Unexpected trailing variant response output.");return reply;
         }
     }

@@ -148,6 +148,31 @@ public final class VariantStore implements AutoCloseable {
         cancellation.run();checkInputs();return result;
     }
     public VariantSchema.Row row(int row, Runnable cancellation) throws IOException {var result = schema.parse(line(row, cancellation), cancellation);cancellation.run();checkInputs();return result;}
+    @FunctionalInterface interface LineVisitor {void line(int row, String text) throws IOException;}
+    /** One sequential source/cursor pass for complete exports, independent of display clipping. */
+    void scanLines(LineVisitor visitor, Runnable cancellation) throws IOException {
+        checkInputs();cancellation.run();Path cursors = lease.path("offsets");snapshots.get(cursors).check(cursors);
+        try (var source = new VariantSource(data, metadata.mode() == 1, 0, cancellation);
+             var positions = new DataInputStream(new BufferedInputStream(Files.newInputStream(cursors, java.nio.file.LinkOption.NOFOLLOW_LINKS), 64 * 1024))) {
+            for (String expected : metadata.header().lines()) {
+                VariantSource.Line line;do {line = source.next(VariantHeader.MAX_BYTES);}while (line != null && line.text().isEmpty());
+                if (line == null || !line.text().equals(expected)) throw new IOException("Variant source header differs from its retained header.");
+            }
+            int row = 0;VariantSource.Line line;
+            while ((line = source.next(VariantRecord.MAX_BYTES)) != null) {
+                if (line.text().isEmpty()) continue;
+                if (row >= rows() || positions.readLong() != line.offset() || positions.readInt() != line.bytes() || positions.readInt() != line.checksum()) throw new IOException("Variant source row differs from its retained cursor/checksum.");
+                visitor.line(row++, line.text());
+            }
+            if (row != rows() || positions.read() != -1) throw new IOException("Variant source/cursor row count differs.");
+        }
+        cancellation.run();snapshots.get(cursors).check(cursors);checkInputs();
+    }
+    void checkExportTarget(Path target) throws IOException {
+        checkInputs();target = target.toAbsolutePath().normalize();if (target.getParent() == null) throw new IOException("Select a variant export filename.");
+        Path resolved = target.getParent().toRealPath().resolve(target.getFileName());
+        if (resolved.startsWith(lease.handle().directory().toRealPath()) || resolved.equals(original.toRealPath()) || resolved.equals(data.toRealPath()) || Files.exists(resolved) && (Files.isSameFile(resolved, original) || Files.isSameFile(resolved, data))) throw new IOException("Export variants outside the original source and its owned cache.");
+    }
     public String value(int row, int column, Runnable cancellation) throws IOException {String result = schema.value(line(row, cancellation), column, cancellation);cancellation.run();checkInputs();return result;}
     public void numbers(int column, NumberVisitor visitor, Runnable cancellation) throws IOException {
         if (schema.columns().get(column).kind() != VariantSchema.Kind.NUMBER) throw new IOException("The selected variant column is not numeric.");scan(column, true, (row, bits) -> visitor.value(row, Double.longBitsToDouble(bits)), cancellation);

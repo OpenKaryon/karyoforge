@@ -27,6 +27,7 @@ public final class VariantWorker {
                         var order = VariantOrder.sort(store, new VariantOrder.Handle(request.selection(), request.context().request(), request.sortColumn(), request.ascending()), request.writeBudget(), 32_768, cancellation);
                         try {yield new VariantWire.Reply(null, null, null, null, order.handle(), null);}finally {order.detach();}
                     }
+                    case EXPORT_VCF, EXPORT_BGZF, EXPORT_TSV -> new VariantWire.Reply(null, null, null, null, null, null, new VariantWire.Exported(request.selection(), request.order(), request.columns(), VariantExportArtifact.write(store, request, cancellation)));
                     case ORDER_PAGE, ORDER_BEFORE -> {
                         var order = VariantOrder.reopen(store, request.order(), cancellation);
                         try {yield new VariantWire.Reply(null, null, null, null, null, orderedPage(store, order, request, cancellation));}finally {order.detach();}

@@ -141,6 +141,71 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Owned native variant export acceptance
+
+All 466 focused native biology, preview, process and editor checks passed without
+failures, errors or skips. Twenty-two new checks cover strict export requests and
+results, complete TSV column sets, malformed flags, truncation, trailing data,
+exact selection/order/column bindings, budget/row mismatches, unknown or released
+handles and exact cache-artifact ownership. All 290 backend checks also passed
+with a 32 MiB parent heap. Actual children export plain, ordinary gzip and BGZF
+sources; source-order VCF/BGZF and complete table-order TSV values remain intact.
+
+Real-process checks cover active cancellation, worker deadlines, session close,
+post-worker publication cancellation and a deadline reached in parent publication.
+Corrupted artifacts, changed sources/targets, invalid columns, source aliases and
+owned-cache destinations cannot replace the target. Native editor checks verify
+the accepted filter instead of its draft, sorted/dragged column snapshots,
+unsaved Text before and during export, Stop, disposal and failure retention.
+After the complete run, a chooser-only update replaces the deprecated
+multi-extension descriptor constructor with its supported equivalent and explicit
+extension filter. All backend sources and tests remain unchanged. The seven
+editor checks and GUI compilation pass again; strict verification and the frozen
+Windows GUI acceptance below use the updated chooser.
+
+Sixty exact API comparisons and sixty additional exports through actual owned
+children, reply validation, parent copying and final atomic publication match
+independent reference output bytes after decompression. The complete worker
+comparison uses a 32 MiB parent heap and awaits every source-session disposal.
+
+Four GUI scenarios pass in a separate Windows VM against the same frozen verified
+Windows distribution. The filtering and wide-page scenarios pass in the complete
+run; the two export scenarios pass after a test-only tab selector update that
+confirms the actual native panel is selected before continuing. Production
+code is identical across these runs. Existing presets, sort directions, source order,
+Text/Preview and byte-limited page navigation remain usable. Native save dialogs
+replace an existing TSV with every one of 205 matching rows, complete long decoded
+values and the dragged column order. An accepted subset exports source-order
+plain VCF and BGZF while an unapplied condition remains only a draft. Chooser
+cancellation and Stop during a real large-source worker export retain the previous
+target and completed table, reclaim owned staging and preserve original hashes.
+Strict plugin/structure and Windows distribution verification, all 76 Make checks,
+lint and public audit pass.
+
+## Complete variant export API acceptance
+
+All 444 focused native biology, preview, process and editor checks passed without
+failures, errors or skips. Sixteen export checks cover complete raw VCF/header
+preservation, filter-metadata escaping, ordinary gzip and BGZF inputs, valid BGZF
+output, complete decoded TSV values, selected column/table order, empty results,
+byte budgets, cancellation, changed sources and retained cursor checksums.
+
+Target checks verify preservation of a previous file after late cancellation,
+rejection of edits and newly appeared targets, equal-length staging corruption,
+safe handling of a replaced temporary, source/cache destination refusal and
+cleanup restricted to the operation's own files. The Windows temporary-file
+ownership check uses a hard-link witness rather than creation time alone.
+
+Sixty independent comparisons match the reference's exact decompressed VCF and
+complete TSV bytes across five plain/gzip/BGZF/annotation/empty fixtures, four
+complete/subset/empty/escaped multiline selections and three output formats.
+The comparison runs against current production classes. All 275 backend checks
+also pass with a 32 MiB heap. A source exceeding 100 MiB exports its complete
+selection as BGZF and TSV without retaining a whole-result array; each output
+row and its order are independently checked. Strict plugin/structure verification,
+all 76 Make tool checks, lint and public audit pass. This acceptance covers the
+data export API; native editor GUI acceptance is recorded with editor features.
+
 ## Native whole-result sorting acceptance
 
 All 428 focused native biology, preview, process and editor checks passed without

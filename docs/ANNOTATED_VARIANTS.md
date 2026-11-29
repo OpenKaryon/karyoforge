@@ -44,6 +44,15 @@ choice note. Missing values are distinguished in details; values and notes
 clipped to the worker's 4 KiB text limit are explicitly marked there. Source
 annotation names, cells and preset names use literal Swing text rendering.
 
+**Export VCF** saves the complete accepted selection in original source order;
+a `.gz` filename writes BGZF. **Export TSV** saves complete model values from all
+matching records in the accepted table order, using the selected columns in their
+current dragged header order. Editing the condition without **Apply** does not
+change either export. The native save dialog supports cancellation and confirms
+replacement of an existing target. **Stop**, editor disposal, a changed source or
+unsaved Text changes before publication retain the previous target. The completed
+table remains available during export and after a failure.
+
 **Save as preset** stores the current selected predicates and condition.
 **Manage presets** edits names and ordered alternatives, removes presets or
 restores the built-in catalog. Each alternative has its own multiline editor.
@@ -442,3 +451,80 @@ changing completed views. The native editor creates and reads new orders off the
 UI thread, adopts filter/order/page replacements together and releases the prior
 order before its selection. Untrusted column names and cell values remain
 literal native text.
+
+## Complete transactional export API
+
+`VariantExport.vcf` writes a retained selection in source order, independently of
+the table's active sort. It preserves the original header and selected record
+text, including encoded annotation values; blank source lines are omitted and
+line endings become LF. A `KaryoForgeFilter` metadata line immediately before
+the column header records the selection's applied expression. Backslashes and
+quotes are escaped, and both CR and LF become spaces so metadata occupies one
+line. A target filename ending in `.gz` selects BGZF with an explicit JDK
+deflater. No index or sidecar is created and no optional native codec is loaded.
+
+`VariantExport.tsv` accepts distinct source-column indexes in output order and
+an optional retained `VariantOrder`. Without an order, matches follow source
+order. With an order, the complete matching result follows that order. Values
+come from the complete annotation model, including derived and decoded fields;
+the editor's clipping and page limits do not truncate exports. Null cells are
+empty. Tabs and LF inside cells become spaces; other characters, including CR,
+are preserved. Column names form the first row with the same tab/LF
+normalization. An empty selection still writes
+the complete VCF or selected-column TSV header.
+
+Both APIs require an explicit positive budget for encoded output bytes; BGZF
+counts compressed bytes, including its terminator. Rows, source cursors and
+selection masks are streamed without a whole-result array. Source-ordered
+exports use one sequential source pass and verify every retained cursor,
+record checksum, header and final row count. Ordered TSV reads complete source
+rows in retained order. Source, selection and order ownership remain validated.
+
+Output is staged beside the target with a unique name. A hard-link witness
+checks actual temporary-file identity even where file keys are unavailable.
+The selected local filesystem must support hard links and atomic replacement;
+unsupported filesystems fail explicitly without a non-atomic fallback. The
+staged output is flushed, checked against its byte count and SHA-256, and the
+source is validated again before publication. A changed or newly appeared
+target is rejected. The result reports rows, encoded bytes and SHA-256.
+
+Cancellation or failure before publication retains any previous target and
+reclaims the operation's temporary files. Replaced temporary files and unrelated
+neighbors are retained. The final atomic move is the commit point; concurrent
+external edits after the final target check are outside this API's locking
+contract. Original source paths, aliases and owned-cache destinations are
+refused. These methods are the data export API; editor controls are documented
+with the native editor features above.
+
+## Owned export and parent publication
+
+`VariantRuntime.Session.export` accepts an owned selection, an optional TSV
+order, explicit columns, format, local target and a final publication callback.
+It runs `EXPORT_VCF`, `EXPORT_BGZF` or `EXPORT_TSV` in an owned Java child with
+an explicit HTSJDK dependency and JDK compression. The worker receives no user
+target path. It writes only `export-<request-UUID>.data` inside its owned cache
+and reports the exact selection, order, columns, rows, bytes and SHA-256.
+
+Preparation refuses a reused request identity. The bounded wire rejects foreign
+contexts, inconsistent operation fields, malformed optional-order flags,
+truncation, trailing bytes, changed view bindings, wrong row counts and output
+over the requested budget. TSV supports up to the schema's 4096 distinct columns;
+the native editor retains its 256-column selection limit. VCF/BGZF reject table
+columns and ordered views because their records always follow source order.
+
+The parent waits for its child to exit, validates the reply and copies the exact
+artifact through a 64 KiB buffer into its independently owned target staging.
+It verifies the reported digest and byte count, source/session state, artifact
+stamp and final publication callback before the atomic move. Child cancellation,
+deadline, malformed output, stale sources and abandoned publication reclaim only
+that request's recognized cache artifact and the parent's own staging files.
+
+The default deadline is fifteen minutes across gate wait, worker execution,
+parent copying and publication checks. The output cap is bounded by available
+space on both cache and target filesystems, retaining 256 MiB of free space;
+when both share a filesystem, the budget accounts for artifact and target staging
+together. Explicit budgets can lower that cap. Closing the source session
+cancels the operation and asynchronously purges its recognized export artifacts.
+Native export captures the completed filter/order and view-to-source column
+mapping on the UI thread, then performs I/O off that thread. Its final callback
+checks unsaved Text and source context under an IDE read action.
