@@ -102,11 +102,19 @@ public final class VariantFilterEditorIntegrationTest extends FileEditorManagerT
     }
     public void testReloadRefreshesHeaderNamesEvenWhenVisibleColumnIndicesAreUnchanged() throws Exception {
         var first = new Fake();var second = new Fake();second.lastName = "Renamed annotation";var count = new AtomicInteger();var editor = editor(source("headers.vcf"), (path, progress, check) -> count.getAndIncrement() == 0 ? first : second);
-        done(editor.reload());assertEquals("<html>column", editor.table().getColumnName(2));done(editor.reload());assertEquals("Renamed annotation", editor.table().getColumnName(2));assertTrue(first.closed.get());assertFalse(second.closed.get());
+        done(editor.reload());done(editor.showColumns(new int[]{0, 1, 2}));assertEquals("<html>column", editor.table().getColumnName(2));done(editor.reload());done(editor.showColumns(new int[]{0, 1, 2}));assertEquals("Renamed annotation", editor.table().getColumnName(2));assertTrue(first.closed.get());assertFalse(second.closed.get());
     }
     public void testStoppingAFilterReclaimsItsLateSelectionAndRetainsTheAcceptedPage() throws Exception {
         var fake = new Fake();var editor = editor(source("cancel-filter.vcf"), (path, progress, check) -> fake);done(editor.reload());fake.block = true;editor.condition().setText("POS > 10");var pending = editor.applyFilter();PlatformTestUtil.waitWithEventsDispatching("Controlled filter entered", fake.entered::get, 20);
         editor.stop();fake.allow.set(true);failed(pending);PlatformTestUtil.waitWithEventsDispatching("Late selection released", () -> fake.released.get() == 1, 20);assertEquals("", editor.appliedFilter());assertEquals(205, editor.matches());assertEquals(100, editor.table().getRowCount());assertFalse(fake.closed.get());
+    }
+    public void testRealWorkerUsesPopulatedAnnotationAndSampleDefaultsAndReloadRestoresThem() throws Exception {
+        String source;try (var input = getClass().getResourceAsStream("/variant/annotated.vcf")) {assertNotNull(input);source = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);}
+        var file = myFixture.getTempDirFixture().createFile("default-annotation.vcf", source);var editor = editor(file, VariantEditorBackend::open);done(editor.reload());
+        var expected = List.of("CHROM", "POS", "REF", "ALT", "SYMBOL", "Consequence", "IMPACT", "HGVSp", "gnomAD_max_AF", "SpliceAI_max", "CADD_PHRED", "S1:DP", "S2:DP", "S1:Zygosity", "S1:VAF", "S2:Zygosity", "S2:VAF");
+        assertEquals(expected, java.util.stream.IntStream.range(0, editor.table().getColumnCount()).mapToObj(editor.table()::getColumnName).toList());
+        done(editor.showColumns(new int[]{2, 6}));assertEquals("ID", editor.table().getColumnName(0));assertEquals("FILTER", editor.table().getColumnName(1));editor.condition().setText("POS > 100");done(editor.applyFilter());assertEquals(3, editor.matches());
+        done(editor.reload());assertEquals(expected, java.util.stream.IntStream.range(0, editor.table().getColumnCount()).mapToObj(editor.table()::getColumnName).toList());assertEquals(4, editor.matches());assertEquals(source, Files.readString(file.toNioPath()));
     }
     private static final class Fake implements VariantEditorBackend {
         final AtomicBoolean closed = new AtomicBoolean();final UUID cache = UUID.randomUUID();

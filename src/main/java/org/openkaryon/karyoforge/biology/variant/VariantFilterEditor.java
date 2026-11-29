@@ -67,6 +67,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     private VariantSelection.Handle selection;private VariantOrder.Handle order;
     private Request<?> active;
     private boolean started, disposed;
+    private int defaultColumnOmissions;
 
     public VariantFilterEditor(Project project, VirtualFile file) {this(project, file, VariantEditorBackend::open, VariantFilterPresetSettings.getInstance());}
     VariantFilterEditor(Project project, VirtualFile file, VariantEditorBackend.Opener opener, VariantFilterPresetSettings settings) {
@@ -106,11 +107,11 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         return launch("Read variants", check -> {
             VariantEditorBackend candidate = opener.open(file.toNioPath(), (fraction, rows) -> {}, check);boolean transferred = false;
             try {
-                var chosen = candidate.select("", check);var page = candidate.page(chosen, 0, defaultColumns(candidate.summary()), check);check.run();
+                var chosen = candidate.select("", check);var page = candidate.page(chosen, 0, VariantDefaultColumns.select(candidate.summary()).columns(), check);check.run();
                 transferred = true;return new Loaded(candidate, chosen, null, VariantEditorBackend.View.of(page));
             }finally {if (!transferred) candidate.close();}
         }, loaded -> {
-            var old = backend;backend = loaded.backend;selection = loaded.selection;order = null;condition.setText("");applied.setText("");boxes.values().forEach(box -> box.setSelected(false));
+            var old = backend;backend = loaded.backend;defaultColumnOmissions = VariantDefaultColumns.select(backend.summary()).omitted();selection = loaded.selection;order = null;condition.setText("");applied.setText("");boxes.values().forEach(box -> box.setSelected(false));
             sortColumn.setModel(new DefaultComboBoxModel<>(backend.summary().columns().stream().map(VariantRuntime.Column::name).toArray(String[]::new)));int position = 0;for (int index = 0; index < backend.summary().columns().size(); index++) if (backend.summary().columns().get(index).name().equals("POS")) position = index;sortColumn.setSelectedIndex(position);
             model.summary = backend.summary();model.columns = new int[0];model.show(loaded.page);refreshPresets();if (old != null) old.close();showStatus();
         }, loaded -> loaded.backend.close());
@@ -143,7 +144,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     public CompletableFuture<Void> previousPage() {return page(model.first, model.columns, true);}
     public CompletableFuture<Void> showPage(int first) {return page(first, model.columns);}
     public CompletableFuture<Void> showColumns(int[] shown) {
-        ui();if (backend == null || shown == null || shown.length == 0 || shown.length > 256) return reject(new IllegalArgumentException("Select 1 to 256 columns."));
+        ui();if (backend == null || shown == null || shown.length == 0 || shown.length > VariantDefaultColumns.MAX_VISIBLE) return reject(new IllegalArgumentException("Select 1 to 256 columns."));
         var seen = new HashSet<Integer>();for (int column : shown) if (column < 0 || column >= backend.summary().columns().size() || !seen.add(column)) return reject(new IllegalArgumentException("Choose distinct columns from this source."));
         return page(0, shown.clone());
     }
@@ -252,15 +253,9 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
     }
     private static DefaultListCellRenderer literalList() {var renderer = new DefaultListCellRenderer();renderer.putClientProperty("html.disable", Boolean.TRUE);return renderer;}
     private void chooseColumns() {
-        if (backend == null) return;var names = backend.summary().columns().stream().map(VariantRuntime.Column::name).toArray(String[]::new);var list = new JList<>(names);list.setCellRenderer(literalList());list.setSelectedIndices(model.columns);
+        if (backend == null) return;var names = backend.summary().columns().stream().map(VariantDefaultColumns::label).toArray(String[]::new);var list = new JList<>(names);list.setCellRenderer(literalList());list.setSelectedIndices(model.columns);
         var content = new JPanel(new BorderLayout());content.add(new JLabel("Select 1 to 256 columns; drag table headers to reorder."), BorderLayout.NORTH);content.add(new JBScrollPane(list), BorderLayout.CENTER);content.setPreferredSize(new Dimension(480, 400));
         if (new NativeDialog(project, "Variant Columns", content).showAndGet()) showColumns(list.getSelectedIndices());
-    }
-    private static int[] defaultColumns(VariantRuntime.Summary summary) {
-        var selected = new LinkedHashSet<Integer>();for (int index = 0; index < Math.min(8, summary.columns().size()); index++) selected.add(index);
-        for (var aliases : List.of(List.of("SYMBOL", "Gene_Name"), List.of("Consequence", "Annotation"), List.of("IMPACT", "Annotation_Impact"), List.of("HGVSc", "HGVS.c"), List.of("HGVSp", "HGVS.p"), List.of("gnomAD_max_AF"), List.of("clinvar_ClinicalSignificance", "CLNSIG", "ClinVar_CLNSIG", "CLIN_SIG"), List.of("SpliceAI_max"), List.of("REVEL", "REVEL_score"), List.of("am_pathogenicity", "AlphaMissense_score", "AlphaMissense"), List.of("CADD_PHRED"))) {
-            boolean found = false;for (String alias : aliases) {for (int index = 0; index < summary.columns().size(); index++) if (summary.columns().get(index).name().equalsIgnoreCase(alias)) {selected.add(index);found = true;break;}if (found) break;}
-        }return selected.stream().mapToInt(Integer::intValue).toArray();
     }
     private void showDetails() {
         int row = table.getSelectedRow();if (row < 0 || row >= model.rows.size()) {details.setText("");return;}var item = model.rows.get(table.convertRowIndexToModel(row));var text = new StringBuilder("Source record ").append(item.index() + 1).append('\n');
@@ -268,7 +263,7 @@ public final class VariantFilterEditor extends UserDataHolderBase implements Doc
         if (item.note() != null) text.append("Transcript: ").append(item.note()).append(item.noteClipped() ? " [clipped to 4 KiB]" : "");details.setText(text.toString());details.setCaretPosition(0);
     }
     private void showStatus() {
-        var summary = backend.summary();table.getTableHeader().repaint();report(selection.matches() + " / " + summary.rows() + " matching records · showing " + (model.rows.isEmpty() ? 0 : model.first + 1) + "–" + model.next + "\n" + (summary.warning() == null ? "" : summary.warning() + (summary.warningClipped() ? " [clipped]" : "")) + String.join("\n", settings.loadWarnings()) + "\nOrder: " + (order == null ? "source" : summary.columns().get(order.column()).name() + (order.ascending() ? " ascending" : " descending")));
+        var summary = backend.summary();table.getTableHeader().repaint();report(selection.matches() + " / " + summary.rows() + " matching records · showing " + (model.rows.isEmpty() ? 0 : model.first + 1) + "–" + model.next + "\n" + (summary.warning() == null ? "" : summary.warning() + (summary.warningClipped() ? " [clipped]" : "")) + String.join("\n", settings.loadWarnings()) + (defaultColumnOmissions == 0 ? "" : "\nAutomatic column selection was limited to 256; choose other fields in Columns.") + "\nOrder: " + (order == null ? "source" : summary.columns().get(order.column()).name() + (order.ascending() ? " ascending" : " descending")));
     }
     private void report(String message) {status.setText(message);status.setCaretPosition(0);controls();}
     private void controls() {

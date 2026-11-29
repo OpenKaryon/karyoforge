@@ -39,6 +39,22 @@ from the current first ordinal under the same text budget, so early page endings
 do not cause navigation to jump over preceding matches. Filtering is
 not limited to the displayed page. **Columns** selects 1 to 256 source/derived
 columns. Drag table headers to rearrange them; paging preserves that order.
+The initial view starts with **CHROM, POS, REF and ALT**. It then chooses the
+first populated field from each preferred alias group, in this order: gene
+symbol, consequence, impact, coding HGVS, protein HGVS, maximum gnomAD frequency,
+clinical significance, maximum SpliceAI score, REVEL, AlphaMissense and CADD PHRED.
+An empty higher-priority alias does not hide a populated alternative. Presence
+counts cover the complete imported source, including records beyond the initial
+type-inference window. Empty files retain the four fixed fields.
+
+Populated names ending exactly in `:DP`, `:Zygosity` or `:VAF` follow the
+annotations in schema order. Automatic selection keeps distinct columns and
+shows at most 256; if more qualify, the status explains the limit. **Columns**
+still lists every supported field in schema order, including empty and derived
+fields, with literal labels identifying those properties. Hidden fields remain
+available for explicit selection, filtering, sorting and export. **Reload**
+restores the source's automatic column selection.
+
 Selecting a row shows its source record number, displayed values and transcript
 choice note. Missing values are distinguished in details; values and notes
 clipped to the worker's 4 KiB text limit are explicitly marked there. Source

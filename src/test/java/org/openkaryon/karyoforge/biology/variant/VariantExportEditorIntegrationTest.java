@@ -34,7 +34,7 @@ public final class VariantExportEditorIntegrationTest extends FileEditorManagerT
         done(editor.export(target,VariantExport.Format.VCF));String vcf=Files.readString(target);assertTrue(vcf.contains("##KaryoForgeFilter=\"POS>200\"\n#CHROM"));assertTrue(vcf.indexOf("chr1\t201\t")<vcf.indexOf("chr1\t205\t"));assertTrue(Arrays.equals(original,file.contentsToByteArray()));
     }
     public void testExportCapturesAcceptedViewAndCurrentHeaderOrderInsteadOfTheDraft()throws Exception{
-        var fake=new Fake();var editor=editor(source(),(p,progress,check)->fake);done(editor.reload());done(editor.sortBy(0,false));editor.table().moveColumn(0,1);editor.condition().setText("POS<0");Path target=target();done(editor.export(target,VariantExport.Format.TSV));assertEquals("",fake.selected.expression());assertFalse(fake.sorted.ascending());assertTrue(Arrays.equals(new int[]{1,0},fake.columns));assertEquals("published",Files.readString(target));
+        var fake=new Fake();var editor=editor(source(),(p,progress,check)->fake);done(editor.reload());done(editor.showColumns(new int[]{0,1}));done(editor.sortBy(0,false));editor.table().moveColumn(0,1);editor.condition().setText("POS<0");Path target=target();done(editor.export(target,VariantExport.Format.TSV));assertEquals("",fake.selected.expression());assertFalse(fake.sorted.ascending());assertTrue(Arrays.equals(new int[]{1,0},fake.columns));assertEquals("published",Files.readString(target));
         done(editor.export(target,VariantExport.Format.VCF));assertNull(fake.sorted);assertEquals(0,fake.columns.length);assertEquals(205,editor.matches());
     }
     public void testUnsavedTextRejectsExportBeforeCallingTheBackend()throws Exception{

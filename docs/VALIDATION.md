@@ -141,6 +141,34 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native annotation column defaults acceptance
+
+All 35 targeted native variant column, editor, sorting and export checks pass
+without failures, errors or skips. Nine new checks cover fixed-name selection,
+ordered populated alias fallback, case-insensitive annotation lookup, exact
+sample suffixes and schema order, empty sources, the maximum 4,096-column schema,
+defensive selections, empty/derived chooser labels and presence first observed
+after the 20,000-row inference window. Actual owned-worker editor acceptance
+checks the packed annotation/sample fixture, manual hidden fields and reload.
+Eight selector/store checks also pass on production classes with a 32 MiB heap.
+
+Six source comparisons match the reference's actual preferred groups and default
+method on packed annotations, populated alias priorities, an empty VCF, ordinary
+gzip and BGZF. The public implementation additionally bounds automatic selection
+at 256 fields, reports omitted defaults and keeps every supported hidden field
+available in the native chooser.
+
+Two isolated Windows VM GUI scenarios pass against the frozen verified Windows
+distribution. Native controls show the expected populated alias/sample defaults,
+retain them while paging, expose empty/derived labels and let users select hidden
+ID/FILTER fields. Filtering and whole-result sorting on a hidden POS field work;
+reload restores automatic columns and an empty gzip retains the four fixed
+fields. The existing complete filtering, annotation preset, sorted/source-order
+navigation, regex-failure retention and Text/Preview scenario also passes. Source
+bytes remain unchanged. Strict plugin/structure and Windows distribution
+verification, all 76 Make checks, lint and public audit pass. This acceptance
+does not claim complete annotation row details.
+
 ## Owned native variant export acceptance
 
 All 466 focused native biology, preview, process and editor checks passed without
