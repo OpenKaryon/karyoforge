@@ -1,0 +1,81 @@
+package org.openkaryon.karyoforge.biology.variant;
+
+import org.openkaryon.karyoforge.data.process.OwnedJavaProcess;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+/** IDE-side handles own cache lifetime; complete operations execute in bounded current-Java children. */
+public final class VariantRuntime {
+    @FunctionalInterface public interface Progress {void update(double fraction, long rows);}
+    public record Column(String name, VariantSchema.Kind kind, long present, String description, boolean descriptionClipped, boolean derived) {
+        public Column {require(name != null && !name.isBlank() && kind != null && present >= 0, "Invalid variant column.");bounded(name, VariantSchema.MAX_NAME_BYTES);bounded(description, 4096);}
+    }
+    public record Summary(int rows, boolean decompressed, long cacheBytes, String warning, boolean warningClipped, List<Column> columns) {
+        public Summary {
+            require(rows >= 0 && cacheBytes >= 0 && columns.size() <= VariantSchema.MAX_COLUMNS, "Invalid variant summary.");columns = List.copyOf(columns);long names = 0, descriptions = 0;var unique = new java.util.HashSet<String>();
+            if (warning != null) bounded(warning, 4096);require(warning != null || !warningClipped, "A missing warning cannot be clipped.");
+            for (var column : columns) {require(column.present() <= rows && unique.add(column.name().toLowerCase(java.util.Locale.ROOT)), "Invalid or repeated variant column.");names += VariantWire.bytes(column.name());descriptions += VariantWire.bytes(column.description());}
+            require(names <= VariantSchema.MAX_NAME_BYTES && descriptions <= 1024 * 1024, "Variant summary text exceeds its combined limits.");
+        }
+    }
+    public record Cell(String text, boolean clipped) {public Cell {if (text != null) bounded(text, 4096);require(text != null || !clipped, "A missing cell cannot be clipped.");}}
+    public record Row(int index, List<Cell> cells, String note, boolean noteClipped) {public Row {require(index >= 0 && cells.size() <= VariantWire.MAX_COLUMNS, "Invalid variant row.");cells = List.copyOf(cells);if (note != null) bounded(note, 4096);require(note != null || !noteClipped, "A missing note cannot be clipped.");}}
+    public record Page(int totalRows, int first, int next, int[] columns, List<Row> rows) {
+        public Page {
+            columns = columns.clone();rows = List.copyOf(rows);require(totalRows >= 0 && first >= 0 && next >= first && next <= totalRows && rows.size() == next - first && rows.size() <= VariantWire.MAX_ROWS && columns.length <= VariantWire.MAX_COLUMNS, "Invalid bounded variant page.");
+            var unique = new java.util.HashSet<Integer>();for (int column : columns) require(column >= 0 && column < VariantSchema.MAX_COLUMNS && unique.add(column), "Invalid variant page columns.");long bytes = 0;
+            for (int index = 0; index < rows.size(); index++) {var row = rows.get(index);require(row.index() == first + index && row.cells().size() == columns.length, "Variant page rows differ from their source positions/columns.");bytes += VariantWire.bytes(row.note());for (var cell : row.cells()) bytes += VariantWire.bytes(cell.text());}require(bytes <= VariantWire.MAX_PAGE_TEXT, "Variant page exceeds its combined text budget.");
+        }
+        @Override public int[] columns() {return columns.clone();}
+    }
+    private VariantRuntime() {}
+    private static void require(boolean condition, String message) {if (!condition) throw new IllegalArgumentException(message);}
+    private static void bounded(String value, int maximum) {require(value != null && StandardCharsets.UTF_8.newEncoder().canEncode(value) && VariantWire.bytes(value) <= maximum, "Variant result text exceeds its UTF-8 bound.");}
+    public static Session open(Path source, Path root, Progress progress, Runnable cancellation) throws IOException {cancellation.run();return open(source, root, VariantStore.Limits.available(root), Duration.ofMinutes(10), progress, cancellation);}
+    public static Session open(Path source, Path root, VariantStore.Limits limits, Duration timeout, Progress progress, Runnable cancellation) throws IOException {
+        cancellation.run();source = source.toAbsolutePath().normalize();var before = VariantSource.Stamp.read(source);VariantCache.sweep(root, Duration.ofDays(1), cancellation);var handle = VariantCache.create(root);boolean success = false;
+        try {var request = request(VariantWire.Operation.IMPORT, source, handle, limits, 0, 0, new int[0]);var reply = exchange(request, timeout, progress, cancellation);before.check(source);var session = new Session(source, handle, reply.summary(), before);success = true;return session;}
+        finally {if (!success) purge(handle);}
+    }
+    private static VariantWire.Request request(VariantWire.Operation operation, Path source, VariantCache.Handle handle, VariantStore.Limits limits, int first, int rows, int[] columns) {return new VariantWire.Request(new VariantWire.Context(UUID.randomUUID(), operation, UUID.fromString(handle.token())), source, handle, limits, first, rows, columns);}
+    static VariantWire.Reply exchange(VariantWire.Request request, Duration timeout, Progress progress, Runnable cancellation) throws IOException {
+        var reply = OwnedJavaProcess.execute(VariantWorker.class, List.of(), List.of(VariantStore.class, org.openkaryon.karyoforge.data.preview.IndexedBgzfInput.class), OwnedJavaProcess.Profile.VARIANT, timeout, output -> VariantWire.request(output, request), input -> VariantWire.reply(input, request, progress), cancellation);
+        if (reply.page() != null) {var page = reply.page();if (page.first() != request.first() || page.rows().size() > request.rows() || !java.util.Arrays.equals(page.columns(), request.columns())) throw new IOException("Variant page belongs to another requested view.");}return reply;
+    }
+    private static void purge(VariantCache.Handle handle) throws IOException {if (Files.notExists(handle.directory())) return;try (var lease = VariantCache.acquire(handle)) {lease.delete();}}
+    public static final class Session implements AutoCloseable {
+        private final Path source;private final VariantCache.Handle handle;private final Summary summary;private final VariantSource.Stamp original;
+        private final Semaphore operation = new Semaphore(1, true);private final CompletableFuture<Void> disposed = new CompletableFuture<>();private volatile boolean closed;
+        private Session(Path source, VariantCache.Handle handle, Summary summary, VariantSource.Stamp original) {this.source = source;this.handle = handle;this.summary = summary;this.original = original;}
+        public Summary summary() {return summary;}
+        public CompletionStage<Void> disposal() {return disposed.minimalCompletionStage();}
+        public Page page(int first, int rows, int[] columns, Runnable cancellation) throws IOException {return page(first, rows, columns, Duration.ofSeconds(30), cancellation);}
+        public Page page(int first, int rows, int[] columns, Duration timeout, Runnable cancellation) throws IOException {
+            var request = request(VariantWire.Operation.PAGE, source, handle, null, first, rows, columns);var page = operate(request, timeout, cancellation).page();if (page.totalRows() != summary.rows()) throw new IOException("Variant page has a different source row count.");return page;
+        }
+        public Summary refresh(Runnable cancellation) throws IOException {return operate(request(VariantWire.Operation.DESCRIBE, source, handle, null, 0, 0, new int[0]), Duration.ofSeconds(30), cancellation).summary();}
+        private VariantWire.Reply operate(VariantWire.Request request, Duration timeout, Runnable cancellation) throws IOException {
+            if (timeout.isZero() || timeout.isNegative() || timeout.compareTo(Duration.ofMinutes(15)) > 0) throw new IllegalArgumentException("Invalid variant operation deadline.");long deadline = System.nanoTime() + timeout.toNanos();boolean acquired = false;
+            Runnable check = () -> {if (closed) throw new java.util.concurrent.CancellationException("Variant session closed.");cancellation.run();};
+            try {
+                check.run();while (!(acquired = operation.tryAcquire(50, TimeUnit.MILLISECONDS))) {check.run();if (System.nanoTime() >= deadline) throw new IOException("Variant operation reached its queued deadline.");}
+                check.run();original.check(source);long remaining = deadline - System.nanoTime();if (remaining <= 0) throw new IOException("Variant operation reached its queued deadline.");
+                var reply = exchange(request, Duration.ofNanos(remaining), (fraction, rows) -> {}, check);check.run();original.check(source);return reply;
+            } catch (InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IOException("Variant operation was interrupted.", interrupted);}finally {if (acquired) operation.release();}
+        }
+        @Override public synchronized void close() {
+            if (closed) return;closed = true;Thread.ofVirtual().name("karyoforge-variant-disposal").start(() -> {
+                boolean acquired = false;try {operation.acquire();acquired = true;purge(handle);disposed.complete(null);}catch (Throwable failure) {disposed.completeExceptionally(failure);}finally {if (acquired) operation.release();}
+            });
+        }
+    }
+}

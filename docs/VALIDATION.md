@@ -141,6 +141,58 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Owned variant runtime acceptance
+
+All 333 focused native biology, preview, icon and process checks passed without
+failures, errors or skips. Eighteen new checks cover bounded protocol parsing,
+owned variant sessions and the shared Java process controller. All 194 backend
+checks also passed against current public classes with a 32 MiB test heap;
+spawned production workers retain their separate 192 MiB heap cap.
+
+Actual child processes import, refresh and page plain VCF, ordinary gzip and
+BGZF sources. Checks cover literal paths/arguments/stdin, requested column order,
+nullable/clipped Unicode values, malformed/truncated/trailing protocol data,
+source changes, failed/cancelled imports and cache cleanup during an active
+operation. Both worker profiles share two slots. A blocked stdin writer cannot
+prevent its deadline; final response waiting remains cancellable after child
+exit. Ambient Java option variables and CLASSPATH are removed in a real nested
+launch. Invalid page requests retain a healthy source cache.
+
+Windows VM run `c8892b86a838` passed all three native BAM, CRAM and BCF GUI scenarios
+with no failures, errors or skips after the shared-controller refactor. The
+portable ZIP SHA-256 is `6f33c40ef1d729bedc6036b7e81fdc266016ad92b7eaad8146944bf897380bd4`; GUI payload SHA-256 is
+`47aff54755249b05c63c128ecab6cbc86d9b9cedd81e5afd7e3a83751f1f9dcf`. Owned genomic launches record the packaged
+HTSJDK 6.0.0 classpath. Strict plugin/structure verification, standalone Windows
+headless startup, 76 tool checks, lint and audit passed. See
+[Annotated variants](ANNOTATED_VARIANTS.md) for the session API and bounds.
+
+## Variant column cache acceptance
+
+All 315 focused native biology, preview and icon checks passed without failures,
+errors or skips. Nineteen new checks cover the column cache, source cursors,
+validated inference-state persistence and cache ownership. All 44 annotation
+model/store checks also passed against current public classes with a 32 MiB Java
+heap. A source larger than 70 MiB containing 100,000 distinct rows was imported,
+its last source-backed ID was read by its retained cursor, and all numeric
+values were scanned without allocating a whole-column array.
+
+Plain VCF, ordinary gzip and small-member BGZF give identical complete source
+rows and annotation values. Separate 32 MiB Java processes reopened every source
+kind from persisted counters/metadata. Native IDE tests use the existing guarded
+local-resource classpath resolver, including its null-CodeSource path. Other
+processes cannot acquire an active cache operation lock. Stale cleanup removes
+an old marked cache whose actual creator exited and retains live creators,
+unmarked neighbors and unexpected children.
+
+Checks cover global dictionary fallback, empty-first-20,000-row type resolution,
+missing/invalid headers, UTF-8, BGZF CRC, disk-write limits, cancelled imports,
+source changes during import and semantic parsing, source rebinding and cache
+length/checksum failures. Numeric columns and retained row cursors detect
+corruption even when timestamps are preserved. Failed imports remove only owned
+partial files; failed reopen retains its cache. Strict plugin/structure checks,
+76 tool checks, lint and public audit passed. This acceptance covers the cache
+APIs in [Annotated variants](ANNOTATED_VARIANTS.md).
+
 ## Annotated variant model acceptance
 
 All 296 focused native biology, preview and icon checks passed without failures,

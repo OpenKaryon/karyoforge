@@ -40,6 +40,20 @@ public final class VariantSchema {
         if (transcript == null) return null;
         return VariantRecord.index(header.packed().get(transcript), "MANE_SELECT", "MANE", "CANONICAL", "PICK") < 0 ? transcript + " has no MANE, CANONICAL or PICK field; the first transcript is shown." : null;
     }
+    public record InferenceState(int rows, long[] present, long[] numbers, long[] scores) {
+        public InferenceState { present = present.clone();numbers = numbers.clone();scores = scores.clone(); }
+        @Override public long[] present() { return present.clone(); }
+        @Override public long[] numbers() { return numbers.clone(); }
+        @Override public long[] scores() { return scores.clone(); }
+    }
+    public static Inference restore(VariantHeader header, InferenceState state) throws IOException {
+        var inference = new Inference(header);long[] present = state.present(), numbers = state.numbers(), scores = state.scores();
+        if (state.rows() < 0 || state.rows() > SNIFF_ROWS || present.length != inference.present.length || numbers.length != present.length || scores.length != present.length) throw new IOException("Invalid annotation inference state shape.");
+        for (int index = 0; index < present.length; index++) {
+            if (present[index] < 0 || present[index] > state.rows() || numbers[index] < 0 || scores[index] < 0 || numbers[index] > present[index] || scores[index] > present[index] - numbers[index]) throw new IOException("Invalid annotation inference counters.");
+        }
+        System.arraycopy(present, 0, inference.present, 0, present.length);System.arraycopy(numbers, 0, inference.numbers, 0, numbers.length);System.arraycopy(scores, 0, inference.scores, 0, scores.length);inference.rows = state.rows();return inference;
+    }
     public static Inference inference(VariantHeader header) throws IOException { return new Inference(header); }
     public static VariantSchema build(VariantHeader header, Iterable<String> sample, Runnable cancellation) throws IOException {
         var inference = inference(header);var rows = sample.iterator();while (inference.rows() < SNIFF_ROWS && rows.hasNext()) inference.accept(rows.next(), cancellation);return inference.finish();
@@ -92,6 +106,7 @@ public final class VariantSchema {
             present = new long[fields.size()];numbers = new long[fields.size()];scores = new long[fields.size()];
         }
         public int rows() { return rows; }
+        public InferenceState state() { return new InferenceState(rows, present, numbers, scores); }
         public void accept(String text, Runnable cancellation) throws IOException {
             if (rows == SNIFF_ROWS) throw new IllegalStateException("Annotation type inference is limited to 20,000 rows.");
             var source = new VariantRecord(text, probe.header, probe.transcript, cancellation);
