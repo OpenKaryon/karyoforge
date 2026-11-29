@@ -293,6 +293,7 @@ tasks.test {
     }
     systemProperty("karyoforge.notebook.python", providers.gradleProperty("notebookPythonExecutable").orElse("").get())
     systemProperty("karyoforge.python.executable", providers.gradleProperty("pythonExecutable").orElse("").get())
+    if (providers.gradleProperty("pythonExecutable").orElse("").get().isBlank()) exclude("**/StudyPythonRuntimeIntegrationTest.class")
     // Keep tests headless and independent from the owner's normal IDE profile.
     systemProperty("java.awt.headless", "true")
     val nativeDirectory = layout.buildDirectory.dir("native-test").get().asFile

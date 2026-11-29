@@ -141,6 +141,34 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native study scaffold acceptance
+
+All 142 targeted native study, notebook-model and existing biological/tabular/log
+preview checks pass without failures, errors or skips. Seventeen new checks cover
+all three exact file sets, unexecuted two-cell notebooks, metadata round trips,
+native action registration and chooser validation, background creation and README
+opening without run-configuration changes. Existing targets, concurrent root/file
+creation, root/child replacement, directory redirection, cancellation and retained
+partial results have explicit filesystem checks. Temporary ownership markers are
+absent after successful creation.
+
+Actual generated Python scripts count three FASTA records and two VCF records;
+the three notebook examples execute against those same demonstration inputs.
+Generated inputs also pass the existing biological readers. Production scaffolds
+generated under a 32 MiB heap execute with Nextflow 26.10.0, Snakemake 9.27.2 and an
+existing R runtime. Pipeline outputs are 3 and 2; the R summary writes totals 22,
+12 and 2. Reversed sample order and nonnumeric counts fail before replacing the
+completed R result. Nextflow/Snakemake use owned offline container environments;
+the original generated study inputs remain unchanged.
+
+One isolated Windows VM GUI scenario creates all three templates through the
+native chooser, checks its cancellation before creation, rejects an existing
+study without changing its README and verifies all three notebooks remain
+unexecuted. The frozen Windows distribution passes packaged startup verification;
+strict plugin/structure verification, all 76 Make checks, lint and public audit
+also pass. Creation itself installs no software or environments and runs no
+notebooks, scripts or workflows.
+
 ## Owned complete variant details acceptance
 
 There are 499 distinct passing native biology, preview, owned-process and editor

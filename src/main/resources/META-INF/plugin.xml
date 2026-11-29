@@ -118,6 +118,9 @@
             <action id="org.openkaryon.karyoforge.dag.open" text="Open Pipeline DAG..."
                     description="Open a local directed Graphviz DOT export"
                     class="org.openkaryon.karyoforge.dag.OpenPipelineDagAction"/>
+            <action id="org.openkaryon.karyoforge.study.new" text="New KaryoForge Study..."
+                    description="Create a local study with example data and an unexecuted notebook"
+                    class="org.openkaryon.karyoforge.biology.study.NewStudyAction"/>
             <action id="org.openkaryon.karyoforge.notebook.new" text="New Jupyter Notebook..."
                     description="Create a local notebook without starting a Python runtime"
                     class="org.openkaryon.karyoforge.notebook.editor.NewNotebookAction"/>

@@ -14,7 +14,8 @@ requirements and standard project installation, module consoles and terminals,
 explicit module interpreter setup, notebook creation/cell editing with shared
 JSON Save/Undo, explicit local Python kernels, ordered execution, input/getpass
 and bounded passive rich-output previews, reversible spell-checking preferences,
-bounded local CSV/TSV, FASTA, FASTQ, VCF, GFF/GTF, BED and log previews, SQLite browsing, typed
+bounded local CSV/TSV, FASTA, FASTQ, VCF, GFF/GTF, BED and log previews,
+explicit Nextflow/Snakemake/R study scaffolds, SQLite browsing, typed
 queries and explicit transactions, direct local PostgreSQL access, a pinned
 IntelliJ plugin foundation and local validation tools. The plugin identity is
 `org.openkaryon.karyoforge`. The reference implementation is supplied separately
@@ -31,6 +32,7 @@ when running its audit.
 - [Jupyter notebook files](docs/NOTEBOOKS.md)
 - [Local data previews](docs/DATA_PREVIEWS.md)
 - [Databases](docs/DATABASES.md)
+- [Study scaffolds](docs/STUDIES.md)
 - [Pipeline graphs](docs/PIPELINE_GRAPHS.md)
 - [Workflow palette](docs/WORKFLOW_PALETTE.md)
 - [Editing preferences](docs/EDITING.md)
