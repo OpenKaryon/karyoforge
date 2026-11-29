@@ -138,7 +138,8 @@ public final class LanguagePacksConfigurable implements SearchableConfigurable {
         changed.forEach(LanguagePacksConfigurable::applyProfile);
     }
 
-    private static void applyProfile(LanguagePack pack, LanguagePackSettings.Profile profile) {
+    public static void applyProfile(LanguagePack pack, LanguagePackSettings.Profile profile) {
+        profile.validate();
         LanguagePackSettings.getInstance().setProfile(pack, profile);
         for (var project : ProjectManager.getInstance().getOpenProjects()) {
             if (project.isDisposed()) continue;

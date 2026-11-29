@@ -141,6 +141,39 @@ port bindings, public test selection and literal Windows wrapper arguments.
 See [Local remote acceptance runtime](REMOTE_TESTING.md) for Make commands
 and retained local evidence.
 
+## Native project setup acceptance
+
+There are 92 distinct passing affected native checks with no failures, errors or
+skips, including 30 new setup checks. The 90-check suite covers existing editing,
+Python module/SDK ownership, environment reuse, settings, run storage and actual
+Go/Nextflow language-server integrations. All 30 final setup checks pass after
+the bounded-probe listener and loaded-plugin API refinements. An additional
+wording-only change makes explicit interpreter probing clear in the dialog; its
+final plugin and Windows package are verified separately.
+
+The new checks cover all 17 technologies from invalid-UTF-8 file names alone,
+entry/depth/time limits, cancellation, bounded examples, a large sparse input and
+directory links/cycles. Tool checks retain quoted/case-insensitive Windows PATH
+handling, Store-alias exclusion, project-environment/Conda markers, launcher
+paths and root-marker/tool-dependent run suggestions. Selected disabled servers
+retain their own executable and arguments before discovered defaults.
+
+Native checks verify explicit Python/module selection, unchanged project/other
+module SDKs, changed SDK/inheritance drafts, selected versus unselected server
+profiles, advanced settings, Nextflow paths, whole-batch validation and native
+run configuration storage/defaults without replacing names. Literal evidence,
+dialog cancellation, offer/dismissal state and optional-adapter absence are
+covered. Real owned Python probes verify SDK initialization/reuse, cancellation,
+the eight-second deadline and raw-output/ANSI limits with child termination.
+
+One isolated Windows VM scenario verifies passive opening, cancellation before
+selected-runtime execution, explicit native SDK assignment and an actual Python
+run using that interpreter. Application offers persist only with Apply; unchanged
+Nextflow settings remain unconfigured. A second launch of the same project
+actually disables LSP4IJ and verifies core setup and the saved module SDK remain
+available. Strict plugin/structure verification, packaged Windows startup, all
+76 Make checks, lint and public audit pass.
+
 ## Native study scaffold acceptance
 
 All 142 targeted native study, notebook-model and existing biological/tabular/log

@@ -41,10 +41,15 @@ public final class NextflowServerConfigurable implements SearchableConfigurable 
     public void apply() throws ConfigurationException {
         if (!isModified()) return;
 
-        String command = commandField.getText().strip();
+        try { applyCommand(commandField.getText()); }
+        catch (IllegalArgumentException invalid) { throw new ConfigurationException(invalid.getMessage()); }
+    }
+
+    public static void applyCommand(String value) {
+        String command = value.strip();
         var arguments = ParametersListUtil.parse(command);
         if (!command.isEmpty() && (arguments.isEmpty() || arguments.getFirst().isBlank())) {
-            throw new ConfigurationException("Enter an executable followed by its arguments.");
+            throw new IllegalArgumentException("Enter an executable followed by its arguments.");
         }
 
         NextflowServerSettings.getInstance().setCommand(command);

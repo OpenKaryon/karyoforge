@@ -294,6 +294,7 @@ tasks.test {
     systemProperty("karyoforge.notebook.python", providers.gradleProperty("notebookPythonExecutable").orElse("").get())
     systemProperty("karyoforge.python.executable", providers.gradleProperty("pythonExecutable").orElse("").get())
     if (providers.gradleProperty("pythonExecutable").orElse("").get().isBlank()) exclude("**/StudyPythonRuntimeIntegrationTest.class")
+    if (providers.gradleProperty("pythonExecutable").orElse("").get().isBlank()) exclude("**/SetupPythonRuntimeIntegrationTest.class")
     // Keep tests headless and independent from the owner's normal IDE profile.
     systemProperty("java.awt.headless", "true")
     val nativeDirectory = layout.buildDirectory.dir("native-test").get().asFile
@@ -507,7 +508,8 @@ tasks.register<Sync>("uiTestBundle") {
     val haskellRuntime = providers.gradleProperty("haskellGuiServerDirectory").orNull
     val juliaRuntime = providers.gradleProperty("juliaGuiRuntimeDirectory").orNull
     val m68kServer = providers.gradleProperty("m68kServerEntryPoint").orNull
-    if (!nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
+    if (providers.gradleProperty("projectSetupGuiTests").map(String::toBoolean).getOrElse(false) ||
+            !nextflowServerJar.isNullOrBlank() || !goToolchain.isNullOrBlank() ||
             !csharpDotnet.isNullOrBlank() || !m68kServer.isNullOrBlank() ||
             !fortlsSitePackages.isNullOrBlank() || !wdlServer.isNullOrBlank() ||
             !bentenRuntime.isNullOrBlank() || !juliaRuntime.isNullOrBlank() || !haskellRuntime.isNullOrBlank()) {

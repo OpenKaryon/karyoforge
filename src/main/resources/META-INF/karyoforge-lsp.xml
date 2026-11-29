@@ -1,4 +1,7 @@
 <idea-plugin>
+    <extensions defaultExtensionNs="org.openkaryon.karyoforge">
+        <setupLanguageSupport implementation="org.openkaryon.karyoforge.languages.packs.ProjectSetupLspSupport"/>
+    </extensions>
     <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
         <server id="org.openkaryon.karyoforge.pack.go" name="KaryoForge Go"
                 factoryClass="org.openkaryon.karyoforge.languages.packs.PackServerFactory$Go"/>

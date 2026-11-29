@@ -114,7 +114,7 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
             return enabled && !executable.isBlank();
         }
 
-        void validate() {
+        public void validate() {
             if (enabled) {
                 try {
                     Path binary = Path.of(executable);
@@ -141,7 +141,7 @@ public final class LanguagePackSettings implements PersistentStateComponent<Lang
             WorkspaceUriMapper.validateServerRoot(serverWorkspaceRoot);
         }
 
-        private Profile copy() {
+        public Profile copy() {
             var result = new Profile();
             result.enabled = enabled;
             result.executable = Objects.requireNonNullElse(executable, "");
