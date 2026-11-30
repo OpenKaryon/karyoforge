@@ -1842,3 +1842,18 @@ The GUI JUnit report has one successful method and no failures, errors or skips.
 This supplements the existing four-role common-file/notebook and individual
 indexed-format scenarios; it is not a count of distinct runtime-engine tests.
 Source-tool checks and publication hooks passed for the feature.
+## Instrumented Windows startup acceptance
+
+Six completed GUI invocations recorded twelve actual IDE launches: three fresh/warm
+pairs for each of two public portable artifacts with the same bundled runtime.
+Each pair passed the native frame/indexing criterion, JVM PID check, owned PID
+resource snapshots and completed bounded JFR recordings. A same-system-directory
+marker verifies warm reuse. Every final pair started with at least 2 GiB free.
+The earlier extracted distribution was fully verified against its 9011-file
+manifest before and after the comparison. Calibration and all preliminary
+low-disk observations remain separate from the final series.
+
+The product archive/plugin bytes are unchanged by this test-only feature.
+Source-tool checks and publication hooks passed. The [runtime observations](RUNTIME_BASELINE.md)
+report individual-series limits and aggregate ranges; neither a GUI pass nor
+this small instrumented comparison establishes a universal performance threshold.

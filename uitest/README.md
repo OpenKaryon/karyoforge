@@ -459,3 +459,16 @@ hashes every input through a small streaming buffer and rejects unexpected
 index creation. After browsing, the usage wizard must still show no selected
 optional modules or Python/R/Nextflow language focuses. It uses synthetic owned
 files and leaves the VM account's regular projects and preferences untouched.
+## Instrumented startup observations
+
+`StartupObservationUiTest` records a fresh-profile startup and a same-profile
+restart of an owned text-only project. It verifies the real launcher/JVM PID,
+records native working set/private bytes and CPU snapshots, and retains bounded
+JFR recordings after both IDE processes close. The second launch must reuse the
+owned native system directory. General editing with no optional focuses is an
+explicit fixture choice, not an automatic profession or runtime selection.
+
+These observations add test-only instrumentation and are not performance
+thresholds. Raw files are collected under `observations/startup` in the run
+results. See [runtime observations](../docs/RUNTIME_BASELINE.md) for the ready
+criterion, repetitions, cache policy, resource formulas and scope limits.
