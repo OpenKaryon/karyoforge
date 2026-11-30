@@ -5,22 +5,19 @@ and machine-learning workbench based on IntelliJ IDEA Community.
 
 ## Available in this repository
 
-This source snapshot provides native Python editing, run/test/debug support,
-native R editing through an optional R Language plugin, native Nextflow editing,
-Fortran, Haskell, Julia, WDL, CWL, and Motorola 68k syntax highlighting, optional language servers for
-Nextflow, Go, Rust, C/C++, C#, PHP, Makefile, Fortran, Haskell, Julia, WDL, CWL, and Motorola 68k,
-native Python project creation, existing/created local environments,
-requirements and standard project installation, module consoles and terminals,
-explicit module interpreter setup, notebook creation/cell editing with shared
-JSON Save/Undo, explicit local Python kernels, ordered execution, input/getpass
-and bounded passive rich-output previews, reversible spell-checking preferences,
-bounded local CSV/TSV, FASTA, FASTQ, VCF, GFF/GTF, BED and log previews,
-explicit project assessment/setup and Nextflow/Snakemake/R study scaffolds, SQLite browsing, typed
-queries and explicit transactions, direct local PostgreSQL access, a pinned
-IntelliJ plugin foundation and local validation tools. The plugin identity is
-`org.openkaryon.karyoforge`. The reference implementation is supplied separately
-when running its audit.
+KaryoForge provides native development, notebook and data workflows with explicit
+local/remote execution, database tools and independent usage preferences.
+PythonCore is a common provider; R and language-server integrations have the
+optional dependencies and external runtime requirements described in their guides.
+The plugin identity is `org.openkaryon.karyoforge`.
 
+The [capability map and acceptance boundaries](docs/SUPPORTED_FEATURES.md) describe
+the delivered feature set, current validation evidence and user-owned environment
+checks. Common file controls remain available independently of roles and optional
+workflow modules. The separately supplied reference is used only by the explicit
+static audit command.
+
+- [Supported capabilities and validation boundaries](docs/SUPPORTED_FEATURES.md)
 - [Architecture and package ownership](docs/ARCHITECTURE.md)
 - [Windows distribution and installer](docs/WINDOWS_DISTRIBUTION.md)
 - [Debian package and Linux launcher](docs/LINUX_DISTRIBUTION.md)

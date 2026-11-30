@@ -9,7 +9,8 @@ extension points and namespaced component identifiers use the same root.
 Product names remain KaryoForge; upstream plugin IDs and namespaces remain
 unchanged. Source packages do not depend on a country-specific namespace.
 
-The repository currently implements reversible spelling preferences in `settings`,
+The [capability map](SUPPORTED_FEATURES.md) records the delivered feature set and
+acceptance boundaries. The repository implements reversible spelling preferences in `settings`,
 with a common settings page and spelling-only inspection overlay. It also contains
 native Python provider integration in `languages.python`, the pinned platform
 foundation, native integration tests and developer/audit tools.
@@ -52,13 +53,12 @@ after Apply, and its inspection overlay does not rewrite inspection profiles.
 | `settings` | Shared settings, explicit import/default behavior and reversible UI preferences |
 | `setup` | Bounded technology assessment and explicit runtime configuration |
 | `data` | Generic tables, text/log previews, paging and bounded shared input infrastructure |
-| `database` | JDBC driver leases, project session ownership and native database tools |
+| `database` | Connection profiles, JDBC leases, project sessions, SQL consoles, tables and owned results |
 | `notebook` | Notebook document model, editor, saved outputs and explicit kernel execution |
 | `biology` | Sequence/variant formats, indexed genomic views and biological study workflows |
 | `languages` | Language ownership, grammars, SDK integration and explicitly selected language servers |
 | `run` | Native run configurations, process lifecycle, environments and container adapters |
 | `dag` | Explicit local pipeline graph inspection |
-| `database` | Connection profiles, SQL context, consoles, tables and results |
 | `remote` | SSH transport, Slurm jobs, logs and owned cancellation |
 | `actions` | Workflow action groups and the native workflow palette |
 

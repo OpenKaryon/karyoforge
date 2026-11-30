@@ -1,9 +1,35 @@
 # Local validation evidence
 
-Updated: 2026-11-28 on Windows 11 x64, Temurin JDK 21.0.11+10.
+Updated: 2026-11-30 on Windows 11 x64. Current Windows native and GUI tests
+use the bundled JBR 21.0.9+1-b1038.78.
 The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.0-SNAPSHOT`.
 
-## Executed checks
+## Current regression and packaging acceptance
+
+The cache-recovery product build passed 828 default native checks with no
+failures, errors or skips. Strict pinned-platform verification remains Compatible
+with seven scheduled-removal, two deprecated and six experimental API diagnostics.
+The plugin ZIP, standalone Windows portable distribution and Linux amd64 Debian
+package were rebuilt from that frozen production source set. Both General editing
+and Development passed packaged headless Settings/provider startup checks.
+
+Four GUI methods passed on the separate Windows 11 VM using the rebuilt portable
+IDE: native VCF filter/page behavior across plain/gzip inputs, complete sorted
+record details, native TSV/VCF export, and export cancellation/source preservation.
+The runtime cache tests reproduce abrupt process exit and actual OS lock release;
+old live/locked sessions and unrelated inputs stay intact. Recovery occurs on an
+explicit variant open after the one-day retention threshold.
+Pinned test-driver TextParser clip warnings and upstream Windows/WSL probe
+diagnostics remain in the retained logs; vendor artifacts were not modified
+to suppress them.
+
+`make check` passed source lint, 76 tool tests and the 103-registration audit.
+Optional external-runtime evidence has its separately checked provenance below.
+The feature-specific counts and artifact hashes in the following sections record
+their individual accepted builds; they are not additive totals or claims that
+those historical archives are the current package.
+
+## Earlier foundation acceptance
 
 | Check | Result |
 | --- | --- |
@@ -1615,7 +1641,7 @@ A subsequent `make build` of the unchanged minimal plugin took 12.3 seconds
 including Make/Gradle startup, with most tasks up-to-date. The cached native
 platform test command completed in 12 seconds. These are individual observations,
 not performance guarantees for larger feature sets or clean compilation.
-Those foundation measurements refer to source revision `98f28f7`. With editing
+Those foundation measurements refer to the source tree preserved at revision `3edea48`. With editing
 preferences present, an observed plugin/structure/index build took 35 seconds,
 the native test command 26 seconds including compilation, and verification
 50 seconds. These are separate single-run observations on the cached SDK.
@@ -1779,14 +1805,16 @@ wizard by this GUI run. Raw guest credentials, machine-specific diagnostics,
 screenshots and IDE logs are not product source files. See
 [VM GUI acceptance](../uitest/README.md) for reproducible commands and isolation.
 
-## Scope
+## Evidence boundaries
 
-This snapshot supports the platform foundation, editing preferences, native
-Python workflows and the local Python notebook interactions described above.
-These checks do not establish installer/uninstaller interaction, Linux/macOS
-runtime behavior, pixel-by-pixel splash fidelity, remote notebook kernels,
-interactive widgets or genomic/workflow capabilities. Historical reference
-reports remain separate from executed public-plugin acceptance.
+Foundation, editing, Python and local-notebook checks establish their named
+workflows. Remote kernels/widgets, genomic viewers, execution targets and
+packaging have separate feature-specific evidence recorded in this document and
+the corresponding guides. See the [capability map](SUPPORTED_FEATURES.md) for the
+current supported set and user-owned environment acceptance. Installer wizard
+interaction, graphical Linux sessions and pixel-level visual fidelity require
+their separately identified checks. Historical reference reports remain separate
+from executed public-product acceptance.
 
 ## Contextual workflow visibility acceptance
 
@@ -1825,6 +1853,22 @@ the preceding contextual-visibility acceptance. The default native regression
 and strict verifier results recorded for that artifact remain its product
 evidence. The source-tool checks and publication hooks passed for this commit.
 
+## Instrumented Windows startup acceptance
+
+Six completed GUI invocations recorded twelve actual IDE launches: three fresh/warm
+pairs for each of two public portable artifacts with the same bundled runtime.
+Each pair passed the native frame/indexing criterion, JVM PID check, owned PID
+resource snapshots and completed bounded JFR recordings. A same-system-directory
+marker verifies warm reuse. Every final pair started with at least 2 GiB free.
+The earlier extracted distribution was fully verified against its 9011-file
+manifest before and after the comparison. Calibration and all preliminary
+low-disk observations remain separate from the final series.
+
+The product archive/plugin bytes are unchanged by this test-only feature.
+Source-tool checks and publication hooks passed. The [runtime observations](RUNTIME_BASELINE.md)
+report individual-series limits and aggregate ranges; neither a GUI pass nor
+this small instrumented comparison establishes a universal performance threshold.
+
 ## Large and compressed viewer role acceptance
 
 One completed Windows VM GUI invocation checked all four usage roles using the
@@ -1842,18 +1886,35 @@ The GUI JUnit report has one successful method and no failures, errors or skips.
 This supplements the existing four-role common-file/notebook and individual
 indexed-format scenarios; it is not a count of distinct runtime-engine tests.
 Source-tool checks and publication hooks passed for the feature.
-## Instrumented Windows startup acceptance
 
-Six completed GUI invocations recorded twelve actual IDE launches: three fresh/warm
-pairs for each of two public portable artifacts with the same bundled runtime.
-Each pair passed the native frame/indexing criterion, JVM PID check, owned PID
-resource snapshots and completed bounded JFR recordings. A same-system-directory
-marker verifies warm reuse. Every final pair started with at least 2 GiB free.
-The earlier extracted distribution was fully verified against its 9011-file
-manifest before and after the comparison. Calibration and all preliminary
-low-disk observations remain separate from the final series.
+## Runtime gate and current-source reconciliation
 
-The product archive/plugin bytes are unchanged by this test-only feature.
-Source-tool checks and publication hooks passed. The [runtime observations](RUNTIME_BASELINE.md)
-report individual-series limits and aggregate ranges; neither a GUI pass nor
-this small instrumented comparison establishes a universal performance threshold.
+The audit enumerates all 50 external-runtime-gated classes, including the
+dynamically named Docker, Podman, Apptainer and Singularity suites. Their accepted
+reports contain 137 successful methods. They remain separate from the recorded
+828-method default native task. The earlier 826-method evidence is reconstructed
+from its exact 163 recorded classes; an older diagnostic report for an excluded
+test is not counted as part of that run. The current default task adds the two
+real-process cache recovery regressions.
+
+All 363 current production source/resource files match the rebuilt native,
+strict-verifier and packaged artifact inputs. The only production difference from the earlier
+whole-product source set is the explicit-open cache sweep. Earlier runtime reports are used
+with unchanged test/launch bodies and current coverage of the changed native
+applicability/settings surfaces. The shared language-profile difference changes
+only access to its validation/copy methods; the three scientific run factories
+add applicability guards without changing stored state or launch behavior.
+Changed/new runtime cases use their explicit successful current reports.
+
+A fresh owned PostgreSQL 17.11 fixture passed five JDBC methods and one method
+covering verified TLS through an authenticated OpenSSH listener, rejection of a
+wrong certificate hostname or SSH host key, and successful retry. The fixture
+used fresh certificate/key material and was stopped after execution. Shared-host
+copy/persistence and explicit SQL result ownership retain their separate native
+and Windows GUI evidence.
+
+The reference's 103-registration, ten-persistent-component inventory matches its
+current original-byte fingerprints. Static reference drift checking is not a
+substitute for these public-product reports. The [supported capability map](SUPPORTED_FEATURES.md)
+records provider limits and acceptance that requires the user's actual account,
+cluster, deployment or graphical environment.

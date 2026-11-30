@@ -1,6 +1,7 @@
 # Reference interface and dependency audit
 
-Recorded: 2026-11-20. Evidence: static source inspection. The audited application
+Recorded: 2026-11-20; current reference fingerprints rechecked on 2026-11-30.
+Evidence: static source inspection. The audited application
 is an explicitly supplied reference, not the runtime content of this repository.
 
 ## Inventory format and namespace projection
@@ -45,7 +46,8 @@ Other entries cover passive language/file ownership, server mappings,
 inspection behavior, one extension point and the optional Maven initializer.
 Each JSON row identifies descriptor, namespace, identity, owning class, policy,
 rule, attributes and applicable action placements/shortcuts. These policies are
-architectural classifications, not an implemented preset resolver.
+architectural classifications in the inventory. The implemented resolver and
+native usage surfaces are described in [usage preferences](USAGE_MODEL.md).
 
 Unknown registration/action kinds fail audit generation. The narrow Java scan
 found no direct dynamic action/tool-window registration candidates. This does

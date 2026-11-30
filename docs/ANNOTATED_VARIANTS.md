@@ -242,18 +242,19 @@ partial files. An unsuccessful reopen preserves the retained cache for its owner
 
 ## Owned variant sessions
 
-Recovery runs on an explicit native variant open after source and free-space
-validation. Live creators and independent worker locks protect active caches;
-unknown or redirected files are retained. The standard import still requires
-256 MiB of reserved free space. Recovery does not run on IDE startup or a timer.
-
-`VariantRuntime.open` checks for abandoned marked caches at least one day old,
-then imports a selected VCF into an IDE-owned cache and returns
+`VariantRuntime.open` first checks for abandoned marked caches at least one day
+old, then imports a selected VCF into an IDE-owned cache and returns
 an immutable summary with column kinds, present counts, descriptions, warnings
 and cache size. Import, summary refresh and page reads execute in separate Java
-processes using the current IDE runtime. The IDE creates the ownership marker;
-worker exit releases the operation lock while retaining the cache between
-requests. Closing the session cancels its active operation and asynchronously
+processes using the current IDE runtime. The IDE creates the ownership marker.
+Recovery runs on an explicit native variant open, rather than on a timer or
+IDE startup. The standard open path first validates the source and the usual
+256 MiB free-space reserve; recovery is not an out-of-disk rescue operation. A live creator or independent worker holding the operating-system
+lock protects a cache from recovery; unknown or redirected files remain untouched.
+An abrupt creator or worker exit is recovered on a later open after the retention
+period and lock checks. Normal worker exit releases the operation lock while
+retaining the cache between requests. Closing the session cancels its active
+operation and asynchronously
 removes only that session's validated cache. `disposal()` reports completion or
 cleanup failure. Callers perform operations and wait for disposal off the UI
 thread. Progress callbacks run on the response-reading thread.
@@ -509,6 +510,12 @@ changing completed views. The native editor creates and reads new orders off the
 UI thread, adopts filter/order/page replacements together and releases the prior
 order before its selection. Untrusted column names and cell values remain
 literal native text.
+Release requests wait at most 30 seconds for the session gate. If that wait fails
+or the session is closing, the editor leaves the owned files for session cleanup
+rather than deleting data used by another operation. The session retains at most
+64 selections and 64 orders; reaching a limit reports an explicit error. Closing
+or reloading the source reclaims its retained session data. Immediate reclamation
+during a busy operation is not guaranteed.
 
 ## Complete transactional export API
 
