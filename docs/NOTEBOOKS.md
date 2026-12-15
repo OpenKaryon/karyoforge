@@ -214,6 +214,13 @@ callbacks are scoped by execution generation, preventing an old worker from
 closing or updating a newer session. These controls do not manage unrelated
 kernel processes.
 
+The local process watcher checks descendants about once per second while
+idle. It wakes for cell execution, input, widget callbacks and interruption,
+and scans again before asking the bridge to exit. It retains observed process
+identities after their parents exit. A process launched and detached entirely
+between observations may escape discovery. Remote sessions use their server's
+lifecycle and do not start a local watcher.
+
 ## Cell editing
 
 **Add Code**, **Add Markdown** and **Add Raw** append cells. Each cell offers type

@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /** One owned local kernel and bounded stdio transport. Blocking calls run off the IDE EDT. */
 public final class LocalNotebookKernel extends NotebookKernelSession {
@@ -32,6 +33,9 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
     private final ConcurrentHashMap<Long, Identity> children = new ConcurrentHashMap<>();
     private final Object outputLock = new Object();
     private volatile boolean closed;
+    private volatile boolean ready;
+    private volatile String widgetRequest;
+    private volatile Thread observer;
     private volatile Process process;
     private volatile Path temporary;
     private BufferedWriter writer;
@@ -71,14 +75,20 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
         // Two dedicated daemon readers leave virtual execution and cleanup workers runnable.
         Thread.ofPlatform().daemon(true).name("notebook-kernel-events").start(this::readEvents);
         Thread.ofPlatform().daemon(true).name("notebook-kernel-diagnostics").start(this::readDiagnostics);
-        Thread.ofVirtual().name("notebook-owned-processes").start(() -> {
-            while (process.isAlive()) {
-                observeChildren();
-                try { Thread.sleep(25); } catch (InterruptedException ignored) { return; }
-            }
-        });
+        observer = Thread.ofVirtual().name("notebook-owned-processes").start(this::watchChildren);
         JsonObject ready = take(Duration.ofMinutes(3));
         if (!"ready".equals(ready.get("event").getAsString())) throw new IOException("The local kernel did not become ready.");
+        this.ready = true;
+    }
+
+    // On Windows a descendants() call can walk the entire system process table.
+    // Keep observing idle sessions for children launched by background Python threads.
+    private void watchChildren() {
+        while (process.isAlive() && !Thread.currentThread().isInterrupted()) {
+            observeChildren();
+            boolean idle = ready && !closed && !executionActive() && widgetRequest == null;
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(idle ? 1000 : 25));
+        }
     }
 
     public void abort() {
@@ -108,7 +118,19 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
         command.addProperty("token", token);
         String frame = command.toString();
         if (frame.length() > MAX_FRAME) throw new IOException("Notebook command exceeds its transport bound.");
-        synchronized (outputLock) { writer.write(frame); writer.newLine(); writer.flush(); }
+        synchronized (outputLock) {
+            boolean widget = "widget".equals(command.get("command").getAsString());
+            if (widget) widgetRequest = command.get("request").getAsString();
+            LockSupport.unpark(observer);
+            try {
+                writer.write(frame);
+                writer.newLine();
+                writer.flush();
+            } catch (IOException failure) {
+                if (widget) widgetRequest = null;
+                throw failure;
+            }
+        }
     }
 
     private void readEvents() {
@@ -128,8 +150,11 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
                     throw new IOException("Invalid kernel protocol identity.");
                 if ("widget".equals(NotebookWidgetTransport.string(event, "event"))) {
                     String type = NotebookWidgetTransport.string(event, "type");
-                    if ("done".equals(type)) widgets.complete(NotebookWidgetTransport.string(event, "request"));
-                    else if ("limited".equals(type)) widgets.limit();
+                    if ("done".equals(type)) {
+                        String request = NotebookWidgetTransport.string(event, "request");
+                        if (request.equals(widgetRequest)) widgetRequest = null;
+                        widgets.complete(request);
+                    } else if ("limited".equals(type)) widgets.limit();
                     else if (type.startsWith("comm_")) {
                         var buffers = event.get("buffers");
                         widgets.acceptComm(type, NotebookWidgetTransport.object(event, "content"),
@@ -184,7 +209,9 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
     }
 
     private void observeChildren() {
-        process.descendants().forEach(handle -> children.putIfAbsent(handle.pid(), new Identity(handle)));
+        process.descendants().forEach(handle -> children.compute(handle.pid(), (pid, previous) ->
+                previous != null && previous.handle().equals(handle) && previous.started() != null
+                        ? previous : new Identity(handle)));
     }
 
     public boolean isClosed() { return closed; }
@@ -196,8 +223,11 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
             if (closed) return;
             closed = true;
         }
+        LockSupport.unpark(observer);
         Thread.ofVirtual().name("notebook-kernel-shutdown").start(() -> {
             try {
+                // Capture recently launched children while the bridge can still identify them.
+                if (process != null && process.isAlive()) observeChildren();
                 synchronized (outputLock) {
                     if (writer != null) {
                         var shutdown = new JsonObject();
@@ -219,17 +249,35 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
                     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
                     while (hasOwnedProcesses() && System.nanoTime() < deadline) Thread.sleep(25);
                 }
-                Path root = temporary;
-                if (root != null && !hasOwnedProcesses()) {
-                    // Walk never follows links. Delete only this randomly created owned directory.
-                    try (var entries = Files.walk(root)) {
-                        for (Path path : entries.sorted(Comparator.reverseOrder()).toList()) {
-                            if (!path.toAbsolutePath().normalize().startsWith(root)) throw new IOException("Invalid runtime cleanup path.");
-                            Files.deleteIfExists(path);
-                        }
-                    }
-                }
-            } catch (IOException | InterruptedException ignored) { /* Preserve files if cleanup cannot safely finish. */ }
+                cleanupRuntime();
+            } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         });
+    }
+
+    private void cleanupRuntime() throws InterruptedException {
+        Path root = temporary;
+        if (root == null) return;
+        // On Windows a terminated kernel can briefly retain its SQLite history handles.
+        // Retry only our private session directory, never the notebook working directory.
+        for (int attempt = 0; attempt < 20; attempt++) {
+            if (hasOwnedProcesses()) {
+                Thread.sleep(100);
+                continue;
+            }
+            if (Files.notExists(root)) return;
+            try {
+                List<Path> paths;
+                try (var entries = Files.walk(root)) {
+                    paths = entries.sorted(Comparator.reverseOrder()).toList();
+                }
+                for (Path path : paths) {
+                    if (!path.toAbsolutePath().normalize().startsWith(root)) return;
+                    Files.deleteIfExists(path);
+                }
+                return;
+            } catch (IOException | java.io.UncheckedIOException transientFailure) {
+                Thread.sleep(100);
+            }
+        }
     }
 }

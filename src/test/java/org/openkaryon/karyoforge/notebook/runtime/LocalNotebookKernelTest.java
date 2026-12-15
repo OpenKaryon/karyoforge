@@ -167,6 +167,57 @@ public final class LocalNotebookKernelTest extends TestCase {
             for (var child : independentChildren) child.destroyForcibly();
             await(() -> independentChildren.stream().noneMatch(ProcessHandle::isAlive), 5);
             Files.deleteIfExists(directory.resolve("owned-child.pid"));
+            // Windows can release the independent process's working directory after its exit signal.
+            for (int attempt = 0; ; attempt++) {
+                try { Files.deleteIfExists(directory); break; }
+                catch (java.nio.file.FileSystemException busy) {
+                    if (attempt >= 20) throw busy;
+                    Thread.sleep(50);
+                }
+            }
+        }
+    }
+
+    public void testIdleKernelRemembersChildAfterItsBackgroundLauncherExits() throws Exception {
+        Path directory = Files.createTempDirectory("notebook-idle-acceptance-");
+        Path pids = directory.resolve("background.pids");
+        var kernel = new LocalNotebookKernel(python, directory);
+        ProcessHandle child = null;
+        try {
+            kernel.start();
+            // The launcher starts after the cell completes and exits before shutdown.
+            // A shutdown-only snapshot would lose its child after reparenting.
+            String launcher = """
+                    import os, sys, time, subprocess
+                    from pathlib import Path
+                    child = subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'],
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    Path('background.tmp').write_text(f'{os.getpid()},{child.pid}')
+                    Path('background.tmp').replace('background.pids')
+                    time.sleep(4)
+                    """;
+            String cell = """
+                    import sys, time, subprocess, threading
+                    def later():
+                        time.sleep(1.5)
+                        subprocess.run([sys.executable, '-I', '-c', %s],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    threading.Thread(target=later, daemon=True).start()
+                    """.formatted(new com.google.gson.Gson().toJson(launcher));
+            assertEquals("ok", kernel.execute(cell).status());
+            await(() -> Files.isRegularFile(pids), 15);
+            String[] ids = Files.readString(pids).split(",");
+            var parent = ProcessHandle.of(Long.parseLong(ids[0])).orElseThrow();
+            child = ProcessHandle.of(Long.parseLong(ids[1])).orElseThrow();
+            await(() -> !parent.isAlive(), 12);
+            assertTrue("Child must still be running before shutdown", child.isAlive());
+            stop(kernel);
+            assertFalse("Background child outlived its notebook", child.isAlive());
+        } finally {
+            if (child != null && child.isAlive()) child.destroyForcibly();
+            stop(kernel);
+            Files.deleteIfExists(pids);
+            Files.deleteIfExists(directory.resolve("background.tmp"));
             Files.deleteIfExists(directory);
         }
     }

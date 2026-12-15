@@ -37,6 +37,8 @@ public abstract class NotebookKernelSession implements AutoCloseable {
     public abstract boolean hasOwnedProcesses();
     @Override public abstract void close();
 
+    protected final boolean executionActive() { return activeRequest != null; }
+
     protected abstract JsonObject take(Duration timeout) throws Exception;
     protected abstract void send(JsonObject command) throws IOException;
 
