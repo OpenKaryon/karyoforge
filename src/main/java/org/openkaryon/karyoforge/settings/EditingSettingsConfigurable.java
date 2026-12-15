@@ -12,6 +12,8 @@ import javax.swing.JComponent;
 
 public final class EditingSettingsConfigurable implements SearchableConfigurable {
     private JBCheckBox spelling;
+    private JBCheckBox pythonSyntax;
+    private JBCheckBox skipCatalogue;
 
     @Override
     public @NotNull String getId() {
@@ -26,10 +28,17 @@ public final class EditingSettingsConfigurable implements SearchableConfigurable
     @Override
     public JComponent createComponent() {
         spelling = new JBCheckBox("Enable spell checking");
+        pythonSyntax = new JBCheckBox("Use syntax highlighting without background Python inspections");
+        skipCatalogue = new JBCheckBox("Defer pip catalogue until manual refresh");
         var component = FormBuilder.createFormBuilder()
                 .addComponent(spelling)
                 .addComponent(new JBLabel("<html>Applies to all projects using your existing inspection profile.<br>"
                         + "Turn this off to hide spelling underlines without changing that profile.</html>"))
+                .addComponent(pythonSyntax)
+                .addComponent(new JBLabel("<html>Keep syntax errors, completion and navigation. Explicit file levels take priority.</html>"))
+                .addComponent(skipCatalogue)
+                .addComponent(new JBLabel("<html>Installed packages and explicit pip commands remain available.<br>"
+                        + "In standalone KaryoForge, use Refresh in Python Packages to load the catalogue on demand.</html>"))
                 .getPanel();
         reset();
         return component;
@@ -37,7 +46,11 @@ public final class EditingSettingsConfigurable implements SearchableConfigurable
 
     @Override
     public boolean isModified() {
-        return spelling != null && spelling.isSelected() != EditorPreferences.getInstance().isSpellingEnabled();
+        if (spelling == null) return false;
+        var preferences = EditorPreferences.getInstance();
+        return spelling.isSelected() != preferences.isSpellingEnabled()
+                || pythonSyntax.isSelected() != preferences.isLightweightPythonAnalysisEnabled()
+                || skipCatalogue.isSelected() != preferences.isPackageCatalogueDeferred();
     }
 
     @Override
@@ -45,7 +58,10 @@ public final class EditingSettingsConfigurable implements SearchableConfigurable
         if (!isModified()) {
             return;
         }
-        EditorPreferences.getInstance().setSpellingEnabled(spelling.isSelected());
+        var preferences = EditorPreferences.getInstance();
+        preferences.setSpellingEnabled(spelling.isSelected());
+        preferences.setLightweightPythonAnalysisEnabled(pythonSyntax.isSelected());
+        preferences.setPackageCatalogueDeferred(skipCatalogue.isSelected());
         for (var project : ProjectManager.getInstance().getOpenProjects()) {
             if (!project.isDisposed()) {
                 DaemonCodeAnalyzer.getInstance(project).restart();
@@ -56,12 +72,17 @@ public final class EditingSettingsConfigurable implements SearchableConfigurable
     @Override
     public void reset() {
         if (spelling != null) {
-            spelling.setSelected(EditorPreferences.getInstance().isSpellingEnabled());
+            var preferences = EditorPreferences.getInstance();
+            spelling.setSelected(preferences.isSpellingEnabled());
+            pythonSyntax.setSelected(preferences.isLightweightPythonAnalysisEnabled());
+            skipCatalogue.setSelected(preferences.isPackageCatalogueDeferred());
         }
     }
 
     @Override
     public void disposeUIResources() {
         spelling = null;
+        pythonSyntax = null;
+        skipCatalogue = null;
     }
 }

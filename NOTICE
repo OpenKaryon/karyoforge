@@ -18,7 +18,8 @@ JetBrains Marketplace: https://plugins.jetbrains.com/plugin/7322-python-communit
 Its source and license notices belong to the JetBrains intellij-community project.
 The standalone packages modify PythonSdkUtil, PyBuiltinCache$Companion and
 PyTypingTypeProvider for notebook-specific SDK lookup and quoted annotations.
-The corresponding build-time transform is in installer/compatibility/.
+They also modify PipRepositoryManager to defer automatic catalogue loading
+until requested. The build-time transforms are in installer/compatibility/.
 R Language 252.28539.97 (R4Intellij) is a separate Marketplace dependency for
 the development sandbox. Standalone users install the upstream plugin into
 their IDE profile. The KaryoForge plugin and standalone packages omit the

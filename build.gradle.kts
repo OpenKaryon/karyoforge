@@ -282,6 +282,7 @@ tasks.test {
     }
     if (!providers.gradleProperty("pythonRuntimeTests").orElse("false").get().toBoolean()) {
         exclude("**/PythonRuntimeIntegrationTest.class")
+        exclude("**/InstalledPackageListingTest.class")
     }
     if (!providers.gradleProperty("notebookRuntimeTests").orElse("false").get().toBoolean()) {
         exclude("**/NotebookProbeProcessTest.class")
@@ -348,7 +349,7 @@ val pythonRuntimeJar = layout.buildDirectory.file("compatibility/python-ce.jar")
 val preparePythonRuntime = tasks.register<Exec>("preparePythonRuntime") {
     val original = configurations.compileClasspath.get().filter { it.name == "python-ce.jar" }
     val asm = sdkDirectory.map { it.resolve("lib/util-8.jar") }
-    val source = file("installer/compatibility/PatchPythonNotebookSdk.java")
+    val source = file("installer/compatibility/PatchPythonRuntime.java")
     val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
     inputs.files(original)
     inputs.file(asm)

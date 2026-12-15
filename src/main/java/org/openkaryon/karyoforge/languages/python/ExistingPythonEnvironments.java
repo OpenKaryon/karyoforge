@@ -57,6 +57,22 @@ public final class ExistingPythonEnvironments {
         return List.copyOf(found.values());
     }
 
+    static int currentIndex(Module module, List<Candidate> candidates) {
+        Sdk sdk = PythonSdkUtil.findPythonSdk(module);
+        if (sdk == null || PythonSdkUtil.isRemote(sdk) || sdk.getHomePath() == null) return -1;
+        try {
+            Path home = Path.of(sdk.getHomePath());
+            if (!home.isAbsolute()) return -1;
+            String current = identity(home);
+            for (int i = 0; i < candidates.size(); i++) {
+                if (current.equals(identity(candidates.get(i).executable()))) return i;
+            }
+        } catch (InvalidPathException ignored) {
+            // A stale SDK does not identify a current local candidate.
+        }
+        return -1;
+    }
+
     public static @Nullable Sdk registered(Path executable) {
         String requested = identity(executable);
         for (Sdk sdk : PythonSdkUtil.getAllSdks()) {

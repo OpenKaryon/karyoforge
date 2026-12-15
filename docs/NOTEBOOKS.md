@@ -238,7 +238,7 @@ or a server connection does not authorize library suggestions from the local
 helper interpreter. Opening a cell does not install packages or run Python.
 
 The standalone builds and platform tests use a checked PythonCore copy.
-The transformation in `installer/compatibility/PatchPythonNotebookSdk.java`
+The transformation in `installer/compatibility/PatchPythonRuntime.java`
 restricts per-cell SDK, builtin and quoted annotation handling to notebook
 source contexts. It rejects changed input and output class hashes. The plugin
 ZIP alone does not include that runtime fix. Keep the compatibility tests

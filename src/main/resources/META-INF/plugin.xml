@@ -13,6 +13,7 @@
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lang</depends>
     <depends>PythonCore</depends>
+    <depends optional="true" config-file="karyoforge-markdown.xml">org.intellij.plugins.markdown</depends>
     <depends>com.intellij.modules.json</depends>
     <depends>org.toml.lang</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
@@ -27,6 +28,7 @@
                         dynamic="true"/>
     </extensionPoints>
     <extensions defaultExtensionNs="com.intellij">
+        <defaultHighlightingSettingProvider implementation="org.openkaryon.karyoforge.languages.python.PythonHighlightingDefaults" order="first"/>
         <postStartupActivity implementation="org.openkaryon.karyoforge.usage.UsageStartup"/>
         <applicationConfigurable parentId="org.openkaryon.karyoforge.settings" id="org.openkaryon.karyoforge.usage.defaults"
                                  displayName="Presets &amp; Modules" instance="org.openkaryon.karyoforge.usage.UsageConfigurable"/>

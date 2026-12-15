@@ -51,15 +51,23 @@ The editor notification checks stored SDK metadata and local interpreter-file
 existence without launching a process. An unavailable path or missing version
 keeps a configuration warning visible. A ready status is not a successful runtime
 probe. Non-Python files and files without a module receive no setup banner.
-Only the missing-interpreter inspection covered by that banner is suppressed;
-invalid-interpreter and other Python diagnostics remain active.
+The banner suppresses only the duplicate missing-interpreter inspection.
+
+## Python analysis
+
+In **Settings > Tools > KaryoForge**, the default Python level checks syntax
+and retains completion and navigation. Clear **Use syntax highlighting without
+background Python inspections** to restore normal inspections. The setting
+does not edit inspection profiles or override an explicit per-file level.
 
 ## Existing local environments
 
 **Tools > KaryoForge > Use Project Python Environment...** lists local CPython
 virtual environments belonging to the selected module or project root. A Python
 file without an interpreter also offers **Use project environment...** when one
-is found. The choice dialog shows the full interpreter path before applying it.
+is found. The choice dialog marks and preselects the current module interpreter
+when its local invocation path matches a candidate. Hover over the selected
+entry to read a long path in full. Selection takes effect only on confirmation.
 An empty result offers the native interpreter chooser.
 
 Discovery checks only `.venv`, `venv`, `env` and `.env` directly under the module
@@ -99,6 +107,14 @@ the created environment available for explicit later selection. Existing termina
 and console sessions are not restarted.
 
 ## Packages and requirements
+
+**Defer pip catalogue until manual refresh** is enabled by default in standalone
+KaryoForge. Only automatic catalogue initialization in the pip fallback is
+deferred. Use Refresh in Python Packages to load it explicitly, or clear the
+option to restore automatic loading on the next initialization. Installed
+packages, dependency files, explicit commands and other package providers
+retain their native behavior. This is not an offline mode. The plugin ZIP
+alone cannot change the host Python runtime.
 
 Open **View > Tool Windows > Python Packages** for the provider's installed
 package list, package search, installation, upgrade and removal controls. Check

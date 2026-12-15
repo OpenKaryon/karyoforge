@@ -1,5 +1,6 @@
 package org.openkaryon.karyoforge.settings;
 
+import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.Service;
@@ -12,6 +13,20 @@ import org.jetbrains.annotations.NotNull;
 @State(name = "org.openkaryon.karyoforge.editor", storages = @Storage("karyoforge-editor.xml"))
 public final class EditorPreferences implements PersistentStateComponent<EditorPreferences.Snapshot> {
     private volatile boolean spellingEnabled;
+    private volatile boolean lightweightPythonAnalysisEnabled = true;
+    // Also read by the checked standalone Python runtime, outside the plugin class loader.
+    private static final String DEFER_PIP = "karyoforge.python.defer.pip.catalogue";
+
+    public boolean isLightweightPythonAnalysisEnabled() { return lightweightPythonAnalysisEnabled; }
+    public void setLightweightPythonAnalysisEnabled(boolean enabled) { lightweightPythonAnalysisEnabled = enabled; }
+
+    public boolean isPackageCatalogueDeferred() {
+        return PropertiesComponent.getInstance().getBoolean(DEFER_PIP, true);
+    }
+
+    public void setPackageCatalogueDeferred(boolean deferred) {
+        PropertiesComponent.getInstance().setValue(DEFER_PIP, deferred, true);
+    }
 
     public static EditorPreferences getInstance() {
         return ApplicationManager.getApplication().getService(EditorPreferences.class);
@@ -29,15 +44,18 @@ public final class EditorPreferences implements PersistentStateComponent<EditorP
     public @NotNull Snapshot getState() {
         var snapshot = new Snapshot();
         snapshot.spellingEnabled = spellingEnabled;
+        snapshot.lightweightPythonAnalysisEnabled = lightweightPythonAnalysisEnabled;
         return snapshot;
     }
 
     @Override
     public void loadState(@NotNull Snapshot snapshot) {
         spellingEnabled = snapshot.spellingEnabled;
+        lightweightPythonAnalysisEnabled = snapshot.lightweightPythonAnalysisEnabled;
     }
 
     public static final class Snapshot {
         public boolean spellingEnabled;
+        public boolean lightweightPythonAnalysisEnabled = true;
     }
 }

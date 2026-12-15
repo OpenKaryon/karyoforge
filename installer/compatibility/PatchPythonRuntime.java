@@ -1,4 +1,5 @@
-/* Scoped compatibility transform for the pinned Apache-2.0 PythonCore 252.
+/* Scoped compatibility transforms for the pinned Apache-2.0 PythonCore 252.
+ * Defer the automatic pip catalogue on request, leaving explicit refresh unchanged.
  * Only KaryoForge's transient NotebookPythonSource may supply a per-file SDK.
  * Ordinary Python files, modules and other console/debugger fragments keep upstream behavior.
  */
@@ -11,17 +12,20 @@ import org.jetbrains.org.objectweb.asm.*;
 import org.jetbrains.org.objectweb.asm.commons.GeneratorAdapter;
 import org.jetbrains.org.objectweb.asm.commons.Method;
 
-public final class PatchPythonNotebookSdk {
+public final class PatchPythonRuntime {
+    static final String PIP = "com/jetbrains/python/packaging/pip/PipRepositoryManager.class";
     static final String SDK = "com/jetbrains/python/sdk/PythonSdkUtil.class";
     static final String BUILTINS = "com/jetbrains/python/psi/impl/PyBuiltinCache$Companion.class";
     static final String TYPING = "com/jetbrains/python/codeInsight/typing/PyTypingTypeProvider.class";
     static final String SOURCE = "org.openkaryon.karyoforge.notebook.editor.NotebookPythonSource";
     static final Map<String, String> ORIGINAL =
-            Map.of(SDK, "66e829dfcfdec01c205c2ff52735201e862da96d62cc10c750c37baf9fa5a674", BUILTINS,
+            Map.of(PIP, "d2b0e6d77151d9b1e1514dd3e0bcffdc72e4bfbe60aed3d76c44e41b6efa802e",
+                    SDK, "66e829dfcfdec01c205c2ff52735201e862da96d62cc10c750c37baf9fa5a674", BUILTINS,
                     "538b58706a15d297e86c1d8fc042e391715032031fd659cd26b823bb0c57a24f", TYPING,
                     "9a55c71f52fefd19dbe74246aaddf3fc034bb83091dff2ae67ef80f814bc095c");
     static final Map<String, String> PATCHED =
-            Map.of(SDK, "e48a3a93cfdae11750af77dfc7495ff3a037535a9e8d1857cb88fb8dd10ecfb2", BUILTINS,
+            Map.of(PIP, "e9f080ebb10bd706b6b3c28c10fc863313ae850361ac90d561beb6816c725294",
+                    SDK, "e48a3a93cfdae11750af77dfc7495ff3a037535a9e8d1857cb88fb8dd10ecfb2", BUILTINS,
                     "a79be2968c8a6a5335c0d9fd39408da39fe23b6965214b8d6d958314cbee2cd0", TYPING,
                     "4d536773b660c3c4fac6d683fc89aee9e26afd9659a5300dd75e38cf38c03b3d");
     static String sha(byte[] b) throws Exception {
@@ -222,10 +226,33 @@ public final class PatchPythonNotebookSdk {
         g.returnValue();
         g.endMethod();
     }
+    // 252 invokes the full index loader even with the periodic updater disabled.
+    // Override only the leaf pip repository. Poetry, Conda, uv and Hatch stay intact.
+    static void emitPipInit(ClassWriter writer, ClassReader reader) {
+        var init = new Method("initCaches", "(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;");
+        var properties = Type.getObjectType("com/intellij/ide/util/PropertiesComponent");
+        var g = new GeneratorAdapter(Opcodes.ACC_PUBLIC, init, null, null, writer);
+        var normal = g.newLabel();
+        g.invokeStatic(properties, new Method("getInstance", "()Lcom/intellij/ide/util/PropertiesComponent;"));
+        g.push("karyoforge.python.defer.pip.catalogue");
+        g.push(true);
+        g.invokeVirtual(properties, new Method("getBoolean", "(Ljava/lang/String;Z)Z"));
+        g.ifZCmp(GeneratorAdapter.EQ, normal);
+        var unit = Type.getObjectType("kotlin/Unit");
+        g.getStatic(unit, "INSTANCE", unit);
+        g.returnValue();
+        g.mark(normal);
+        g.loadThis();
+        g.loadArg(0);
+        g.visitMethodInsn(Opcodes.INVOKESPECIAL, reader.getSuperName(), init.getName(), init.getDescriptor(), false);
+        g.returnValue();
+        g.endMethod();
+    }
+
     static byte[] transform(String entry, byte[] input) throws Exception {
         String hash = sha(input);
         if (!hash.equals(ORIGINAL.get(entry)))
-            throw new IllegalStateException("Unexpected pinned notebook SDK class: " + entry);
+            throw new IllegalStateException("Unexpected pinned Python class: " + entry);
         var reader = new ClassReader(input);
         var writer = new ClassWriter(reader, ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
         int[] changed = {0}, sites = {0};
@@ -328,6 +355,10 @@ public final class PatchPythonNotebookSdk {
             }
             @Override
             public void visitEnd() {
+                if (entry.equals(PIP)) {
+                    emitPipInit(writer, reader);
+                    changed[0]++;
+                }
                 if (entry.equals(SDK))
                     emitContextFileHelper(writer);
                 if (entry.equals(TYPING))
@@ -336,16 +367,16 @@ public final class PatchPythonNotebookSdk {
             }
         }, ClassReader.SKIP_FRAMES);
         if (changed[0] != 1 || entry.equals(TYPING) && sites[0] != 2)
-            throw new IllegalStateException("Unexpected SDK transform sites: " + entry);
+            throw new IllegalStateException("Unexpected Python transform sites: " + entry);
         byte[] result = writer.toByteArray();
         if (!sha(result).equals(PATCHED.get(entry)))
-            throw new IllegalStateException("Unexpected transform output: " + entry);
+            throw new IllegalStateException("Unexpected transform output: " + entry + " " + sha(result));
         return result;
     }
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2)
-            throw new IllegalArgumentException("Usage: PatchPythonNotebookSdk <python-ce.jar> <output.jar>");
+            throw new IllegalArgumentException("Usage: PatchPythonRuntime <python-ce.jar> <output.jar>");
         Path input = Path.of(args[0]), output = Path.of(args[1]);
         if (input.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize()))
             throw new IllegalArgumentException("Use separate output");

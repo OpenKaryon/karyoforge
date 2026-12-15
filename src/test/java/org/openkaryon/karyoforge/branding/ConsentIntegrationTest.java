@@ -68,6 +68,10 @@ public final class ConsentIntegrationTest extends BasePlatformTestCase {
         }
         myFixture.enableInspections(new PyUnresolvedReferencesInspection());
         myFixture.configureByText("consent_diagnostics.py", "def answer():\n    return missing_value\n");
+        // This fixture explicitly requests inspections, independently of the global syntax default.
+        var levels = com.intellij.codeInsight.daemon.impl.analysis.HighlightingSettingsPerFile.getInstance(getProject());
+        levels.setHighlightingSettingForRoot(myFixture.getFile(),
+                com.intellij.codeInsight.daemon.impl.analysis.FileHighlightingSetting.FORCE_HIGHLIGHTING);
         var highlights = myFixture.doHighlighting();
         assertTrue("A native Python inspection must finish and report its diagnostic", highlights.stream()
                 .anyMatch(info -> info.getDescription() != null && info.getDescription().contains("missing_value")));

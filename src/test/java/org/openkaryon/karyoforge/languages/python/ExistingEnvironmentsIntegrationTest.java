@@ -21,6 +21,29 @@ import java.util.List;
 public final class ExistingEnvironmentsIntegrationTest extends BasePlatformTestCase {
     private Sdk originalSdk;
 
+    public void testCurrentEnvironmentMatchesModuleWithoutChangingSelection() throws Exception {
+        Path root = Path.of(myFixture.getTempDirPath());
+        environment(root.resolve(".venv"));
+        Path second = environment(root.resolve("env"));
+        var choices = ExistingPythonEnvironments.discover(List.of(root), SystemInfo.isWindows);
+        assertEquals(-1, ExistingPythonEnvironments.currentIndex(getModule(), choices));
+        Sdk sdk = registered(second, "Current environment");
+        assertTrue(PythonInterpreters.assign(getModule(), sdk));
+        assertEquals(1, ExistingPythonEnvironments.currentIndex(getModule(), choices));
+        assertEquals(-1, ExistingPythonEnvironments.currentIndex(getModule(), choices.subList(0, 1)));
+        assertSame(sdk, PythonSdkUtil.findPythonSdk(getModule()));
+    }
+
+    public void testLongChoicesKeepScaledWidthAndFullSelectionTooltip() {
+        var path = "Current: .venv - " + "directory/".repeat(90) + "bin/python";
+        var box = PythonChoiceDialog.selector(new String[]{"<html>module", path}, 1);
+        assertEquals(1, box.getSelectedIndex());
+        assertEquals(path, box.getToolTipText());
+        assertEquals(com.intellij.util.ui.JBUI.scale(460), box.getPreferredSize().width);
+        box.setSelectedIndex(0);
+        assertEquals(" <html>module", box.getToolTipText());
+    }
+
     @Override protected TempDirTestFixture createTempDirTestFixture() { return new TempDirTestFixtureImpl(); }
 
     @Override protected void setUp() throws Exception {

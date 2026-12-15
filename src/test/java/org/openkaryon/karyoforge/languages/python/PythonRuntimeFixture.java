@@ -14,6 +14,7 @@ import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.execution.ui.RunContentManager;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
@@ -32,6 +33,7 @@ import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.jetbrains.python.sdk.PythonSdkType;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -48,6 +50,11 @@ abstract class PythonRuntimeFixture extends BasePlatformTestCase {
     @Override protected LightProjectDescriptor getProjectDescriptor() { return PROJECT; }
     @Override protected TempDirTestFixture createTempDirTestFixture() { return new TempDirTestFixtureImpl(); }
 
+    static void allowInterpreter(Disposable parent, Path executable) throws IOException {
+        // On Linux the selected interpreter may be a symlink outside the project.
+        VfsRootAccess.allowRootAccess(parent, executable.toAbsolutePath().toString(), executable.toRealPath().toString());
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();
@@ -55,6 +62,7 @@ abstract class PythonRuntimeFixture extends BasePlatformTestCase {
         assertTrue("Choose an existing runtime with PYTHON_EXECUTABLE", !selected.isBlank() && Files.isRegularFile(Path.of(selected)));
         sourceRoot = myFixture.getTempDirFixture().findOrCreateDir("runtime sources");
         VfsRootAccess.allowRootAccess(getTestRootDisposable(), sourceRoot.getPath());
+        allowInterpreter(getTestRootDisposable(), Path.of(selected));
         ModuleRootModificationUtil.updateModel(getModule(), model -> model.addContentEntry(sourceRoot).addSourceFolder(sourceRoot, true));
         IndexingTestUtil.waitUntilIndexesAreReady(getProject());
         var probe = new GeneralCommandLine(selected, "-I", "-c",

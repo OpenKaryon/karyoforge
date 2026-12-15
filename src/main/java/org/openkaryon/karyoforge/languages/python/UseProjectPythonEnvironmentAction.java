@@ -35,8 +35,10 @@ public final class UseProjectPythonEnvironmentAction extends DumbAwareAction {
             return;
         }
         String[] labels = candidates.stream().map(ExistingPythonEnvironments.Candidate::label).toArray(String[]::new);
+        int current = ExistingPythonEnvironments.currentIndex(module, candidates);
+        if (current >= 0) labels[current] = "Current: " + labels[current];
         int index = PythonChoiceDialog.choose(project, "Project Python Environment",
-                "Choose the environment for module '" + module.getName() + "'.", labels);
+                "Choose the environment for module '" + module.getName() + "'.", labels, Math.max(current, 0));
         if (index < 0 || module.isDisposed() || project.isDisposed()) return;
         try {
             var sdk = ExistingPythonEnvironments.prepare(candidates.get(index).executable());
