@@ -2,7 +2,7 @@
 
 Open a local `.ipynb` file to see its **Notebook** view. Code, Markdown and Raw
 sources use native cell editors with highlighting from their installed language
-providers. Saved text, static HTML and PNG/JPEG output are displayed without starting
+providers. Saved text, static HTML, SVG and PNG/JPEG output are displayed without starting
 Python. **Tools > KaryoForge > New Jupyter Notebook...** creates a UTF-8 notebook
 with one empty Code cell in an existing directory. Existing files are refused,
 including a file that appears after the save chooser closes.
@@ -151,8 +151,17 @@ Static HTML preparation runs on a background worker. The visible page admits
 up to 50 previews and 2,000,000 input characters, with at most 200,000 source
 characters per HTML output and 200,000 rebuilt HTML characters across the page.
 Tables have at most 200 rows and 50 source cells per row. Unsupported or
-oversized outputs retain their text alternative. SVG and JavaScript stay in
-the original MIME bundle. No browser is started.
+oversized outputs retain their text alternative. JavaScript stays in the
+original MIME bundle. No browser is started.
+
+Saved plots use the same background queue. Static SVG supports local glyphs,
+gradients, clipping, a bounded subset of styles, and inline PNG/JPEG data
+decoded and rewritten before rendering. External references, scripting and
+custom entities are disabled. The standard Matplotlib SVG 1.1 declaration
+is stripped locally. A complete raster alternative takes precedence over a
+simplified SVG. Each SVG has a 1,000,000-character input limit and at most
+1,000,000 rendered pixels, with 2,000,000 SVG pixels shared across the page.
+The markup source limit covers HTML and SVG together.
 
 Protocol frames have a 16 MiB/128-level nesting bound. Each execution
 accepts at most 10,000 events and 10 MiB of protocol data in addition to the
@@ -231,7 +240,7 @@ load URLs or execute scripts, and keeps the complete source in the cell/JSON.
 The native view accepts files up to 32 MiB and displays 20 cells per page. Source
 previews are limited to 200,000 characters per cell; cells above this source
 preview bound remain read-only in the Notebook view, with full source in Text. Each cell shows at most 50 outputs and 200,000 text characters. A page
-renders at most four PNG/JPEG images, each with at most 4 MiB encoded data,
+reserves at most four image previews, including SVG. PNG/JPEG images allow up to 4 MiB encoded data,
 16,777,216 source pixels and 2,097,152 decoded preview pixels. Images are decoded
 from local saved MIME bytes with bounded subsampling. Invalid or excessive
 images produce a notice and retain their original data. Other saved output

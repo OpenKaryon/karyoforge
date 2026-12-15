@@ -16,6 +16,18 @@ final class NotebookMarkupView extends JPanel {
     private final JToggleButton text = new JToggleButton("Text");
 
     NotebookMarkupView(NotebookPreviewQueue.Group group, JsonElement html, JComponent fallback) {
+        this(group, fallback);
+        var source = join(html, NotebookStaticHtml.MAX_INPUT);
+        if (source == null || !group.enqueue(source, this::publish)) publish(null);
+    }
+
+    NotebookMarkupView(NotebookPreviewQueue.Group group, NotebookPreviewQueue.Plot plot, JComponent fallback) {
+        this(group, fallback);
+        status.setText("Preparing image preview…");
+        if (!group.enqueue(plot, this::publish)) publish(null);
+    }
+
+    private NotebookMarkupView(NotebookPreviewQueue.Group group, JComponent fallback) {
         super(new BorderLayout());
         var header = new JPanel(new BorderLayout());
         header.add(status, BorderLayout.CENTER);
@@ -28,13 +40,19 @@ final class NotebookMarkupView extends JPanel {
             layout.show(body, text.isSelected() ? "text" : "preview");
             group.resize();
         });
-        var source = join(html, NotebookStaticHtml.MAX_INPUT);
-        if (source == null || !group.enqueue(source, this::publish)) publish(null);
     }
 
     private void publish(NotebookPreviewQueue.Preview preview) {
         if (preview != null) {
             try {
+                if (preview.image() != null) {
+                    var picture = new JLabel(new ImageIcon(preview.image()));
+                    picture.getAccessibleContext().setAccessibleName("Saved notebook image");
+                    body.add(picture, "preview");
+                    status.setText("Static " + preview.format() + (preview.reduced() ? " · simplified" : ""));
+                    if (!text.isSelected()) layout.show(body, "preview");
+                    return;
+                }
                 var pane = new JEditorPane();
                 pane.setEditable(false);
                 pane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);

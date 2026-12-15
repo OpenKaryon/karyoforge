@@ -73,7 +73,8 @@ class NotebookInputOutputsUiTest {
             assertTrue(file.readText().contains("\"image/png\""))
             ideFrame { x { byAccessibleName("Saved notebook image") }.shouldBe("A local bounded PNG preview is displayed", present, 1.minutes) }
             ideFrame {
-                awaitCondition("Static plain output is visible alongside retained rich MIME", 1.minutes) {
+                x { byAccessibleName("Show literal notebook output") }.click()
+                awaitCondition("The image can be switched to its original plain output", 1.minutes) {
                     xx { byAccessibleName("Saved notebook output") }.list().any { it.nativeDocumentText() == "plain result" }
                 }
                 x { byVisibleText("Additional MIME data is retained in JSON; markup is not executed.") }
