@@ -95,6 +95,8 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private final JButton openConsole = button("Open SQL Console", this::openConsole);
     private final JButton next = button("Next Result Page", this::next);
     private final JButton stop = button("Stop", this::stop);
+    private final JButton historyButton = button("SQL History", this::showHistory);
+    private final JButton viewValue = button("View Value", this::showValue);
     private final JButton resultOptions = button("Result Options", this::showResultOptions);
     private final JButton export = button("Export Results", this::exportResults);
     private final JPanel actionButtons = controls(connect, testConnection, disconnect, retryCleanup, commit, rollback);
@@ -148,6 +150,10 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         status.getAccessibleContext().setAccessibleName("Database status");
         status.putClientProperty("html.disable", true);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.setCellSelectionEnabled(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getSelectionModel().addListSelectionListener(event -> updateValueAction());
+        table.getColumnModel().getSelectionModel().addListSelectionListener(event -> updateValueAction());
         table.setDefaultRenderer(Object.class, literalRenderer());
         table.getTableHeader().setDefaultRenderer(literalRenderer());
 
@@ -157,7 +163,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         objectPanel.add(controls(show, openTable, inspect, refresh), BorderLayout.SOUTH);
         var queryPanel = new JPanel(new BorderLayout());
         queryPanel.add(new JBScrollPane(sql), BorderLayout.CENTER);
-        queryPanel.add(controls(run, explain, openConsole, next, stop, resultOptions, export), BorderLayout.SOUTH);
+        queryPanel.add(controls(run, explain, openConsole, next, stop, resultOptions, viewValue, historyButton, export), BorderLayout.SOUTH);
         var queryAndResult = new JSplitPane(JSplitPane.VERTICAL_SPLIT, queryPanel, new JBScrollPane(table));
         queryAndResult.setResizeWeight(0.25);
         resultsTab.add(queryAndResult, BorderLayout.CENTER);
@@ -394,6 +400,19 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         runSql(text, start, end, plan, editor);
     }
 
+    private void showHistory() {
+        SqlInspectionDialog.history(project, shownResults.history);
+    }
+
+    private void showValue() {
+        var selection = FetchedGridModel.selected(table);
+        if (selection != null) SqlInspectionDialog.value(project, selection);
+    }
+
+    private void updateValueAction() {
+        viewValue.setEnabled(FetchedGridModel.selected(table) != null);
+    }
+
     private void runSql() { runInline(false); }
 
     private void runInline(boolean plan) {
@@ -403,9 +422,10 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private void runSql(String text, int start, int end, boolean plan, VirtualFile editor) {
         if (!connected || busy) return;
         SqlText.Command command;
+        String statement;
         try {
             var dialect = activeSource.dialect();
-            String statement = SqlText.activeStatement(text, start, end, dialect);
+            statement = SqlText.activeStatement(text, start, end, dialect);
             command = plan ? SqlText.explain(statement, dialect) : SqlText.compile(statement, dialect);
         } catch (IllegalArgumentException malformed) {
             report(malformed.getMessage());
@@ -430,8 +450,18 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         QueryResults target = editor == null ? inlineResults : editorResults.computeIfAbsent(editor, ignored -> new QueryResults());
         selectResults(target);
         cursorOwner = target;
-        submit(plan ? "Planning SQL…" : "Running SQL…", request,
-                () -> session.execute(command, bindings, request), result -> showResult(target, result));
+        long attempt = target.history.begin(statement, plan);
+        submit(plan ? "Planning SQL…" : "Running SQL…", request, () -> {
+            long started = System.nanoTime();
+            boolean success = false;
+            try {
+                var result = session.execute(command, bindings, request);
+                success = true;
+                return result;
+            } finally {
+                target.history.finish(attempt, success, System.nanoTime() - started);
+            }
+        }, result -> showResult(target, result));
     }
 
     private void showTableMenu(MouseEvent event) {
@@ -761,6 +791,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         cursorOwner = null;
         editorResults.clear();
         inlineResults.clear();
+        inlineResults.history.clear();
         shownResults = inlineResults;
         renderResults();
     }
@@ -772,6 +803,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     void closeEditorResult(VirtualFile editor) {
         var removed = editorResults.remove(editor);
         if (removed == null) return;
+        removed.history.clear();
         if (shownResults == removed) selectResults(inlineResults);
         if (cursorOwner == removed) {
             if (busy && active != null) stop();
@@ -931,6 +963,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     private static final class QueryResults {
+        private final SqlQueryHistory history = new SqlQueryHistory();
         private QueryPage page;
         private FetchedResults fetched;
         private List<FetchedResults.Filter> filters = List.of();
@@ -945,12 +978,8 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     private void displayResult(List<QueryPage.Column> columns, List<QueryPage.Row> rows) {
-        table.setModel(new AbstractTableModel() {
-            @Override public int getRowCount() { return rows.size(); }
-            @Override public int getColumnCount() { return columns.size(); }
-            @Override public String getColumnName(int column) { return columns.get(column).label(); }
-            @Override public Object getValueAt(int row, int column) { return rows.get(row).cells().get(column).display(); }
-        });
+        table.setModel(new FetchedGridModel(columns, rows));
+        updateValueAction();
         for (int index = 0; index < table.getColumnCount(); index++) {
             table.getColumnModel().getColumn(index).setPreferredWidth(145);
         }
@@ -1069,6 +1098,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         }
         boolean hasResults = !busy && connected && shownResults.fetched != null && !shownResults.fetched.columns().isEmpty();
         resultOptions.setEnabled(hasResults);
+        updateValueAction();
         export.setEnabled(hasResults);
         boolean canPage = connected && cursorOwner == shownResults && hasNext(shownResults.page);
         next.setEnabled(!busy && canPage);
@@ -1086,6 +1116,8 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
 
     @Override public void dispose() {
         disposed = true;
+        inlineResults.history.clear();
+        editorResults.values().forEach(result -> result.history.clear());
         com.intellij.openapi.util.Disposer.dispose(usage);
         if (active != null) cancels.execute(active::stop);
         String sourceId = profile.id();

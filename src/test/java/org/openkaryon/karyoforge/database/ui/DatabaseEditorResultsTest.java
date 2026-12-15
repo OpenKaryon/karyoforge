@@ -55,6 +55,10 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
             workspace.runFromEditor(first, query, 0, 0, false);
             await(() -> !workspace.busy() && next.isEnabled());
             assertEquals("10", table.getValueAt(0, 0));
+            table.changeSelection(0, 0, false, false);
+            assertEquals("10", FetchedGridModel.selected(table).text());
+            assertTrue(find(workspace, JButton.class, button -> "View Value".equals(button.getText())).isEnabled());
+            assertTrue(next.isEnabled());
 
             workspace.selectEditorResult(second);
             assertFalse(next.isEnabled());
@@ -65,6 +69,11 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
             next.doClick();
             await(() -> !workspace.busy() && table.getRowCount() == 1);
             assertEquals("30", table.getValueAt(0, 0));
+
+            workspace.runFromEditor(first, "SELECT * FROM missing_table", 0, 0, false);
+            await(() -> !workspace.busy());
+            assertEquals("30", table.getValueAt(0, 0));
+            assertFalse(next.isEnabled());
 
             workspace.runFromEditor(second, query, 0, 0, false);
             await(() -> !workspace.busy() && next.isEnabled());

@@ -84,6 +84,17 @@ Each editor keeps its fetched results. Selecting that editor
 restores its results in the Databases window. Only the editor that owns the
 current cursor can fetch another page. Running another statement closes the
 previous cursor and keeps the previous editor's fetched rows available.
+**SQL History** shows the last 20 submitted statements for this result tab,
+up to 1 MiB of UTF-8 SQL text in memory. An oversized statement is omitted.
+The text includes literals typed into SQL. Values supplied in the parameters
+dialog, driver errors and result rows are excluded. **Clear History** also
+discards pending entries. A failed query leaves the last fetched rows visible.
+Closing the editor or disconnecting releases the history.
+
+Select a cell and use **View Value** to inspect its loaded text, type and
+truncation status. This follows the visible sort and filter order. It never
+fetches more bytes, changes a draft or advances the cursor.
+
 The editor highlights SQL tokens and completes keywords.
 After opening or refreshing a connection's catalog, SQL completion can
 suggest its tables and views. **Inspect** or **Open Table** loads column
