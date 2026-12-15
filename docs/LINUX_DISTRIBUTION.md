@@ -39,8 +39,15 @@ arm64 are outside this package's supported targets.
 
 Verification checks the archive checksum and metadata, extracts into a
 temporary directory, and runs the packaged launcher with a disposable
-profile. The native settings index must include KaryoForge, PythonCore,
-Gradle, and Maven.
+profile. The native settings index must include KaryoForge, Java, Kotlin, JUnit,
+Git, PythonCore, Gradle and Maven.
+
+After running `./gradlew prepareAcceptanceLibraries`, use
+`python3 tools/packaged_acceptance.py --app /opt/karyoforge` against a trusted
+local installation or the equivalent directory under an extracted package.
+Keep the extracted directory structure so the system options symlink resolves.
+The temporary test plugin checks native execution and debugging, JUnit,
+navigation, Python analysis, Markdown and icons in a fresh test profile.
 
 ## Install and launch
 

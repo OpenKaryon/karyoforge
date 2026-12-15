@@ -455,6 +455,18 @@ val distributionInputsTask = tasks.register("prepareDistributionInputs") {
         }
     }
 }
+// Export only external test libraries. All IDE and plugin classes must come from the package.
+tasks.register<Sync>("prepareAcceptanceLibraries") {
+    val modules = gradle.gradleUserHomeDir.resolve("caches/modules-2/files-2.1")
+    from(provider { tasks.test.get().classpath.files.filter { it.isFile && it.startsWith(modules) } }) {
+        include("test-framework*.jar", "tests-bootstrap-*.jar", "junit-*.jar", "hamcrest-core-*.jar",
+            "assertj-core-*.jar", "annotations-*.jar", "byte-buddy-*.jar", "opentest4j-*.jar", "jbr-api-*.jar",
+            "jackson-*.jar", "httpclient-*.jar", "httpcore-*.jar", "httpmime-*.jar", "commons-logging-*.jar",
+            "kotlinx-collections-immutable-jvm-*.jar")
+    }
+    into(layout.buildDirectory.dir("acceptance-libs"))
+}
+
 val stageWindows = tasks.register<Exec>("stageWindows") {
     dependsOn(distributionInputsTask)
     inputs.file(distributionInputs)
