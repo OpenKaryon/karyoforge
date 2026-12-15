@@ -30,7 +30,7 @@ def install_python_runtime(app: Path, runtime: Path) -> None:
     target = app / "plugins/python-ce/lib/python-ce.jar"
     if target.is_symlink() or sha256(target) != "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c":
         raise ValueError("Unexpected staged PythonCore archive")
-    if sha256(runtime) != "d9e47c4213a1ebedc12058fee9179c59da7d0850222453445a19988cae335c88":
+    if sha256(runtime) != "848ff7ec0b15643c369c146b9a9029e6299acea5dc769beba4a41b2314925bf2":
         raise ValueError("Unexpected generated PythonCore archive")
     shutil.copyfile(runtime, target)
 

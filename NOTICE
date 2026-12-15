@@ -19,7 +19,9 @@ Its source and license notices belong to the JetBrains intellij-community projec
 The standalone packages modify PythonSdkUtil, PyBuiltinCache$Companion and
 PyTypingTypeProvider for notebook-specific SDK lookup and quoted annotations.
 They also modify PipRepositoryManager to defer automatic catalogue loading
-until requested. The build-time transforms are in installer/compatibility/.
+until requested. AbstractPythonConfigurationFragmentedEditor treats missing
+interpreter options as empty when deciding whether to show the input field.
+The build-time transforms are in installer/compatibility/.
 R Language 252.28539.97 (R4Intellij) is a separate Marketplace dependency for
 the development sandbox. Standalone users install the upstream plugin into
 their IDE profile. The KaryoForge plugin and standalone packages omit the

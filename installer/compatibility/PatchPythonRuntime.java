@@ -13,18 +13,21 @@ import org.jetbrains.org.objectweb.asm.commons.GeneratorAdapter;
 import org.jetbrains.org.objectweb.asm.commons.Method;
 
 public final class PatchPythonRuntime {
+    static final String RUN = "com/jetbrains/python/run/configuration/AbstractPythonConfigurationFragmentedEditor.class";
     static final String PIP = "com/jetbrains/python/packaging/pip/PipRepositoryManager.class";
     static final String SDK = "com/jetbrains/python/sdk/PythonSdkUtil.class";
     static final String BUILTINS = "com/jetbrains/python/psi/impl/PyBuiltinCache$Companion.class";
     static final String TYPING = "com/jetbrains/python/codeInsight/typing/PyTypingTypeProvider.class";
     static final String SOURCE = "org.openkaryon.karyoforge.notebook.editor.NotebookPythonSource";
     static final Map<String, String> ORIGINAL =
-            Map.of(PIP, "d2b0e6d77151d9b1e1514dd3e0bcffdc72e4bfbe60aed3d76c44e41b6efa802e",
+            Map.of(RUN, "2d7a6ef856cf561eb0c1c9f8cb1b8567dc6fff794280c4e07d813488b95524b0",
+                    PIP, "d2b0e6d77151d9b1e1514dd3e0bcffdc72e4bfbe60aed3d76c44e41b6efa802e",
                     SDK, "66e829dfcfdec01c205c2ff52735201e862da96d62cc10c750c37baf9fa5a674", BUILTINS,
                     "538b58706a15d297e86c1d8fc042e391715032031fd659cd26b823bb0c57a24f", TYPING,
                     "9a55c71f52fefd19dbe74246aaddf3fc034bb83091dff2ae67ef80f814bc095c");
     static final Map<String, String> PATCHED =
-            Map.of(PIP, "e9f080ebb10bd706b6b3c28c10fc863313ae850361ac90d561beb6816c725294",
+            Map.of(RUN, "7e156d0f1966752844c2f15d54c98fa3ca4d63fa91420e32476c8d4e5c451c39",
+                    PIP, "e9f080ebb10bd706b6b3c28c10fc863313ae850361ac90d561beb6816c725294",
                     SDK, "e48a3a93cfdae11750af77dfc7495ff3a037535a9e8d1857cb88fb8dd10ecfb2", BUILTINS,
                     "a79be2968c8a6a5335c0d9fd39408da39fe23b6965214b8d6d958314cbee2cd0", TYPING,
                     "4d536773b660c3c4fac6d683fc89aee9e26afd9659a5300dd75e38cf38c03b3d");
@@ -254,13 +257,32 @@ public final class PatchPythonRuntime {
         if (!hash.equals(ORIGINAL.get(entry)))
             throw new IllegalStateException("Unexpected pinned Python class: " + entry);
         var reader = new ClassReader(input);
-        var writer = new ClassWriter(reader, ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        // The run editor change leaves the stack shape and existing frames intact.
+        int mode = entry.equals(RUN) ? 0 : ClassWriter.COMPUTE_FRAMES;
+        var writer = new ClassWriter(reader, mode | ClassWriter.COMPUTE_MAXS);
         int[] changed = {0}, sites = {0};
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(
                     int access, String name, String desc, String signature, String[] exceptions) {
                 MethodVisitor delegate = super.visitMethod(access, name, desc, signature, exceptions);
+                if (entry.equals(RUN) && name.equals("addInterpreterOptions$lambda$4")
+                        && desc.equals("(Lcom/jetbrains/python/run/AbstractPythonRunConfiguration;)Z")) {
+                    // Imported configurations may omit these options. Normalize only the UI predicate.
+                    return new MethodVisitor(Opcodes.ASM9, delegate) {
+                        @Override public void visitMethodInsn(int op, String owner, String method, String type, boolean itf) {
+                            super.visitMethodInsn(op, owner, method, type, itf);
+                            if (op == Opcodes.INVOKEVIRTUAL && method.equals("getInterpreterOptions")
+                                    && owner.equals("com/jetbrains/python/run/AbstractPythonRunConfiguration")
+                                    && type.equals("()Ljava/lang/String;")) {
+                                super.visitLdcInsn("");
+                                super.visitMethodInsn(Opcodes.INVOKESTATIC, "java/util/Objects", "toString",
+                                        "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;", false);
+                                changed[0]++;
+                            }
+                        }
+                    };
+                }
                 boolean sdk = entry.equals(SDK) && name.equals("findPythonSdk")
                         && desc.equals("(Lcom/intellij/psi/PsiElement;)Lcom/intellij/openapi/projectRoots/Sdk;");
                 boolean builtin = entry.equals(BUILTINS) && name.equals("findSdkForFile")
@@ -365,7 +387,7 @@ public final class PatchPythonRuntime {
                     emitTypeFactory(writer);
                 super.visitEnd();
             }
-        }, ClassReader.SKIP_FRAMES);
+        }, entry.equals(RUN) ? 0 : ClassReader.SKIP_FRAMES);
         if (changed[0] != 1 || entry.equals(TYPING) && sites[0] != 2)
             throw new IllegalStateException("Unexpected Python transform sites: " + entry);
         byte[] result = writer.toByteArray();
