@@ -72,9 +72,15 @@ and execution use the new source's catalog and connection.
 Use **Run SQL Selection / Current Statement** in the console or in a
 project's `.sql` file, or press Ctrl+Enter. A console uses its selected source
 even when you browse a different source in the tool window.
-A regular SQL file uses the connected source selected in the Databases
-tool window. Run, Stop, bindings and result pages share that window's
-connection. Each editor keeps its fetched results. Selecting that editor
+For a regular SQL file, choose **Data Source** above that file's editor.
+The workspace remembers the profile ID for each local file. Choosing another
+profile in Databases does not redirect the file. Clearing the choice or
+removing the profile prevents Run and Explain until you select a valid source.
+The selector does not connect automatically. After editing a connected
+profile, disconnect and reconnect before running from the editor.
+
+Run, Stop, parameters and result pages share the selected profile's connection.
+Each editor keeps its fetched results. Selecting that editor
 restores its results in the Databases window. Only the editor that owns the
 current cursor can fetch another page. Running another statement closes the
 previous cursor and keeps the previous editor's fetched rows available.

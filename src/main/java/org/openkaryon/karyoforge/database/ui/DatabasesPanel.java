@@ -105,7 +105,6 @@ final class DatabasesPanel extends JPanel implements Disposable {
             viewer.add(selected, BorderLayout.CENTER);
         }
         String id = profile == null ? null : profile.id();
-        editorBridge.selectCatalog(id);
         PropertiesComponent.getInstance(project).setValue(LAST_SOURCE, id);
         revalidate();
         repaint();
@@ -113,7 +112,8 @@ final class DatabasesPanel extends JPanel implements Disposable {
     }
 
     void editorSelected(VirtualFile file) {
-        if (file instanceof DatabaseConsoleFile console && !selectBoundSource(console.binding().sourceId())) {
+        String sourceId = editorBridge.sourceId(file);
+        if (sourceId != null && !selectBoundSource(sourceId)) {
             if (selected != null) selected.selectEditorResult(null);
             return;
         }
@@ -134,9 +134,11 @@ final class DatabasesPanel extends JPanel implements Disposable {
     }
 
     void runFromEditor(String sourceId, VirtualFile editor, String text, int start, int end, boolean explain) {
-        if (sourceId != null && !selectBoundSource(sourceId)) return;
-        if (selected == null) report("Connect a data source before running SQL from the editor.");
-        else selected.runFromEditor(editor, text, start, end, explain);
+        if (sourceId == null || !sourceId.equals(editorBridge.sourceId(editor))) {
+            report("Choose a data source above this SQL editor before running a query.");
+            return;
+        }
+        if (selectBoundSource(sourceId)) selected.runFromEditor(editor, text, start, end, explain);
     }
 
     void editTable(String sourceId, SchemaObject object) {
@@ -148,8 +150,8 @@ final class DatabasesPanel extends JPanel implements Disposable {
             report("This editor's data source was removed.");
             return false;
         }
-        if (selectedSource() == null || !sourceId.equals(selectedSource().id())) refreshProfiles(sourceId);
-        return selected != null;
+        if (selectedSource() != sources.profile(sourceId)) refreshProfiles(sourceId);
+        return selected != null && selectedSource() == sources.profile(sourceId);
     }
 
     private void updateControls() {
@@ -159,7 +161,7 @@ final class DatabasesPanel extends JPanel implements Disposable {
         remove.setEnabled(ready && !selected.connected() && !selected.cleanupPending());
     }
 
-    private void report(String status) {
+    void report(String status) {
         if (selected == null) empty.setText(status);
         else selected.report(status);
     }

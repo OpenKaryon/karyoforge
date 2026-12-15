@@ -25,6 +25,10 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
+    @Override protected com.intellij.testFramework.fixtures.TempDirTestFixture createTempDirTestFixture() {
+        return new com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl();
+    }
+
     public void testEditorsKeepDetachedResultsAndOnlyTheOriginalEditorCanPage() throws Exception {
         var database = Files.createTempFile("karyoforge-editor-results-", ".sqlite");
         var driver = Path.of(System.getProperty("karyoforge.database.sqlite.driver"));
@@ -172,6 +176,95 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
             Files.deleteIfExists(firstDatabase);
             Files.deleteIfExists(secondDatabase);
         }
+    }
+
+    public void testOrdinarySqlFilesKeepIndependentSourcesAndNeverFollowPanelSelection() throws Exception {
+        var driver = Path.of(System.getProperty("karyoforge.database.sqlite.driver"));
+        var firstDatabase = fixture(driver, "first_catalog", 10);
+        var secondDatabase = fixture(driver, "second_catalog", 40);
+        var sources = ApplicationManager.getApplication().getService(DatabaseSources.class);
+        var previous = sources.getState();
+        sources.loadState(new DatabaseSources.Snapshot());
+        var first = sources.save(null, new SqliteSource("First", firstDatabase, driver));
+        var second = sources.save(null, new SqliteSource("Second", secondDatabase, driver));
+        var bridge = getProject().getService(DatabaseEditorBridge.class);
+        var panel = new DatabasesPanel(getProject());
+        var manager = FileEditorManager.getInstance(getProject());
+        var query = "SELECT id FROM samples ORDER BY id";
+        var a = myFixture.addFileToProject("a.sql", query).getVirtualFile();
+        var b = myFixture.addFileToProject("b.sql", query).getVirtualFile();
+        try {
+            manager.openFile(a, true);
+            manager.openFile(b, true);
+            bridge.bindFile(a, first);
+            bridge.bindFile(b, second);
+            bridge.editorSelected(a);
+            connect(panel);
+            bridge.editorSelected(b);
+            connect(panel);
+            assertEquals(first, bridge.sourceId(a));
+            assertEquals(second, bridge.sourceId(b));
+            assertTrue(bridge.catalogFor(a).objects().stream().anyMatch(o -> o.name().equals("first_catalog")));
+            assertTrue(bridge.catalogFor(b).objects().stream().noneMatch(o -> o.name().equals("first_catalog")));
+            bridge.pendingRun(a, query, 0, 0, false).run();
+            await(() -> results(panel).getRowCount() == 3);
+            assertEquals("10", results(panel).getValueAt(0, 0));
+            bridge.pendingRun(b, query, 0, 0, false).run();
+            await(() -> results(panel).getRowCount() == 3);
+            assertEquals("40", results(panel).getValueAt(0, 0));
+
+            var queued = bridge.pendingRun(a, "SELECT 99", 0, 0, true);
+            bridge.bindFile(a, second);
+            bridge.bindFile(a, first);
+            queued.run();
+            assertEquals("The SQL data source changed. Check the selection and run again.", status(panel));
+            var bindings = getProject().getService(SqlFileBindings.class);
+            var stored = bindings.getState();
+            assertEquals(first, stored.files.get(a.getUrl()));
+            assertEquals(second, stored.files.get(b.getUrl()));
+            manager.closeFile(a);
+            bindings.loadState(new SqlFileBindings.Snapshot());
+            assertNull(bridge.sourceId(a));
+            bindings.loadState(stored);
+            manager.openFile(a, true);
+            assertEquals(first, bridge.sourceId(a));
+            bridge.bindFile(a, null);
+            assertTrue(bridge.catalogFor(a).objects().isEmpty());
+            bridge.pendingRun(a, query, 0, 0, false).run();
+            assertTrue(status(panel).contains("Choose a data source"));
+            bridge.bindFile(a, first);
+            bridge.editorSelected(a);
+            var stale = bridge.pendingRun(a, query, 0, 0, false);
+            sources.save(first, new SqliteSource("Moved", secondDatabase, driver));
+            stale.run();
+            assertTrue(status(panel).contains("changed"));
+            assertTrue(bridge.catalogFor(a).objects().isEmpty());
+            bridge.pendingRun(a, query, 0, 0, false).run();
+            assertTrue(status(panel).contains("Reconnect"));
+            disconnect(panel);
+            bridge.editorSelected(b);
+            sources.remove(first);
+            bridge.pendingRun(a, query, 0, 0, false).run();
+            assertTrue(status(panel).contains("removed"));
+            assertTrue(bridge.catalogFor(a).objects().isEmpty());
+            bridge.editorSelected(b);
+            assertEquals("40", results(panel).getValueAt(0, 0));
+            disconnect(panel);
+        } finally {
+            manager.closeFile(a);
+            manager.closeFile(b);
+            bridge.bindFile(a, null);
+            bridge.bindFile(b, null);
+            panel.dispose();
+            sources.loadState(previous);
+            Files.deleteIfExists(firstDatabase);
+            Files.deleteIfExists(secondDatabase);
+        }
+    }
+
+    private static String status(DatabasesPanel panel) {
+        return find(panel, JLabel.class,
+                item -> "Database status".equals(item.getAccessibleContext().getAccessibleName())).getText();
     }
 
     private static Path fixture(Path driver, String catalogMarker, int firstValue) throws Exception {

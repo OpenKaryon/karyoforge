@@ -418,6 +418,12 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
             values = dialog.values();
         }
         if (!discardTableDraft()) return;
+        // A modal parameter or draft dialog can dispatch source changes before returning.
+        if (editor != null && (!connected || busy || !profile.source().equals(activeSource)
+                || !profile.id().equals(editorBridge.sourceId(editor)))) {
+            report("The editor connection changed. Reconnect and run again.");
+            return;
+        }
         var request = new QueryRequest();
         var bindings = values;
         endPaging();
@@ -736,7 +742,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     private void showSchema(List<JdbcSession.SchemaObject> objects) {
-        if (connected) editorBridge.publishCatalog(profile.id(), objects);
+        if (connected) editorBridge.publishCatalog(profile.id(), activeSource, objects);
         schema.reset(objects);
     }
 

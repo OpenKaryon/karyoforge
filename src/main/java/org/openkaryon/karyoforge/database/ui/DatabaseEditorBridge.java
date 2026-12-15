@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.ui.EditorNotifications;
+import org.openkaryon.karyoforge.database.core.DatabaseSource;
 import org.openkaryon.karyoforge.database.core.JdbcSession.SchemaObject;
 import org.openkaryon.karyoforge.database.core.TableDefinition;
 import org.openkaryon.karyoforge.database.sql.LoadedDatabaseCatalog;
@@ -19,8 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service(Service.Level.PROJECT)
 public final class DatabaseEditorBridge {
     private final Project project;
-    private final ConcurrentHashMap<String, LoadedDatabaseCatalog> catalogs = new ConcurrentHashMap<>();
-    private volatile String selectedCatalog;
+    private record Catalog(DatabaseSource source, LoadedDatabaseCatalog data) {}
+    private final ConcurrentHashMap<String, Catalog> catalogs = new ConcurrentHashMap<>();
+    private final DatabaseSources sources = ApplicationManager.getApplication().getService(DatabaseSources.class);
     private VirtualFile selectedEditor;
     private DatabasesPanel panel;
 
@@ -33,34 +35,62 @@ public final class DatabaseEditorBridge {
     void detach(DatabasesPanel owner) {
         if (panel == owner) {
             panel = null;
-            selectedCatalog = null;
             catalogs.clear();
         }
     }
 
-    void selectCatalog(String sourceId) { selectedCatalog = sourceId; }
+    private SqlFileBindings bindings() { return project.getService(SqlFileBindings.class); }
 
-    void publishCatalog(String sourceId, List<SchemaObject> objects) {
-        catalogs.put(sourceId, new LoadedDatabaseCatalog(objects, Map.of()));
+    String sourceId(VirtualFile file) {
+        if (file instanceof DatabaseConsoleFile console) return console.binding().sourceId();
+        var binding = bindings().find(file);
+        return binding == null ? null : binding.sourceId();
+    }
+
+    private Object choice(VirtualFile file) {
+        return file instanceof DatabaseConsoleFile console ? console.binding() : bindings().find(file);
+    }
+
+    void bindFile(VirtualFile file, String sourceId) {
+        if (file instanceof DatabaseConsoleFile console) {
+            if (sourceId != null) rebindConsole(console, sourceId);
+            return;
+        }
+        if (sourceId != null && sources.profile(sourceId) == null) return;
+        if (java.util.Objects.equals(sourceId(file), sourceId)) return;
+        bindings().bind(file, sourceId);
+        if (panel != null) {
+            panel.editorClosed(file);
+            if (selectedEditor == file) panel.editorSelected(file);
+        }
+        EditorNotifications.getInstance(project).updateNotifications(file);
+    }
+
+    void publishCatalog(String sourceId, DatabaseSource connection,
+                        List<SchemaObject> objects) {
+        catalogs.put(sourceId, new Catalog(connection, new LoadedDatabaseCatalog(objects, Map.of())));
     }
 
     void publishDefinition(String sourceId, TableDefinition definition) {
-        catalogs.computeIfPresent(sourceId, (id, catalog) -> catalog.withDefinition(definition));
+        catalogs.computeIfPresent(sourceId, (id, catalog) ->
+                new Catalog(catalog.source(), catalog.data().withDefinition(definition)));
     }
 
     void forgetCatalog(String sourceId) { catalogs.remove(sourceId); }
 
     public LoadedDatabaseCatalog catalogFor(VirtualFile file) {
-        String bound = file instanceof DatabaseConsoleFile console ? console.binding().sourceId() : null;
-        String source = bound == null ? selectedCatalog : bound;
-        return source == null ? LoadedDatabaseCatalog.EMPTY : catalogs.getOrDefault(source, LoadedDatabaseCatalog.EMPTY);
+        String source = sourceId(file);
+        var profile = sources.profile(source);
+        var catalog = source == null ? null : catalogs.get(source);
+        return profile != null && catalog != null && profile.source().equals(catalog.source())
+                ? catalog.data() : LoadedDatabaseCatalog.EMPTY;
     }
 
     DatabaseConsoleFile console(String sourceId, String sourceName, String text) {
         return new DatabaseConsoleFile(sourceId, sourceName, text);
     }
 
-    void rebindConsole(DatabaseConsoleFile console, String sourceId) {
+    private void rebindConsole(DatabaseConsoleFile console, String sourceId) {
         String previous = console.binding().sourceId();
         if (previous.equals(sourceId)) return;
         var profile = ApplicationManager.getApplication().getService(DatabaseSources.class).profile(sourceId);
@@ -95,13 +125,22 @@ public final class DatabaseEditorBridge {
         var window = ToolWindowManager.getInstance(project).getToolWindow(DatabasesToolWindowFactory.ID);
         if (window == null) return;
         window.setAvailable(true);
-        var console = editor instanceof DatabaseConsoleFile file ? file : null;
-        var binding = console == null ? null : console.binding();
-        window.show(() -> {
-            if (panel == null || (console != null && (console.binding() != binding
-                    || !FileEditorManager.getInstance(project).isFileOpen(console)))) return;
+        window.show(pendingRun(editor, text, start, end, explain));
+    }
+
+    Runnable pendingRun(VirtualFile editor, String text, int start, int end, boolean explain) {
+        var binding = choice(editor);
+        var source = sourceId(editor);
+        var profile = sources.profile(source);
+        return () -> {
+            if (project.isDisposed() || panel == null || !editor.isValid()
+                    || !FileEditorManager.getInstance(project).isFileOpen(editor)) return;
+            if (binding != choice(editor) || profile != sources.profile(source)) {
+                panel.report("The SQL data source changed. Check the selection and run again.");
+                return;
+            }
             editorSelected(editor);
-            panel.runFromEditor(binding == null ? null : binding.sourceId(), editor, text, start, end, explain);
-        });
+            panel.runFromEditor(source, editor, text, start, end, explain);
+        };
     }
 }
