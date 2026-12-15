@@ -305,6 +305,7 @@ tasks.test {
     val sqliteDriver = providers.gradleProperty("sqliteDriver").orElse("").get()
     if (sqliteDriver.isBlank()) {
         exclude("**/SqliteJdbcSessionTest.class")
+        exclude("**/SharedSqliteDriverTest.class")
         exclude("**/DatabaseEditorResultsTest.class")
         exclude("**/DatabaseUsageOwnershipTest.class")
     }

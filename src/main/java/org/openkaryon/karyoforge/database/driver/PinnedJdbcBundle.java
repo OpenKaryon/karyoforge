@@ -40,8 +40,16 @@ public final class PinnedJdbcBundle implements AutoCloseable {
 
     public static void verify(Path source, Jar expected) throws IOException { copyVerified(source, null, expected); }
 
+    static Jar identify(Path source, String filename) throws IOException {
+        return fingerprint(source, null, filename, Files.size(source));
+    }
+
     private static void copyVerified(Path source, Path target, Jar expected) throws IOException {
-        if (!Files.isRegularFile(source) || Files.size(source) != expected.size()) throw invalid(expected);
+        if (!expected.equals(fingerprint(source, target, expected.filename(), expected.size()))) throw invalid(expected.filename());
+    }
+
+    private static Jar fingerprint(Path source, Path target, String filename, long size) throws IOException {
+        if (!Files.isRegularFile(source) || size <= 0 || Files.size(source) != size) throw invalid(filename);
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
@@ -53,18 +61,17 @@ public final class PinnedJdbcBundle implements AutoCloseable {
         try (var input = Files.newInputStream(source); var output = target == null ? java.io.OutputStream.nullOutputStream() : Files.newOutputStream(target)) {
             for (int count; (count = input.read(buffer)) >= 0;) {
                 length += count;
-                if (length > expected.size()) throw invalid(expected);
+                if (length > size) throw invalid(filename);
                 digest.update(buffer, 0, count);
                 output.write(buffer, 0, count);
             }
         }
-        if (length != expected.size() || !HexFormat.of().formatHex(digest.digest()).equals(expected.sha256())) {
-            throw invalid(expected);
-        }
+        if (length != size) throw invalid(filename);
+        return new Jar(filename, length, HexFormat.of().formatHex(digest.digest()));
     }
 
-    private static IOException invalid(Jar artifact) {
-        return new IOException("Select the verified JDBC bundle with " + artifact.filename() + ".");
+    private static IOException invalid(String filename) {
+        return new IOException("Select the verified JDBC bundle with " + filename + ".");
     }
 
     @Override public void close() throws IOException {
