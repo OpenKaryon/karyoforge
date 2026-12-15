@@ -7,6 +7,8 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.WrapLayout;
 import com.jetbrains.python.sdk.PythonSdkUtil;
 
 import javax.swing.*;
@@ -48,10 +50,11 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         this.file = file;
         choices.getAccessibleContext().setAccessibleName("Notebook Python interpreter");
         choices.putClientProperty("html.disable", true);
-        choices.setPreferredSize(new java.awt.Dimension(440, choices.getPreferredSize().height));
+        kernels.putClientProperty("html.disable", true);
+        choices.setPreferredSize(new java.awt.Dimension(JBUI.scale(300), choices.getPreferredSize().height));
         status.putClientProperty("html.disable", true);
         status.getAccessibleContext().setAccessibleName("Notebook dependency status");
-        var actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var actions = new JPanel(new WrapLayout(FlowLayout.LEADING, JBUI.scale(4), JBUI.scale(2)));
         actions.add(new JLabel("Python:"));
         actions.add(choices);
         chooseInterpreter.addActionListener(event -> {
@@ -76,7 +79,7 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         choices.addActionListener(event -> {
             if (!refreshing) select(paths.get((String) choices.getSelectedItem()));
         });
-        var kernelActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var kernelActions = new JPanel(new WrapLayout(FlowLayout.LEADING, JBUI.scale(4), JBUI.scale(2)));
         kernelActions.add(new JLabel("Local kernel:"));
         kernelActions.add(kernels);
         kernelActions.add(discover);
@@ -100,14 +103,12 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         });
         serverStatus.putClientProperty("html.disable", true);
         serverStatus.getAccessibleContext().setAccessibleName("Notebook Jupyter connection");
-        var serverActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        serverActions.add(connect);
-        serverActions.add(disconnect);
-        serverActions.add(serverStatus);
+        kernelActions.add(connect);
+        kernelActions.add(disconnect);
         add(actions, BorderLayout.NORTH);
         add(kernelActions, BorderLayout.CENTER);
         var details = new JPanel(new BorderLayout());
-        details.add(serverActions, BorderLayout.NORTH);
+        details.add(serverStatus, BorderLayout.NORTH);
         details.add(status, BorderLayout.SOUTH);
         add(details, BorderLayout.SOUTH);
         refresh();
@@ -154,6 +155,7 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
             }
             choices.setModel(new DefaultComboBoxModel<>(paths.keySet().toArray(String[]::new)));
             choices.setSelectedItem(label);
+            choices.setToolTipText(com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(label));
             var interpreter = interpreter();
             displayedPath = interpreter.executable();
             check.setEnabled(interpreter.available());

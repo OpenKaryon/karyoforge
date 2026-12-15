@@ -153,6 +153,112 @@ public final class NotebookCellEditingIntegrationTest extends BasePlatformTestCa
         } finally { Disposer.dispose(editor); }
     }
 
+    public void testSelectionCaretAndMovedCellFollowThePageWithoutEditingOnReturn() throws Exception {
+        var model = NotebookDocument.create();
+        for (int i = 0; i < 21; i++) model.insertCell(i, CellType.CODE, "value = " + i);
+        var file = fixture("focus.ipynb", model.toJson());
+        var backing = FileDocumentManager.getInstance().getDocument(file);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            button(editor, "Move cell 20 down").doClick(0);
+            events();
+            var source = sourceEditor(backing, "value = 19");
+            assertSame(source.getContentComponent(), editor.getPreferredFocusedComponent());
+            source.getCaretModel().moveToOffset(6);
+            editor.deselectNotify();
+            String updated = backing.getText().replace("value = 19", "value = 191");
+            WriteCommandAction.runWriteCommandAction(getProject(), () -> backing.setText(updated));
+            editor.selectNotify();
+            events();
+            assertTrue(source.isDisposed());
+            var replacement = sourceEditor(backing, "value = 191");
+            assertSame(replacement.getContentComponent(), editor.getPreferredFocusedComponent());
+            assertEquals(6, replacement.getCaretModel().getOffset());
+            assertEquals(updated, backing.getText());
+            assertFalse(editor.hasOwnedKernelProcesses());
+        } finally { Disposer.dispose(editor); }
+    }
+
+    public void testShortcutIsLocalAndRetiredWithTheSourceEditor() throws Exception {
+        var model = NotebookDocument.create();
+        model.addCell(CellType.CODE);
+        model.insertCell(1, CellType.MARKDOWN, "# Markdown");
+        var file = fixture("action.ipynb", model.toJson());
+        var backing = FileDocumentManager.getInstance().getDocument(file);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            var code = editor.getPreferredFocusedComponent();
+            var action = com.intellij.openapi.actionSystem.ex.ActionUtil.getActions(code).stream()
+                    .filter(NotebookRunCellAction.class::isInstance).findFirst().orElseThrow();
+            var note = sourceEditor(backing, "# Markdown").getContentComponent();
+            assertFalse(com.intellij.openapi.actionSystem.ex.ActionUtil.getActions(note).stream()
+                    .anyMatch(NotebookRunCellAction.class::isInstance));
+            var event = com.intellij.openapi.actionSystem.AnActionEvent.createEvent(action,
+                    com.intellij.openapi.actionSystem.DataContext.EMPTY_CONTEXT, new com.intellij.openapi.actionSystem.Presentation(),
+                    "Notebook", com.intellij.openapi.actionSystem.ActionUiKind.NONE, null);
+            action.update(event);
+            assertTrue(event.getPresentation().isEnabled());
+            editor.deselectNotify();
+            action.update(event);
+            assertFalse(event.getPresentation().isEnabled());
+            editor.selectNotify();
+            button(editor, "Move cell 1 down").doClick(0);
+            action.update(event);
+            assertFalse(event.getPresentation().isEnabled());
+            assertFalse(com.intellij.openapi.actionSystem.ex.ActionUtil.getActions(code).contains(action));
+            assertFalse(editor.hasOwnedKernelProcesses());
+        } finally { Disposer.dispose(editor); }
+    }
+
+    public void testSharedDocumentReloadKeepsScrollAndCancelsStalePageRestore() {
+        var model = NotebookDocument.create();
+        for (int i = 0; i < 21; i++) model.insertCell(i, CellType.CODE, "value = " + i);
+        var file = fixture("scroll.ipynb", model.toJson());
+        var backing = FileDocumentManager.getInstance().getDocument(file);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            var page = NotebookEditorIntegrationTest.components(editor.getComponent(), JScrollPane.class).stream()
+                    .filter(item -> "Notebook page".equals(item.getAccessibleContext().getAccessibleName()))
+                    .findFirst().orElseThrow();
+            page.setSize(740, 410);
+            page.doLayout();
+            var view = page.getViewport();
+            view.doLayout();
+            view.setViewPosition(new java.awt.Point(0, 360));
+            assertEquals(360, view.getViewPosition().y);
+            editor.deselectNotify();
+            WriteCommandAction.runWriteCommandAction(getProject(), () ->
+                    backing.setText(backing.getText().replace("value = 5", "value = 500")));
+            editor.selectNotify();
+            events();
+            assertEquals(360, view.getViewPosition().y);
+            var next = NotebookEditorIntegrationTest.components(editor.getComponent(), JButton.class).stream()
+                    .filter(b -> "Next cells".equals(b.getText())).findFirst().orElseThrow();
+            next.doClick(0);
+            events();
+            assertEquals(0, view.getViewPosition().y);
+        } finally { Disposer.dispose(editor); }
+    }
+
+    public void testToolbarWrapsAtNarrowWidthsAndWithLargerControls() {
+        var editor = new NotebookEditor(getProject(), fixture("layout.ipynb", ORIGINAL));
+        try {
+            var toolbar = NotebookEditorIntegrationTest.components(editor.getComponent(), JPanel.class).stream()
+                    .filter(panel -> "Notebook actions".equals(panel.getAccessibleContext().getAccessibleName()))
+                    .findFirst().orElseThrow();
+            for (float scale : new float[]{1f, 1.5f}) {
+                for (var item : toolbar.getComponents()) item.setFont(item.getFont().deriveFont(13f * scale));
+                toolbar.setSize(460, 1000);
+                toolbar.doLayout();
+                int height = toolbar.getPreferredSize().height;
+                for (var item : toolbar.getComponents()) {
+                    assertTrue(item.getX() >= 0 && item.getX() + item.getWidth() <= toolbar.getWidth());
+                    assertTrue(item.getY() + item.getHeight() <= height);
+                }
+            }
+        } finally { Disposer.dispose(editor); }
+    }
+
     private VirtualFile fixture(String name, String text) {
         var file = myFixture.addFileToProject(name, text).getVirtualFile();
         FileDocumentManager.getInstance().saveDocument(FileDocumentManager.getInstance().getDocument(file));

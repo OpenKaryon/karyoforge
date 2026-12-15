@@ -20,6 +20,34 @@ import java.util.List;
 public final class NotebookExecutionIntegrationTest extends BasePlatformTestCase {
     @Override protected TempDirTestFixture createTempDirTestFixture() { return new TempDirTestFixtureImpl(); }
 
+    public void testShiftEnterRunsTheCurrentCellOnceAndLocksDuringExecution() throws Exception {
+        var model = NotebookDocument.create();
+        model.insertCell(0, CellType.CODE, "print('shortcut-result')");
+        model.insertCell(1, CellType.CODE, "raise RuntimeError('must not run')");
+        var file = myFixture.addFileToProject("shortcut.ipynb", model.toJson()).getVirtualFile();
+        select(file);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            var source = editor.getPreferredFocusedComponent();
+            var action = com.intellij.openapi.actionSystem.ex.ActionUtil.getActions(source).stream()
+                    .filter(NotebookRunCellAction.class::isInstance).findFirst().orElseThrow();
+            var key = (com.intellij.openapi.actionSystem.KeyboardShortcut) action.getShortcutSet().getShortcuts()[0];
+            assertEquals(KeyStroke.getKeyStroke("shift ENTER"), key.getFirstKeyStroke());
+            var event = com.intellij.openapi.actionSystem.AnActionEvent.createEvent(action,
+                    com.intellij.openapi.actionSystem.DataContext.EMPTY_CONTEXT, new com.intellij.openapi.actionSystem.Presentation(),
+                    "Notebook", com.intellij.openapi.actionSystem.ActionUiKind.NONE, null);
+            action.actionPerformed(event);
+            action.update(event);
+            assertFalse(event.getPresentation().isEnabled());
+            action.actionPerformed(event);
+            awaitOutputs(file, 0, "shortcut-result");
+            var saved = NotebookDocument.parse(FileDocumentManager.getInstance().getDocument(file).getText());
+            assertEquals(Integer.valueOf(1), saved.cellAt(0).executionCount());
+            assertTrue(saved.cellAt(1).outputs().isEmpty());
+            assertSame(source, editor.getPreferredFocusedComponent());
+        } finally { stop(editor); }
+    }
+
     public void testExplicitCellExecutionWritesOnlyMatchingResultsAndRetainsTheKernelNamespace() throws Exception {
         var model = NotebookDocument.create();
         model.insertCell(0, CellType.CODE, "value = 40\nprint('first-result')");

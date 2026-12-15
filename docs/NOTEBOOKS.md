@@ -66,6 +66,12 @@ probed on open, paging or interpreter selection.
 
 ## Local cell execution
 
+Press **Shift+Enter** inside an editable Code cell to invoke **Run cell**.
+The shortcut uses the same queue and availability checks as the button. It
+keeps the caret in the current cell. Markdown, Raw and Text keep their editor
+shortcuts. The notebook remembers the last focused source on return from
+another tab and follows a moved cell across page boundaries.
+
 **Run cell** checks the helper Python's dependencies and starts one owned local
 Jupyter kernel in the notebook directory. Subsequent cell runs with the same
 interpreter and kernel choice reuse its namespace and execution count. A

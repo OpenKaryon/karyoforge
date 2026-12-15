@@ -24,6 +24,8 @@ import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.WrapLayout;
 import com.jetbrains.python.PythonFileType;
 import org.jetbrains.annotations.NotNull;
 import org.openkaryon.karyoforge.notebook.model.CellType;
@@ -61,6 +63,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     private final PropertyChangeSupport changes = new PropertyChangeSupport(this);
     private final List<Disposable> sourceLifetimes = new ArrayList<>();
     private final Map<String, Editor> cellEditors = new LinkedHashMap<>();
+    private final JScrollPane page = new JScrollPane(cells);
+    private final NotebookCellFocus focus = new NotebookCellFocus(cellEditors, page);
     private final List<JButton> editingButtons = new ArrayList<>();
     private final Map<String, NotebookMarkdownPreview> markdownPreviews = new LinkedHashMap<>();
     private NotebookKernelController execution;
@@ -102,23 +106,23 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         this.file = file;
         document = file.getLength() > MAX_FILE_BYTES ? null : FileDocumentManager.getInstance().getDocument(file);
         cells.setLayout(new BoxLayout(cells, BoxLayout.Y_AXIS));
-        var toolbar = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        page.getAccessibleContext().setAccessibleName("Notebook page");
+        var toolbar = actions();
+        toolbar.add(runAll);
+        toolbar.add(stopKernel);
+        toolbar.add(restartKernel);
+        toolbar.add(shutdownKernel);
         toolbar.add(previous);
         toolbar.add(pageLabel);
         toolbar.add(next);
         toolbar.add(addCellButton("Add Code", CellType.CODE));
         toolbar.add(addCellButton("Add Markdown", CellType.MARKDOWN));
         toolbar.add(addCellButton("Add Raw", CellType.RAW));
-        toolbar.add(new JLabel("Ctrl+S saves. The Text view edits JSON."));
+        toolbar.getAccessibleContext().setAccessibleName("Notebook actions");
+        status.putClientProperty("html.disable", true);
         status.getAccessibleContext().setAccessibleName("Notebook edit status");
         previous.addActionListener(event -> { pageStart = Math.max(0, pageStart - PAGE_SIZE); render(); });
         next.addActionListener(event -> { pageStart += PAGE_SIZE; render(); });
-        var kernelActions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        kernelActions.add(runAll);
-        kernelActions.add(stopKernel);
-        kernelActions.add(restartKernel);
-        kernelActions.add(shutdownKernel);
-        kernelActions.add(new JLabel("Live previews; completed results use Save."));
         runAll.addActionListener(event -> execution.runAll());
         stopKernel.addActionListener(event -> execution.stop());
         restartKernel.addActionListener(event -> execution.restart());
@@ -128,9 +132,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         var header = new JPanel(new BorderLayout());
         header.add(runtime, BorderLayout.NORTH);
         header.add(toolbar, BorderLayout.CENTER);
-        header.add(kernelActions, BorderLayout.SOUTH);
         component.add(header, BorderLayout.NORTH);
-        component.add(new JScrollPane(cells), BorderLayout.CENTER);
+        component.add(page, BorderLayout.CENTER);
         var footer = new JPanel(new BorderLayout());
         footer.add(status, BorderLayout.NORTH);
         footer.add(input, BorderLayout.CENTER);
@@ -216,7 +219,12 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         return type == UnknownFileType.INSTANCE ? PlainTextFileType.INSTANCE : type;
     }
 
+    private static JPanel actions() {
+        return new JPanel(new WrapLayout(FlowLayout.LEADING, JBUI.scale(4), JBUI.scale(2)));
+    }
+
     private void render() {
+        focus.capture();
         clearSourceEditors();
         cells.removeAll();
         updateEditingButtons();
@@ -257,10 +265,17 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                 Editor viewer = EditorFactory.getInstance().createEditor(projection, project, type, !editable);
                 sourceEditors.add(viewer);
                 cellEditors.put(cell.id(), viewer);
+                focus.track(cell.id(), viewer);
                 if (editable) {
                     Disposable lifetime = Disposer.newDisposable("KaryoForge notebook cell");
                     Disposer.register(this, lifetime);
                     sourceLifetimes.add(lifetime);
+                    if (cell.type() == CellType.CODE) {
+                        var run = runButtons.get(cell.id());
+                        new NotebookRunCellAction(viewer.getContentComponent(), lifetime,
+                                () -> !viewer.isDisposed() && runButtons.get(cell.id()) == run && runnable(run),
+                                () -> run.doClick(0));
+                    }
                     projection.addDocumentListener(new DocumentListener() {
                         @Override public void documentChanged(@NotNull DocumentEvent event) {
                             if (disposed || committing || UndoManager.getInstance(project).isUndoOrRedoInProgress()) return;
@@ -273,8 +288,9 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                 }
                 viewer.getSettings().setLineNumbersShown(true);
                 viewer.getSettings().setAdditionalLinesCount(0);
-                viewer.getComponent().setPreferredSize(new Dimension(720,
-                        Math.min(320, Math.max(80, viewer.getLineHeight() * Math.min(15, viewer.getDocument().getLineCount()) + 20))));
+                viewer.getComponent().setPreferredSize(new Dimension(JBUI.scale(720),
+                        Math.min(JBUI.scale(320), Math.max(JBUI.scale(60),
+                                viewer.getLineHeight() * Math.min(15, viewer.getDocument().getLineCount()) + JBUI.scale(20)))));
                 viewer.getContentComponent().getAccessibleContext().setAccessibleName(kind + " cell " + (index + 1) + " source");
                 panel.add(viewer.getComponent(), BorderLayout.CENTER);
                 if (cell.type() == CellType.MARKDOWN) {
@@ -296,6 +312,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         }
         if (size == 0) cells.add(new JLabel("Add a Code, Markdown or Raw cell, or edit the complete JSON in the Text view."));
         refreshExecutionView();
+        focus.restore();
         cells.revalidate();
         cells.repaint();
     }
@@ -451,7 +468,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     }
 
     private JComponent cellControls(NotebookDocument.Cell cell, int index) {
-        var controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        var controls = actions();
+        controls.getAccessibleContext().setAccessibleName("Cell " + (index + 1) + " actions");
         CellType[] kinds = {CellType.CODE, CellType.MARKDOWN, CellType.RAW};
         var type = new JComboBox<>(new String[]{"Code", "Markdown", "Raw"});
         type.getAccessibleContext().setAccessibleName("Cell " + (index + 1) + " type");
@@ -465,21 +483,21 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             if (edit("Change notebook cell type", model -> model.setCellType(cell.id(), kinds[choice]), true)) focusCell(cell.id());
         });
         controls.add(type);
-        var up = new JButton("Move up");
+        var up = cellButton("↑", "Move up");
         up.getAccessibleContext().setAccessibleName("Move cell " + (index + 1) + " up");
         up.setEnabled(canWrite() && cell.isEditable() && index > 0);
         up.addActionListener(event -> {
             if (edit("Move notebook cell", model -> model.moveCell(cell.id(), model.indexOf(cell.id()) - 1), true)) focusCell(cell.id());
         });
         controls.add(up);
-        var down = new JButton("Move down");
+        var down = cellButton("↓", "Move down");
         down.getAccessibleContext().setAccessibleName("Move cell " + (index + 1) + " down");
         down.setEnabled(canWrite() && cell.isEditable() && index + 1 < notebook.cells().size());
         down.addActionListener(event -> {
             if (edit("Move notebook cell", model -> model.moveCell(cell.id(), model.indexOf(cell.id()) + 1), true)) focusCell(cell.id());
         });
         controls.add(down);
-        var delete = new JButton("Delete cell");
+        var delete = cellButton("Delete", "Delete cell");
         delete.getAccessibleContext().setAccessibleName("Delete cell " + (index + 1));
         delete.setEnabled(canWrite() && cell.isDeletable());
         delete.addActionListener(event -> edit("Delete notebook cell", model -> model.removeCell(cell.id()), true));
@@ -489,9 +507,13 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             run.getAccessibleContext().setAccessibleName("Run cell " + (index + 1));
             runButtons.put(cell.id(), run);
             run.setEnabled(canWrite() && execution != null && execution.canQueueCells());
-            run.addActionListener(event -> execution.run(cell.id()));
-            controls.add(run);
-            var clear = new JButton("Clear outputs");
+            run.setToolTipText("Run this code cell (Shift+Enter)");
+            run.addActionListener(event -> {
+                if (runButtons.get(cell.id()) != run || !runnable(run)) return;
+                execution.run(cell.id());
+            });
+            controls.add(run, 0);
+            var clear = cellButton("Clear", "Clear outputs");
             clear.getAccessibleContext().setAccessibleName("Clear cell " + (index + 1) + " outputs");
             clear.setEnabled(canWrite() && (!cell.outputs().isEmpty() || cell.executionCount() != null));
             clear.addActionListener(event -> {
@@ -500,6 +522,17 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             controls.add(clear);
         }
         return controls;
+    }
+
+    private static JButton cellButton(String text, String tooltip) {
+        var button = new JButton(text);
+        button.setToolTipText(tooltip);
+        return button;
+    }
+
+    private boolean runnable(JButton button) {
+        return selected && !dirty && !disposed && !project.isDisposed() && canWrite() && button.isEnabled() && execution.canQueueCells()
+                && renderedStamp == document.getModificationStamp();
     }
 
     private boolean edit(String title, Consumer<NotebookDocument> operation, boolean redraw) {
@@ -532,8 +565,12 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     boolean hasOwnedKernelProcesses() { return execution != null && execution.hasOwnedProcesses(); }
 
     private void focusCell(String id) {
-        Editor editor = cellEditors.get(id);
-        if (editor != null && editor.getContentComponent().isShowing()) editor.getContentComponent().requestFocusInWindow();
+        int targetPage = notebook.indexOf(id) / PAGE_SIZE * PAGE_SIZE;
+        if (targetPage != pageStart) {
+            pageStart = targetPage;
+            render();
+        }
+        focus.select(id);
     }
 
     private void clearSourceEditors() {
@@ -552,7 +589,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
 
     @Override public @NotNull JComponent getComponent() { return component; }
     @Override public JComponent getPreferredFocusedComponent() {
-        return sourceEditors.isEmpty() ? cells : sourceEditors.getFirst().getContentComponent();
+        return focus.preferred(cells);
     }
     @Override public @NotNull String getName() { return "Notebook"; }
     @Override public void setState(@NotNull FileEditorState state) {}
@@ -561,7 +598,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     @Override public VirtualFile getFile() { return file; }
     @Override public Document @NotNull [] getDocuments() { return document == null ? new Document[0] : new Document[]{document}; }
     @Override public void selectNotify() { selected = true; runtime.refreshSelection(); if (dirty) reload(); }
-    @Override public void deselectNotify() { selected = false; }
+    @Override public void deselectNotify() { focus.capture(); selected = false; }
     @Override public void addPropertyChangeListener(@NotNull PropertyChangeListener listener) { changes.addPropertyChangeListener(listener); }
     @Override public void removePropertyChangeListener(@NotNull PropertyChangeListener listener) { changes.removePropertyChangeListener(listener); }
     @Override public void dispose() {
