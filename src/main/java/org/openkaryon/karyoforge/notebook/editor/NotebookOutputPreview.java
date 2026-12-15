@@ -23,9 +23,10 @@ final class NotebookOutputPreview {
     void reserveImages(int used) { imagesRemaining = Math.max(0, imagesRemaining - used); }
     int remainingImages() { return imagesRemaining; }
 
-    JComponent create(JsonArray outputs) { return create(outputs, ignored -> null); }
+    JComponent create(JsonArray outputs) { return create(outputs, ignored -> null, null); }
 
-    JComponent create(JsonArray outputs, java.util.function.Function<String, JComponent> widget) {
+    JComponent create(JsonArray outputs, java.util.function.Function<String, JComponent> widget,
+                      NotebookPreviewQueue.Group group) {
         var panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         var budget = new TextBudget();
@@ -47,11 +48,17 @@ final class NotebookOutputPreview {
                     String widgetId = NotebookWidgetState.viewId(data);
                     var view = widgetId.isEmpty() ? null : widget.apply(widgetId);
                     if (view != null) { panel.add(view); break; }
-                    if (data.has("text/plain")) addText(panel, data.get("text/plain"), budget);
+                    boolean rich = group != null && data.has("text/html");
+                    if (rich) {
+                        var fallback = new JPanel(new BorderLayout());
+                        addText(fallback, data.has("text/plain") ? data.get("text/plain") : data.get("text/html"), budget);
+                        if (fallback.getComponentCount() == 0) fallback.add(notice("Text retained in JSON."));
+                        panel.add(new NotebookMarkupView(group, data.get("text/html"), fallback));
+                    } else if (data.has("text/plain")) addText(panel, data.get("text/plain"), budget);
                     if (data.has("image/png")) addImage(panel, data.get("image/png"));
                     else if (data.has("image/jpeg")) addImage(panel, data.get("image/jpeg"));
                     if (data.keySet().stream().anyMatch(key -> !key.equals("text/plain")
-                            && !key.equals("image/png") && !key.equals("image/jpeg"))) {
+                            && !(rich && key.equals("text/html")) && !key.equals("image/png") && !key.equals("image/jpeg"))) {
                         panel.add(notice("Additional MIME data is retained in JSON; markup is not executed."));
                     }
                 }
@@ -70,7 +77,12 @@ final class NotebookOutputPreview {
     private static void addText(JPanel panel, JsonElement value, TextBudget budget, boolean separateLines) {
         var text = new StringBuilder();
         if (value != null && value.isJsonArray()) {
+            int fragments = 0;
             for (JsonElement part : value.getAsJsonArray()) {
+                if (++fragments > 10_000 || budget.remaining == 0) {
+                    budget.truncated = true;
+                    break;
+                }
                 budget.append(text, part);
                 if (separateLines) budget.append(text, new com.google.gson.JsonPrimitive("\n"));
             }

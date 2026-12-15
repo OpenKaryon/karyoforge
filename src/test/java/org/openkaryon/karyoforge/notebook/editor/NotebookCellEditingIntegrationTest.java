@@ -135,6 +135,24 @@ public final class NotebookCellEditingIntegrationTest extends BasePlatformTestCa
         } finally { Disposer.dispose(editor); }
     }
 
+    public void testClearingRichOutputAndUndoPreserveTheOriginalMimeBundle() throws Exception {
+        String source = ORIGINAL.replace("\"old result\"", "\"old result\",\"text/html\":\"<b>result</b>\"");
+        var file = fixture("preview.ipynb", source);
+        var backing = FileDocumentManager.getInstance().getDocument(file);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            button(editor, "Clear cell 1 outputs").doClick(0);
+            events();
+            assertEquals(0, model(backing).cellAt(0).outputs().size());
+            assertEmpty(NotebookEditorIntegrationTest.components(editor.getComponent(), NotebookMarkupView.class));
+            UndoManager.getInstance(getProject()).undo(editor);
+            PlatformTestUtil.waitWithEventsDispatching("Restored preview", () ->
+                    NotebookEditorIntegrationTest.components(editor.getComponent(), NotebookMarkupView.class)
+                            .stream().anyMatch(view -> !NotebookEditorIntegrationTest.components(view, JEditorPane.class).isEmpty()), 10);
+            assertEquals(source, backing.getText());
+        } finally { Disposer.dispose(editor); }
+    }
+
     private VirtualFile fixture(String name, String text) {
         var file = myFixture.addFileToProject(name, text).getVirtualFile();
         FileDocumentManager.getInstance().saveDocument(FileDocumentManager.getInstance().getDocument(file));

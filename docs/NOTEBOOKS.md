@@ -2,7 +2,7 @@
 
 Open a local `.ipynb` file to see its **Notebook** view. Code, Markdown and Raw
 sources use native cell editors with highlighting from their installed language
-providers. Saved text and PNG/JPEG output is displayed without starting
+providers. Saved text, static HTML and PNG/JPEG output are displayed without starting
 Python. **Tools > KaryoForge > New Jupyter Notebook...** creates a UTF-8 notebook
 with one empty Code cell in an existing directory. Existing files are refused,
 including a file that appears after the save chooser closes.
@@ -19,8 +19,10 @@ platform text-and-preview container owns the complete JSON editor, restored
 state and both editor lifetimes, including rapid closure during startup.
 
 Opening, paging and displaying saved outputs do not choose an interpreter,
-install packages, start a kernel or execute saved cells. HTML/SVG/JavaScript
-MIME data is retained and described rather than executed. Stream text containing
+install packages, start a kernel or execute saved cells. HTML is rebuilt
+from a small set of text, list and table elements. Scripts, links, source
+styles, forms and external resources are excluded. **Text** switches to the
+literal alternative without changing the saved MIME bundle. Stream text containing
 markup is displayed literally. Code cells can execute in a local or explicitly connected Jupyter kernel.
 
 ## Local interpreter and kernel selection
@@ -145,8 +147,14 @@ finished cells keep their saved results. Cross-cell/background display routing
 and interactive widgets are outside the current execution model.
 
 Text, local PNG/JPEG and rich MIME preservation share the preview bounds below.
-HTML, SVG and JavaScript are retained with a notice and are never loaded into a
-browser. Protocol frames have a 16 MiB/128-level nesting bound; each execution
+Static HTML preparation runs on a background worker. The visible page admits
+up to 50 previews and 2,000,000 input characters, with at most 200,000 source
+characters per HTML output and 200,000 rebuilt HTML characters across the page.
+Tables have at most 200 rows and 50 source cells per row. Unsupported or
+oversized outputs retain their text alternative. SVG and JavaScript stay in
+the original MIME bundle. No browser is started.
+
+Protocol frames have a 16 MiB/128-level nesting bound. Each execution
 accepts at most 10,000 events and 10 MiB of protocol data in addition to the
 helper's stricter output-payload bound. Live snapshots are refreshed at most
 five times per second and do not add streaming fragments to the document's Undo

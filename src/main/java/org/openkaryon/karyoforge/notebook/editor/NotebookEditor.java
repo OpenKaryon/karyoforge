@@ -76,7 +76,14 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     private final NotebookWidgetView.ImageBudget widgetImages = new NotebookWidgetView.ImageBudget();
     private static final int MAX_WIDGET_ROOTS = 32;
     private final Map<String, RenderedOutput> renderedOutputs = new LinkedHashMap<>();
-    private record RenderedOutput(JsonArray values, List<NotebookWidgetView> views, int imageCount) {}
+    private final NotebookPreviewQueue previewQueue = new NotebookPreviewQueue();
+    private record RenderedOutput(JsonArray values, List<NotebookWidgetView> views, int imageCount,
+                                  NotebookPreviewQueue.Group previews) {
+        void release() {
+            previews.release();
+            views.forEach(NotebookWidgetView::release);
+        }
+    }
     private final Map<String, JPanel> outputHosts = new LinkedHashMap<>();
     private final Map<String, JPanel> codePanels = new LinkedHashMap<>();
     private final Map<String, JButton> runButtons = new LinkedHashMap<>();
@@ -305,7 +312,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             var rendered = renderedOutputs.get(id);
             var values = live == null ? notebook.cell(id).outputs() : live.outputs();
             if (rendered == null || !values.equals(rendered.values())) {
-                if (rendered != null) rendered.views().forEach(NotebookWidgetView::release);
+                if (rendered != null) rendered.release();
                 changedOutputs.put(id, values);
             } else {
                 previews.reserveImages(rendered.imageCount());
@@ -320,6 +327,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             if (values != null) {
                 host.removeAll();
                 var views = new ArrayList<NotebookWidgetView>();
+                var group = previewQueue.new Group(() -> resizeOutput(host));
                 int before = previews.remainingImages();
                 if (!values.isEmpty()) {
                     var saved = previews.create(values, widgetId -> {
@@ -328,12 +336,12 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                         var view = new NotebookWidgetView(widgets, execution::sendWidget, widgetId, widgetImages);
                         views.add(view);
                         return view;
-                    });
+                    }, group);
                     var scroll = new JScrollPane(saved);
                     scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, saved.getPreferredSize().height + 8))));
                     host.add(scroll, BorderLayout.CENTER);
                 }
-                renderedOutputs.put(id, new RenderedOutput(values, views, before - previews.remainingImages()));
+                renderedOutputs.put(id, new RenderedOutput(values, views, before - previews.remainingImages(), group));
                 host.revalidate();
                 host.repaint();
             }
@@ -385,12 +393,16 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         for (var entry : renderedOutputs.entrySet()) {
             var output = outputHosts.get(entry.getKey());
             for (var view : entry.getValue().views()) view.refresh();
-            if (output != null && output.getComponentCount() == 1 && output.getComponent(0) instanceof JScrollPane scroll) {
-                var content = scroll.getViewport().getView();
-                scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, content.getPreferredSize().height + 8))));
-                output.revalidate();
-                output.repaint();
-            }
+            resizeOutput(output);
+        }
+    }
+
+    private static void resizeOutput(JPanel output) {
+        if (output != null && output.getComponentCount() == 1 && output.getComponent(0) instanceof JScrollPane scroll) {
+            var content = scroll.getViewport().getView();
+            scroll.setPreferredSize(new Dimension(720, Math.min(300, Math.max(40, content.getPreferredSize().height + 8))));
+            output.revalidate();
+            output.repaint();
         }
     }
 
@@ -530,7 +542,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         cellEditors.clear();
         markdownPreviews.clear();
         outputHosts.clear();
-        renderedOutputs.values().forEach(rendered -> rendered.views().forEach(NotebookWidgetView::release));
+        renderedOutputs.values().forEach(RenderedOutput::release);
         renderedOutputs.clear();
         codePanels.clear();
         runButtons.clear();
