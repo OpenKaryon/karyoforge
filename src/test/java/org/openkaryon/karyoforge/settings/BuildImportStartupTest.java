@@ -55,6 +55,63 @@ public final class BuildImportStartupTest extends HeavyPlatformTestCase {
         }
     }
 
+    public void testMixedJvmProjectKeepsBuildFilesAndSharedLaunchersAcrossReopen() throws Exception {
+        var directory = createTempDirectory().toPath();
+        var originals = java.util.Map.of(
+                "settings.gradle.kts", "rootProject.name = \"existing\"\n",
+                "build.gradle.kts", "plugins { java }\n",
+                "src/main/java/Main.java", "class Main { public static void main(String[] args) {} }\n",
+                "src/main/kotlin/Sample.kt", "fun sample() = \"Ω\"\n",
+                "pom.xml", """
+                        <project xmlns="http://maven.apache.org/POM/4.0.0">
+                          <modelVersion>4.0.0</modelVersion><groupId>example</groupId>
+                          <artifactId>existing</artifactId><version>1</version>
+                        </project>
+                        """,
+                ".run/Shared.run.xml", """
+                        <component name="ProjectRunConfigurationManager">
+                          <configuration name="Shared" type="Application" factoryName="Application">
+                            <option name="MAIN_CLASS_NAME" value="Main" />
+                            <option name="PROGRAM_PARAMETERS" value="--sample Ω" />
+                            <method v="2" />
+                          </configuration>
+                        </component>
+                        """);
+        for (var entry : originals.entrySet()) {
+            var path = directory.resolve(entry.getKey());
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, entry.getValue());
+        }
+        var observation = checkAtStartup(directory);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            observation.set(null);
+            var project = open(directory);
+            try {
+                assertPolicyBeforeStartup(observation);
+                project.getService(ProjectRunStorage.class);
+                PlatformTestUtil.saveProject(project, true);
+            } finally {
+                ProjectManagerEx.getInstanceEx().forceCloseProject(project);
+            }
+            for (var entry : originals.entrySet()) {
+                var file = directory.resolve(entry.getKey());
+                if (entry.getKey().endsWith(".run.xml")) {
+                    var config = JDOMUtil.load(file).getChild("configuration");
+                    assertEquals("Application", config.getAttributeValue("type"));
+                    assertEquals("Shared", config.getAttributeValue("name"));
+                    assertTrue(config.getChildren("option").stream().anyMatch(option ->
+                            "PROGRAM_PARAMETERS".equals(option.getAttributeValue("name"))
+                                    && "--sample Ω".equals(option.getAttributeValue("value"))));
+                } else {
+                    assertEquals(entry.getKey(), entry.getValue(), Files.readString(file));
+                }
+            }
+            try (var files = Files.list(directory.resolve(".run"))) {
+                assertEquals(1L, files.count());
+            }
+        }
+    }
+
     public void testLegacyMavenReloadValueSurvivesDisablingAfterReopen() throws Exception {
         var directory = createTempDirectory().toPath();
         Files.writeString(directory.resolve("pom.xml"), """
