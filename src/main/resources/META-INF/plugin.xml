@@ -94,6 +94,8 @@
                                  provider="org.openkaryon.karyoforge.usage.UsageSettingsProviders$Remote"/>
         <lang.inspectionSuppressor language=""
                                   implementationClass="org.openkaryon.karyoforge.settings.SpellingInspectionSuppressor"/>
+        <lang.inspectionSuppressor language=""
+                                  implementationClass="org.openkaryon.karyoforge.settings.NoiseInspectionSuppressor"/>
         <editorNotificationProvider implementation="org.openkaryon.karyoforge.languages.python.PythonInterpreterNotification"/>
         <editorNotificationProvider implementation="org.openkaryon.karyoforge.database.ui.DatabaseConsoleSourceBar"/>
         <lang.inspectionSuppressor language="Python"

@@ -36,3 +36,17 @@ unrelated inspection IDs, XML state round-trip, defensive copies and settings
 Apply/Reset/disposal behavior. They run through `make test-ide` in the isolated
 test IDE. They do not establish Python-specific diagnostics behavior before a
 Python provider has been included and tested.
+
+## Auxiliary files and the main toolbar
+
+Two independent choices in **Settings > Tools > KaryoForge** are on by
+default. Turning either off restores the corresponding platform behavior.
+
+* Reduce optional style and unused-code warnings in scratches, generated
+  sources, plain text and files without a known type. This leaves regular
+  code, parser errors and unresolved-reference diagnostics alone. The
+  separate Python highlighting level still determines which inspections run.
+* Hide the JetBrains AI hub button on the main toolbars when its provider
+  is installed. Other toolbar actions and completion providers stay available.
+  The IDE restores only placements it removed. A later manual placement
+  takes priority. A distribution without the hub needs no extra plugin.

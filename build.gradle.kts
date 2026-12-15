@@ -76,6 +76,7 @@ dependencies {
         bundledPlugin("org.jetbrains.plugins.terminal")
         bundledPlugin("org.jetbrains.idea.maven")
         testBundledPlugin("com.intellij.java")
+        testBundledPlugin("org.jetbrains.completion.full.line")
         javaCompiler(providers.gradleProperty("platformBuild").get())
         testFramework(TestFrameworkType.Starter, providers.gradleProperty("platformBuild").get(), configurationName = "uiTestImplementation")
         pluginVerifier("1.410")

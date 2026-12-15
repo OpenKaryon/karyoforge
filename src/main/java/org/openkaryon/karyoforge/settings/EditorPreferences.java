@@ -12,6 +12,8 @@ import org.jetbrains.annotations.NotNull;
 @Service(Service.Level.APP)
 @State(name = "org.openkaryon.karyoforge.editor", storages = @Storage("karyoforge-editor.xml"))
 public final class EditorPreferences implements PersistentStateComponent<EditorPreferences.Snapshot> {
+    private volatile boolean hideJetBrainsAiToolbar = true;
+    private volatile boolean reduceInspectionNoise = true;
     private volatile boolean spellingEnabled;
     private volatile boolean lightweightPythonAnalysisEnabled = true;
     // Also read by the checked standalone Python runtime, outside the plugin class loader.
@@ -32,6 +34,12 @@ public final class EditorPreferences implements PersistentStateComponent<EditorP
         return ApplicationManager.getApplication().getService(EditorPreferences.class);
     }
 
+    public boolean isHideJetBrainsAiToolbarEnabled() { return hideJetBrainsAiToolbar; }
+    public void setHideJetBrainsAiToolbarEnabled(boolean enabled) { hideJetBrainsAiToolbar = enabled; }
+
+    public boolean isReduceInspectionNoiseEnabled() { return reduceInspectionNoise; }
+    public void setReduceInspectionNoiseEnabled(boolean enabled) { reduceInspectionNoise = enabled; }
+
     public boolean isSpellingEnabled() {
         return spellingEnabled;
     }
@@ -43,6 +51,8 @@ public final class EditorPreferences implements PersistentStateComponent<EditorP
     @Override
     public @NotNull Snapshot getState() {
         var snapshot = new Snapshot();
+        snapshot.hideJetBrainsAiToolbar = hideJetBrainsAiToolbar;
+        snapshot.reduceInspectionNoise = reduceInspectionNoise;
         snapshot.spellingEnabled = spellingEnabled;
         snapshot.lightweightPythonAnalysisEnabled = lightweightPythonAnalysisEnabled;
         return snapshot;
@@ -50,11 +60,15 @@ public final class EditorPreferences implements PersistentStateComponent<EditorP
 
     @Override
     public void loadState(@NotNull Snapshot snapshot) {
+        hideJetBrainsAiToolbar = snapshot.hideJetBrainsAiToolbar;
+        reduceInspectionNoise = snapshot.reduceInspectionNoise;
         spellingEnabled = snapshot.spellingEnabled;
         lightweightPythonAnalysisEnabled = snapshot.lightweightPythonAnalysisEnabled;
     }
 
     public static final class Snapshot {
+        public boolean hideJetBrainsAiToolbar = true;
+        public boolean reduceInspectionNoise = true;
         public boolean spellingEnabled;
         public boolean lightweightPythonAnalysisEnabled = true;
     }

@@ -13,6 +13,7 @@ public final class RunDefaultsStartup implements ProjectActivity {
         if (!project.isDefault() && !project.isDisposed()) {
             project.getService(ProjectRunStorage.class);
             RunPreferences.getInstance().applyTemporaryLimit();
+            AiToolbarDefaults.getInstance().apply();
         }
         return Unit.INSTANCE;
     }
