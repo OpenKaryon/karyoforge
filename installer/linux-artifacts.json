@@ -8,5 +8,12 @@
     "url": "https://download.jetbrains.com/idea/ideaIC-2025.2.6.3.tar.gz",
     "sha256": "f9bb0c6e7de99becbd738937dd521864ee2226965331222d51fb3d921575fb00"
   },
-  "builderImage": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+  "builderImage": "python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+  "jbr": {
+    "name": "jbr-21.0.9-linux-x64-b1038.78.tar.gz",
+    "sha256": "eb6b791e76e2dd6f45de86454b31e8d46d73b670e3b08152acba534f4feb6370",
+    "url": "https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-linux-x64-b1038.78.tar.gz",
+    "runtimeVersion": "21.0.9+10-b1038.78",
+    "os": "Linux"
+  }
 }

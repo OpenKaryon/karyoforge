@@ -23,6 +23,13 @@
       "name": "nsis-3.13.zip",
       "url": "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip",
       "sha256": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"
+    },
+    "jbr": {
+      "name": "jbr-21.0.9-windows-x64-b1038.78.tar.gz",
+      "sha256": "c8ec619a627eea7128ccdaf1d224d3b5bcc866aa5eed162923c15785dde23467",
+      "url": "https://cache-redirector.jetbrains.com/intellij-jbr/jbr-21.0.9-windows-x64-b1038.78.tar.gz",
+      "runtimeVersion": "21.0.9+1-b1038.78",
+      "os": "Windows"
     }
   },
   "bundledPlugins": [
@@ -30,10 +37,13 @@
     "editorconfig-plugin",
     "gradle",
     "gradle-java",
+    "Groovy",
     "java",
-    "java-ide-customization",
     "java-decompiler",
+    "java-ide-customization",
     "json",
+    "junit",
+    "Kotlin",
     "markdown",
     "maven",
     "platform-ijent-impl",
@@ -43,6 +53,7 @@
     "repository-search",
     "sh",
     "terminal",
+    "testng",
     "textmate",
     "toml",
     "vcs-git",

@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import shutil
 import stat
 import subprocess
+import tarfile
 import urllib.request
 from zipfile import ZipFile
 
@@ -97,3 +98,104 @@ def run(command, **kwargs) -> None:
 
 def checksum(path: Path) -> None:
     path.with_name(path.name + ".sha256").write_text(sha256(path) + "  " + path.name + "\n", encoding="ascii")
+
+
+REQUIRED_PLUGINS = frozenset({
+    "java", "Kotlin", "Groovy", "junit", "testng", "maven", "gradle", "gradle-java",
+    "vcs-git", "python-ce", "karyoforge", "markdown", "platform-images",
+})
+
+
+def install_jbr(archive: Path, app: Path, pin: dict) -> None:
+    if sha256(archive) != pin["sha256"]:
+        raise ValueError("Unexpected JetBrains Runtime checksum")
+    destination = app / "jbr"
+    destination.mkdir()
+    with tarfile.open(archive, "r|gz") as source:
+        for entry in source:
+            path = archive_path(entry.name)
+            if path.parts[0] != pin["name"].removesuffix(".tar.gz") or entry.islnk():
+                raise ValueError("Unexpected runtime archive layout")
+            if len(path.parts) == 1 and entry.isdir():
+                continue
+            if len(path.parts) < 2:
+                raise ValueError("Unexpected runtime root")
+            entry.name = "/".join(path.parts[1:])
+            source.extract(entry, path=destination, filter="data")
+    validate_jbr(destination, pin)
+
+
+def validate_jbr(home: Path, pin: dict) -> None:
+    release = (home / "release").read_text(encoding="utf-8").splitlines()
+    expected = {f'JAVA_RUNTIME_VERSION="{pin["runtimeVersion"]}"', 'OS_ARCH="x86_64"', f'OS_NAME="{pin["os"]}"'}
+    if not expected.issubset(release):
+        raise ValueError("Unexpected runtime version, OS or architecture")
+    executable = "bin/java.exe" if pin["os"] == "Windows" else "bin/java"
+    for name in (executable, "lib/modules", "legal/java.base/LICENSE"):
+        if not (home / name).is_file():
+            raise ValueError(f"Missing runtime file: {name}")
+    if any("jcef" in path.name.lower() or "libcef" in path.name.lower() for path in home.rglob("*")):
+        raise ValueError("Unexpected Chromium runtime")
+
+
+def configure_vm(options: Path) -> None:
+    # Preserve the SDK's launcher, diagnostics, module access and crash handling.
+    values = ("-Xms64m", "-Xmx768m", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=25",
+              "-XX:JbrShrinkingGcMaxHeapFreeRatio=20", "-XX:G1PeriodicGCInterval=15000",
+              "-XX:G1PeriodicGCSystemLoadThreshold=0", "-XX:SoftRefLRUPolicyMSPerMB=50",
+              "-Dfile-page-cache.cache-capacity-mb=128", "-Didea.paged.storage.page.size=1",
+              "-Didea.index.use.pooled.page.allocator=false", "-Ddisable.python.cache.update=true",
+              "-Dintellij.platform.load.app.info.from.resources=true")
+    keys = ("-Xms", "-Xmx") + tuple(value.partition("=")[0] + "=" for value in values[2:])
+    original = options.read_text(encoding="utf-8").splitlines()
+    retained = [line for line in original if not line.strip().startswith(keys)]
+    options.write_text("\n".join([*retained, *values]) + "\n", encoding="utf-8", newline="\n")
+
+
+def jar_inventory(app: Path, version: str) -> dict[str, str]:
+    # Compiler and Maven distribution JARs also live outside plugin lib directories.
+    jars = {file.relative_to(app).as_posix(): file for file in sorted(app.rglob("*.jar")) if file.is_file()}
+    required = {"lib/karyoforge-branding.jar", "plugins/java/lib/java-impl.jar", "plugins/java/lib/jps-builders.jar",
+                "plugins/Kotlin/lib/kotlin-plugin.jar", "plugins/Kotlin/kotlinc/lib/kotlin-compiler.jar",
+                "plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar", "plugins/Groovy/lib/Groovy.jar",
+                "plugins/junit/lib/junit.jar", "plugins/junit/lib/junit5-rt.jar", "plugins/testng/lib/testng-plugin.jar",
+                "plugins/gradle/lib/gradle.jar", "plugins/gradle-java/lib/gradle-java.jar", "plugins/maven/lib/maven.jar",
+                "plugins/vcs-git/lib/vcs-git.jar", "plugins/python-ce/lib/python-ce.jar"}
+    plugin = f"plugins/karyoforge/lib/karyoforge-{version}.jar"
+    if missing := (required | {plugin}) - jars.keys():
+        raise ValueError(f"Missing distribution libraries: {sorted(missing)}")
+    expected = {
+        plugin: {"org/openkaryon/karyoforge/" + name + ".class" for name in (
+            "notebook/editor/NotebookEditor", "database/ui/DatabasesToolWindowFactory",
+            "languages/python/PythonHighlightingDefaults")},
+        "plugins/python-ce/lib/python-ce.jar": {"com/jetbrains/python/" + name + ".class" for name in (
+            "sdk/PythonSdkUtil", "psi/impl/PyBuiltinCache$Companion", "codeInsight/typing/PyTypingTypeProvider",
+            "packaging/pip/PipRepositoryManager", "run/configuration/AbstractPythonConfigurationFragmentedEditor")},
+    }
+    owners = {name: owner for owner, names in expected.items() for name in names}
+    found = set()
+    hashes = {}
+    for name, file in jars.items():
+        if file.is_symlink() or not file.resolve().is_relative_to(app.resolve()):
+            raise ValueError(f"Unexpected linked library: {name}")
+        hashes[name] = sha256(file)
+        with ZipFile(file) as jar:
+            for entry in jar.namelist():
+                if entry in owners:
+                    if name != owners[entry] or entry in found:
+                        raise ValueError(f"Ambiguous class owner: {entry} in {name}")
+                    found.add(entry)
+    if found != owners.keys():
+        raise ValueError(f"Missing distribution classes: {sorted(owners.keys() - found)}")
+    return hashes
+
+
+def verify_runtime(app: Path, marker: dict, pin: dict) -> None:
+    plugins = {file.name for file in (app / "plugins").iterdir() if file.is_dir()}
+    if not REQUIRED_PLUGINS.issubset(plugins) or plugins != set(marker["bundledPlugins"]):
+        raise ValueError("Unexpected runtime plugins")
+    validate_jbr(app / "jbr", pin)
+    if marker["sourceArtifacts"]["jbr"]["sha256"] != pin["sha256"]:
+        raise ValueError("Runtime provenance mismatch")
+    if marker["jarSha256"] != jar_inventory(app, marker["version"]):
+        raise ValueError("Library inventory mismatch")

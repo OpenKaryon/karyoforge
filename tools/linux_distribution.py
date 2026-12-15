@@ -17,6 +17,7 @@ import tarfile
 import tempfile
 
 from distribution_support import (
+    configure_vm, install_jbr, jar_inventory, verify_runtime,
     MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, install_python_runtime, run, sha256, write_json,
 )
 
@@ -69,6 +70,8 @@ def extract_platform(archive: Path, destination: Path, build: str, plugins: set[
                 if not entry.isdir():
                     raise ValueError("The SDK root must be a directory")
                 continue
+            if relative[0] == "jbr":
+                continue
             if relative[0] == "plugins" and len(relative) > 1 and relative[1] not in plugins:
                 continue
             member = copy(entry)
@@ -94,7 +97,7 @@ def install_file(source: Path, target: Path, *, mode=0o644, replacements=None) -
 
 
 def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path,
-          plugin_archive: Path, branding_archive: Path, python_runtime: Path) -> None:
+          plugin_archive: Path, branding_archive: Path, python_runtime: Path, jbr: Path) -> None:
     linux, python_pin, bundled_plugins = pins(inputs)
     for archive, pin in ((platform_archive, linux["platform"]), (python_archive, python_pin)):
         if sha256(archive) != pin["sha256"]:
@@ -103,6 +106,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     app.mkdir(parents=True)
     print("Extracting pinned Linux IDE and bundled plugins", flush=True)
     extract_platform(platform_archive, app, linux["platformBuild"], set(bundled_plugins))
+    install_jbr(jbr, app, linux["jbr"])
     extract_zip(python_archive, app / "plugins",
                 lambda path: path.parts[:3] != ("python-ce", "helpers", "testResources"), executable_modes=True)
     install_python_runtime(app, python_runtime)
@@ -136,8 +140,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     machine_options = root / VM_OPTIONS
     options = app.joinpath(*archive_path(launch["vmOptionsFilePath"]).parts)
     install_file(options, machine_options)
-    with machine_options.open("a", encoding="utf-8") as file:
-        file.write("\n-Dintellij.platform.load.app.info.from.resources=true\n")
+    configure_vm(machine_options)
     options.unlink()
     options.symlink_to(os.path.relpath(machine_options, options.parent))
     with (app / "bin/idea.properties").open("a", encoding="utf-8") as file:
@@ -157,8 +160,10 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     install_file(ROOT / "docs/LINUX_DISTRIBUTION.md", root / "usr/share/doc/karyoforge/distribution.md")
     manifest = {"schemaVersion": 1, "pluginId": PUBLIC_ID, "version": inputs["pluginVersion"],
                 "platformBuild": "IC-" + linux["platformBuild"], "bundledPlugins": sorted(plugins),
-                "sourceArtifacts": {"platform": linux["platform"], "python": python_pin},
+                "sourceArtifacts": {"platform": linux["platform"], "python": python_pin, "jbr": linux["jbr"]},
+                "jarSha256": jar_inventory(app, inputs["pluginVersion"]),
                 "pluginSha256": sha256(plugin_archive), "brandingSha256": sha256(branding_archive)}
+    verify_runtime(app, manifest, linux["jbr"])
     write_json(app / MARKER, manifest)
     write_json(notices / "COMPONENTS.json", manifest)
 
@@ -170,10 +175,10 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
 
 
 def build(inputs: dict, platform_archive: Path, python_archive: Path, plugin_archive: Path,
-          branding_archive: Path, python_runtime: Path, output: Path) -> None:
+          branding_archive: Path, python_runtime: Path, jbr: Path, output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="karyoforge-debian-") as scratch:
         root = Path(scratch) / "root"
-        stage(root, inputs, platform_archive, python_archive, plugin_archive, branding_archive, python_runtime)
+        stage(root, inputs, platform_archive, python_archive, plugin_archive, branding_archive, python_runtime, jbr)
         with tempfile.TemporaryDirectory(prefix=".karyoforge-package-", dir=output) as target:
             name = package_name(inputs["pluginVersion"])
             package = Path(target) / name
@@ -204,6 +209,7 @@ def check_package(archive: Path, inputs: dict) -> None:
             raise ValueError("The system JVM options must be a Debian conffile")
         app = root / "opt/karyoforge"
         manifest = read_json(app / MARKER)
+        verify_runtime(app, manifest, linux["jbr"])
         if (manifest["pluginId"] != PUBLIC_ID or manifest["version"] != inputs["pluginVersion"]
                 or manifest["platformBuild"] != "IC-" + linux["platformBuild"]
                 or set(manifest["bundledPlugins"]) != set(plugins) | {"python-ce", "karyoforge"}):
@@ -239,7 +245,7 @@ def smoke_profile(root: Path, folder: Path, role: str) -> None:
     options = folder / "verify.vmoptions"
     defaults = (root / VM_OPTIONS).read_text(encoding="utf-8")
     options.write_text(defaults + "\n"
-                       "-Xmx1200m\n-Djava.awt.headless=true\n-Dide.browser.jcef.headless.enabled=false\n"
+                       "-Djava.awt.headless=true\n-Dide.browser.jcef.headless.enabled=false\n"
                        f"-Duser.home={home}\n-Didea.config.path={folder / 'config'}\n"
                        f"-Didea.system.path={folder / 'system'}\n-Didea.log.path={folder / 'log'}\n"
                        f"-Didea.plugins.path={folder / 'plugins'}\n", encoding="utf-8")
@@ -258,6 +264,10 @@ def smoke_profile(root: Path, folder: Path, role: str) -> None:
                     PUBLIC_ID + ".usage.defaults", PUBLIC_ID + ".usage.project"}
                    | ({PUBLIC_ID + ".settings.buildImports"} if role == "development" else set()),
         "PythonCore": {"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable"},
+        "com.intellij.java": {"reference.projectsettings.compiler.javacompiler"},
+        "org.jetbrains.kotlin": {"project.kotlinCompiler"},
+        "JUnit": {"fileTemplates"},
+        "Git4Idea": {"vcs.Git"},
         "com.intellij.gradle": {"reference.settingsdialog.project.gradle"},
         "org.jetbrains.idea.maven": {"MavenSettings", "reference.settings.project.maven.importing"},
     }.items():
@@ -274,7 +284,7 @@ def smoke_profile(root: Path, folder: Path, role: str) -> None:
         forbidden.add(PUBLIC_ID + ".settings.buildImports")
     if unexpected := own_ids & forbidden:
         raise ValueError(f"Unselected workflow settings in {role}: {sorted(unexpected)}")
-    print("Debian package verified with bundled Java, PythonCore, Gradle, Maven and KaryoForge", flush=True)
+    print("Debian package verified with Java, Kotlin, JUnit, Git, PythonCore, Gradle, Maven and KaryoForge", flush=True)
 
 
 def container(image: str, inputs_path: Path, output: Path, action: str,
@@ -305,8 +315,8 @@ def main() -> None:
         if sys.platform != "linux" or platform.machine() not in {"amd64", "x86_64"}:
             raise ValueError("The Debian staging environment must be Linux amd64")
         if args.action == "container-build":
-            if len(args.archives) != 5:
-                raise ValueError("Expected five Debian staging archives")
+            if len(args.archives) != 6:
+                raise ValueError("Expected six Debian staging archives")
             build(inputs, *args.archives, args.output)
         else:
             check_package(args.output / name, inputs)
@@ -322,6 +332,7 @@ def main() -> None:
             "plugin.zip": Path(inputs["pluginArchive"]),
             "branding.jar": Path(inputs["brandingArchive"]),
             "python-ce.jar": Path(inputs["pythonRuntimeJar"]),
+            "jbr.tar.gz": artifact(linux["jbr"], WORK / "downloads"),
         }
         if sys.platform == "linux" and platform.machine() in {"amd64", "x86_64"} and shutil.which("dpkg-deb"):
             build(inputs, *archives.values(), args.output)

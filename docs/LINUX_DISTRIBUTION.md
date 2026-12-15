@@ -1,8 +1,9 @@
 # Debian package
 
 KaryoForge provides an amd64 Debian package with the pinned IntelliJ IDEA
-Community runtime, PythonCore, Gradle, Maven, and KaryoForge. The package
-includes the Java runtime and installs the application into `/opt/karyoforge`.
+Community runtime, PythonCore, Java, Kotlin, Groovy, JUnit, TestNG, Git,
+Gradle, Maven and KaryoForge. The package includes JetBrains Runtime 21
+without Chromium and installs the application into `/opt/karyoforge`.
 The desktop entry and the `karyoforge` command use the same launcher.
 
 ## Build and verify
@@ -22,8 +23,11 @@ Development builds use Debian's `~snapshot` suffix, which sorts before the
 corresponding release.
 
 The build checks the Gradle artifact versions against the distribution locks
-and checks the SHA-256 of the Linux platform and PythonCore archives. It uses
-the Gradle cache when available. Set `KARYOFORGE_LINUX_PLATFORM_ARCHIVE` to
+and checks the SHA-256 of the Linux platform, PythonCore and separate JBR
+archives. Verification compares all JAR hashes after extraction, including
+the bundled Kotlin compilers. The default Java heap ranges from 64 to 768
+MiB. The machine options file can override it for larger projects. The build
+uses the Gradle cache when available. Set `KARYOFORGE_LINUX_PLATFORM_ARCHIVE` to
 an existing copy of the pinned Linux archive to reuse it across checkouts.
 
 On Windows with Docker configured for Linux containers, the build uses a

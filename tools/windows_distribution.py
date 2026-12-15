@@ -15,6 +15,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from distribution_support import (
+    configure_vm, install_jbr, jar_inventory, verify_runtime,
     MARKER, PUBLIC_ID, artifact, checksum, extract_zip as extract, install_python_runtime, run, sha256, write_json,
 )
 
@@ -59,8 +60,9 @@ def stage(inputs: dict, lock: dict) -> Path:
     app = Path(tempfile.mkdtemp(prefix="staging-", dir=WORK))
     plugins = set(lock["bundledPlugins"])
     print("Extracting the standalone IDE and selected bundled plugins", flush=True)
-    extract(platform, app, lambda path: path.parts[0] != "plugins"
-            or len(path.parts) == 1 or path.parts[1] in plugins)
+    extract(platform, app, lambda path: path.parts[0] != "jbr" and (
+        path.parts[0] != "plugins" or len(path.parts) == 1 or path.parts[1] in plugins))
+    install_jbr(artifact(pins["jbr"], cache), app, pins["jbr"])
     product = json.loads((app / "product-info.json").read_text(encoding="utf-8"))
     if product["productCode"] != "IC" or product["buildNumber"] != lock["platformBuild"]:
         raise ValueError("Unexpected SDK identity")
@@ -97,8 +99,7 @@ def stage(inputs: dict, lock: dict) -> Path:
     product.update(name="KaryoForge", productVendor="OpenKaryon", envVarBaseName="KARYOFORGE",
                    dataDirectoryName=selector, svgIconPath="bin/karyoforge.svg")
     write_json(app / "product-info.json", product)
-    with (app / "bin/karyoforge.exe.vmoptions").open("a", encoding="utf-8", newline="\n") as output:
-        output.write("\n-Dintellij.platform.load.app.info.from.resources=true\n")
+    configure_vm(app / "bin/karyoforge.exe.vmoptions")
     profile = "OpenKaryon/KaryoForge/" + ".".join(version.split(".")[:2])
     with (app / "bin/idea.properties").open("a", encoding="utf-8", newline="\n") as output:
         output.write("\n# KaryoForge public distribution; separate from development and private profiles.\n"
@@ -115,6 +116,7 @@ def stage(inputs: dict, lock: dict) -> Path:
     shutil.copy2(tools / "nsis-3.13/COPYING", notices / "NSIS-COPYING.txt")
     marker = {"schemaVersion": 1, "pluginId": PUBLIC_ID, "version": inputs["pluginVersion"],
               "platformBuild": "IC-" + lock["platformBuild"],
+              "jarSha256": jar_inventory(app, inputs["pluginVersion"]),
               "bundledPlugins": sorted(plugins | {"python-ce", "karyoforge"}),
               "sourceArtifacts": {name: {"url": value["url"], "sha256": value["sha256"]}
                                   for name, value in pins.items()},
@@ -140,6 +142,7 @@ def stage(inputs: dict, lock: dict) -> Path:
 def validate_stage(app: Path, lock: dict) -> None:
     marker = json.loads((app / MARKER).read_text(encoding="utf-8"))
     product = json.loads((app / "product-info.json").read_text(encoding="utf-8"))
+    verify_runtime(app, marker, lock["artifacts"]["jbr"])
     if marker["pluginId"] != PUBLIC_ID or product["name"] != "KaryoForge":
         raise ValueError("Staged product identity mismatch")
     if product["buildNumber"] != lock["platformBuild"]:
@@ -210,8 +213,8 @@ def smoke_profile(app: Path, role: str) -> None:
     usage.write_text('<application><component name="' + PUBLIC_ID + '.usage" version="1" onboarding="COMPLETED">'
                      '<roles><id value="' + role + '"/></roles></component></application>', encoding="utf-8")
     arguments = [value.replace("%IDE_HOME%", str(app)) for value in launch["additionalJvmArguments"]]
-    arguments.extend(["-Xmx2g", "-Djava.awt.headless=true", "-Didea.home.path=" + str(app),
-                      "-Dintellij.platform.load.app.info.from.resources=true",
+    arguments.extend((app / launch["vmOptionsFilePath"]).read_text(encoding="utf-8").splitlines())
+    arguments.extend(["-Djava.awt.headless=true", "-Didea.home.path=" + str(app),
                       "-Dide.browser.jcef.headless.enabled=false", "-Dide.no.platform.update=true",
                       "-Didea.config.path=" + str(profile / "config"),
                       "-Didea.system.path=" + str(profile / "system"),
@@ -231,6 +234,10 @@ def smoke_profile(app: Path, role: str) -> None:
                     PUBLIC_ID + ".usage.defaults", PUBLIC_ID + ".usage.project"}
                    | ({PUBLIC_ID + ".settings.buildImports"} if role == "development" else set()),
         "PythonCore": {"com.jetbrains.python.configuration.PyIntegratedToolsModulesConfigurable"},
+        "com.intellij.java": {"reference.projectsettings.compiler.javacompiler"},
+        "org.jetbrains.kotlin": {"project.kotlinCompiler"},
+        "JUnit": {"fileTemplates"},
+        "Git4Idea": {"vcs.Git"},
         "com.intellij.gradle": {"reference.settingsdialog.project.gradle"},
         "org.jetbrains.idea.maven": {"MavenSettings", "reference.settings.project.maven.importing"},
     }
@@ -248,7 +255,7 @@ def smoke_profile(app: Path, role: str) -> None:
         forbidden.add(PUBLIC_ID + ".settings.buildImports")
     if unexpected := own_ids & forbidden:
         raise ValueError(f"Unselected workflow settings in {role}: {sorted(unexpected)}; see {profile}")
-    print(f"Standalone headless startup passed with bundled Java, PythonCore, Gradle, Maven and KaryoForge; logs: {profile}",
+    print(f"Standalone headless startup passed with Java, Kotlin, JUnit, Git, PythonCore, Gradle, Maven and KaryoForge; logs: {profile}",
           flush=True)
 
 

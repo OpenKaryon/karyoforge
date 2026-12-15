@@ -20,7 +20,9 @@ InstallDir "$LOCALAPPDATA\Programs\OpenKaryon\KaryoForge"
 BrandingText "KaryoForge"
 Icon "${STAGE}\bin\karyoforge.ico"
 UninstallIcon "${STAGE}\bin\karyoforge.ico"
-SetCompressor /SOLID zlib
+; Per-file compression keeps the compiler's data block below its 2 GiB limit
+; when the Java and Kotlin compiler toolchains are included together.
+SetCompressor zlib
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${NUMERIC_VERSION}"

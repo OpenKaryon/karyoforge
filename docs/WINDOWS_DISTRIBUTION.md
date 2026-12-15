@@ -2,7 +2,7 @@
 
 ## Build and outputs
 
-Build on Windows x64 with Python 3.10+, GNU Make and JDK 21. Set `JAVA_HOME` to
+Build on Windows x64 with Python 3.12+, GNU Make and JDK 21. Set `JAVA_HOME` to
 the JDK directory. A separate system Gradle, NSIS installation or Java runtime
 for the installed IDE is not required.
 
@@ -26,7 +26,7 @@ No command installs or launches the interactive IDE.
 Without Make, use `python tools/tasks.py package-windows` or the corresponding
 task name. `PYTHON` selects the build-tool interpreter when invoking Make.
 `make build` continues to build the plugin ZIP, independently of product packaging.
-Linux installer packaging is not implemented.
+For Debian packages see [Linux distribution](LINUX_DISTRIBUTION.md).
 
 The build reuses verified SDK/PythonCore archives from Gradle's selected user
 cache. Missing artifacts are downloaded from their pinned upstream URLs.
@@ -41,12 +41,19 @@ bundled-plugin allowlist. Gradle exports resolved local paths into ignored
 Packaging fails if the artifact pins disagree with the Gradle platform/provider
 versions, if a checksum differs or if a required runtime component is missing.
 
+The runtime is downloaded separately and verified before extraction. The staged
+manifest records every JAR, including the Kotlin compiler outside the plugin
+library directory. The default heap starts at 64 MiB with a 768 MiB maximum.
+These settings control the Java heap only. A larger project may require more
+heap or separate memory for Gradle, Maven, Python or notebook processes.
+
 ## Included runtime
 
-The distribution contains IntelliJ Community IC-252.28539.97, its bundled
-JetBrains Java Runtime, Python Community 252.28539.97, the public KaryoForge
+The distribution contains IntelliJ Community IC-252.28539.97, a pinned
+JetBrains Runtime 21 without Chromium, Python Community 252.28539.97, the public KaryoForge
 plugin, final application icons and the splash resource overlay. Selected
-platform plugins provide the Java/JSON platform baseline, Git, terminal, shell,
+platform plugins provide Java, Kotlin, Groovy, JUnit, TestNG, Maven, Gradle,
+JSON, Git, terminal, shell,
 Markdown, YAML, TOML, TextMate, EditorConfig, properties and image support.
 The precise list is in the artifact manifest.
 

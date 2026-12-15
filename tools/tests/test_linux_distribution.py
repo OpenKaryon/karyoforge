@@ -48,12 +48,14 @@ class LinuxDistributionTest(unittest.TestCase):
     def test_extraction_strips_the_sdk_root_and_keeps_only_selected_plugins(self):
         with tarfile.open(self.archive, "w:gz") as archive:
             self.add_file(archive, "idea-IC-test/bin/idea", mode=0o755)
+            self.add_file(archive, "idea-IC-test/jbr/lib/libjcef.so")
             self.add_file(archive, "idea-IC-test/plugins/gradle/lib/gradle.jar")
             self.add_file(archive, "idea-IC-test/plugins/unused/lib/unused.jar")
         LINUX.extract_platform(self.archive, self.destination, "test", {"gradle"})
         self.assertTrue((self.destination / "bin/idea").is_file())
         self.assertTrue((self.destination / "plugins/gradle/lib/gradle.jar").is_file())
         self.assertFalse((self.destination / "plugins/unused").exists())
+        self.assertFalse((self.destination / "jbr").exists())
 
     @unittest.skipUnless(hasattr(tarfile, "data_filter"), "The package builder needs the safe tar filter")
     def test_extraction_rejects_tar_traversal_and_links_outside_the_package(self):

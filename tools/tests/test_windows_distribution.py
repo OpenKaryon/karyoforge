@@ -26,6 +26,41 @@ class WindowsDistributionTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
+    def test_vm_profile_replaces_only_its_defaults_once(self):
+        options = self.root / "example.vmoptions"
+        options.write_text("-Xmx2048m\n-Xms128m\n-XX:ReservedCodeCacheSize=512m\n"
+                           "-XX:JbrShrinkingGcMaxHeapFreeRatio=40\n-Didea.paged.storage.page.size=2\n")
+        distribution_support.configure_vm(options)
+        before = options.read_bytes()
+        distribution_support.configure_vm(options)
+        self.assertEqual(before, options.read_bytes())
+        lines = options.read_text().splitlines()
+        for key, value in (("-Xmx", "768m"), ("-Xms", "64m"), ("-XX:JbrShrinkingGcMaxHeapFreeRatio=", "20"),
+                           ("-Didea.paged.storage.page.size=", "1"), ("-XX:ReservedCodeCacheSize=", "512m")):
+            self.assertEqual([key + value], [line for line in lines if line.startswith(key)])
+
+    def test_standalone_jbr_must_match_identity_and_exclude_chromium(self):
+        pin = json.loads((ROOT / "installer/windows-artifacts.json").read_text())["artifacts"]["jbr"]
+        release = self.root / "release"
+        release.write_text('OS_ARCH="x86_64"\nOS_NAME="Linux"\n')
+        with self.assertRaisesRegex(ValueError, "version"):
+            distribution_support.validate_jbr(self.root, pin)
+        release.write_text(f'OS_ARCH="x86_64"\nOS_NAME="Windows"\nJAVA_RUNTIME_VERSION="{pin["runtimeVersion"]}"\n')
+        for name in ("bin/java.exe", "lib/modules", "legal/java.base/LICENSE"):
+            path = self.root / name
+            path.parent.mkdir(parents=True)
+            path.touch()
+        distribution_support.validate_jbr(self.root, pin)
+        (self.root / "bin/libcef.dll").touch()
+        with self.assertRaisesRegex(ValueError, "Chromium"):
+            distribution_support.validate_jbr(self.root, pin)
+
+    def test_required_plugins_and_compiler_outside_lib(self):
+        lock = json.loads((ROOT / "installer/windows-artifacts.json").read_text())
+        self.assertLessEqual(distribution_support.REQUIRED_PLUGINS, set(lock["bundledPlugins"]) | {"python-ce", "karyoforge"})
+        with self.assertRaisesRegex(ValueError, "Kotlin/kotlinc/lib/kotlin-compiler.jar"):
+            distribution_support.jar_inventory(self.root, "1.0.0")
+
     def test_python_runtime_rejects_unexpected_staged_or_generated_code(self):
         target = self.root / "plugins/python-ce/lib/python-ce.jar"
         target.parent.mkdir(parents=True)
