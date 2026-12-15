@@ -17,7 +17,7 @@ import tarfile
 import tempfile
 
 from distribution_support import (
-    MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, run, sha256, write_json,
+    MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, install_python_runtime, run, sha256, write_json,
 )
 
 
@@ -94,7 +94,7 @@ def install_file(source: Path, target: Path, *, mode=0o644, replacements=None) -
 
 
 def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path,
-          plugin_archive: Path, branding_archive: Path) -> None:
+          plugin_archive: Path, branding_archive: Path, python_runtime: Path) -> None:
     linux, python_pin, bundled_plugins = pins(inputs)
     for archive, pin in ((platform_archive, linux["platform"]), (python_archive, python_pin)):
         if sha256(archive) != pin["sha256"]:
@@ -105,6 +105,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     extract_platform(platform_archive, app, linux["platformBuild"], set(bundled_plugins))
     extract_zip(python_archive, app / "plugins",
                 lambda path: path.parts[:3] != ("python-ce", "helpers", "testResources"), executable_modes=True)
+    install_python_runtime(app, python_runtime)
     extract_zip(plugin_archive, app / "plugins", lambda path: path.parts[0] == "karyoforge", executable_modes=True)
     plugins = set(bundled_plugins) | {"python-ce", "karyoforge"}
     for name in sorted(plugins):
@@ -169,10 +170,10 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
 
 
 def build(inputs: dict, platform_archive: Path, python_archive: Path, plugin_archive: Path,
-          branding_archive: Path, output: Path) -> None:
+          branding_archive: Path, python_runtime: Path, output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="karyoforge-debian-") as scratch:
         root = Path(scratch) / "root"
-        stage(root, inputs, platform_archive, python_archive, plugin_archive, branding_archive)
+        stage(root, inputs, platform_archive, python_archive, plugin_archive, branding_archive, python_runtime)
         with tempfile.TemporaryDirectory(prefix=".karyoforge-package-", dir=output) as target:
             name = package_name(inputs["pluginVersion"])
             package = Path(target) / name
@@ -304,8 +305,8 @@ def main() -> None:
         if sys.platform != "linux" or platform.machine() not in {"amd64", "x86_64"}:
             raise ValueError("The Debian staging environment must be Linux amd64")
         if args.action == "container-build":
-            if len(args.archives) != 4:
-                raise ValueError("Expected four Debian staging archives")
+            if len(args.archives) != 5:
+                raise ValueError("Expected five Debian staging archives")
             build(inputs, *args.archives, args.output)
         else:
             check_package(args.output / name, inputs)
@@ -320,6 +321,7 @@ def main() -> None:
             "python.zip": artifact(python, WORK / "downloads", inputs.get("pythonArchives", ())),
             "plugin.zip": Path(inputs["pluginArchive"]),
             "branding.jar": Path(inputs["brandingArchive"]),
+            "python-ce.jar": Path(inputs["pythonRuntimeJar"]),
         }
         if sys.platform == "linux" and platform.machine() in {"amd64", "x86_64"} and shutil.which("dpkg-deb"):
             build(inputs, *archives.values(), args.output)

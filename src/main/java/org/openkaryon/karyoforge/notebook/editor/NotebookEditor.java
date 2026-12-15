@@ -69,6 +69,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
     private final Map<String, NotebookMarkdownPreview> markdownPreviews = new LinkedHashMap<>();
     private NotebookKernelController execution;
     private org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePanel runtime;
+    private final NotebookPythonCells pythonCells;
     private final JButton runAll = new JButton("Run All");
     private final JButton stopKernel = new JButton("Stop");
     private final JButton restartKernel = new JButton("Restart kernel");
@@ -129,6 +130,10 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         shutdownKernel.addActionListener(event -> execution.shutdown("Kernel session closed. Run explicitly to open another session."));
         runtime = new org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePanel(project, file);
         Disposer.register(this, runtime);
+        pythonCells = new NotebookPythonCells(project, file, runtime, () -> {
+            if (!disposed && !dirty && notebook != null) render();
+        });
+        Disposer.register(this, pythonCells);
         var header = new JPanel(new BorderLayout());
         header.add(runtime, BorderLayout.NORTH);
         header.add(toolbar, BorderLayout.CENTER);
@@ -229,6 +234,7 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         cells.removeAll();
         updateEditingButtons();
         if (notebook == null) return;
+        pythonCells.select();
         int size = notebook.cells().size();
         pageStart = size == 0 ? 0 : Math.min(pageStart, (size - 1) / PAGE_SIZE * PAGE_SIZE);
         int end = Math.min(size, pageStart + PAGE_SIZE);
@@ -258,7 +264,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
                     case MARKDOWN -> FileTypeManager.getInstance().getFileTypeByExtension("md");
                     default -> PlainTextFileType.INSTANCE;
                 };
-                Document projection = EditorFactory.getInstance().createDocument(source);
+                Document projection = type == PythonFileType.INSTANCE && !truncated
+                        ? pythonCells.source(source) : EditorFactory.getInstance().createDocument(source);
                 UndoUtil.disableUndoFor(projection);
                 projection.putUserData(UndoManager.ORIGINAL_DOCUMENT, document);
                 boolean editable = canWrite() && cell.isEditable() && !truncated;

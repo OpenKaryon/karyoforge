@@ -26,6 +26,21 @@ class WindowsDistributionTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
+    def test_python_runtime_rejects_unexpected_staged_or_generated_code(self):
+        target = self.root / "plugins/python-ce/lib/python-ce.jar"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"unexpected archive")
+        replacement = self.root / "replacement.jar"
+        replacement.write_bytes(b"invalid")
+        with self.assertRaisesRegex(ValueError, "staged PythonCore"):
+            distribution_support.install_python_runtime(self.root, replacement)
+        with patch.object(distribution_support, "sha256", side_effect=[
+            "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c", "unknown",
+        ]):
+            with self.assertRaisesRegex(ValueError, "generated PythonCore"):
+                distribution_support.install_python_runtime(self.root, replacement)
+        self.assertEqual(target.read_bytes(), b"unexpected archive")
+
     def test_archive_traversal_is_rejected_before_extracting_any_file(self):
         source = self.root / "input.zip"
         with ZipFile(source, "w") as archive:

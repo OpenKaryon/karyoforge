@@ -1,0 +1,393 @@
+/* Scoped compatibility transform for the pinned Apache-2.0 PythonCore 252.
+ * Only KaryoForge's transient NotebookPythonSource may supply a per-file SDK.
+ * Ordinary Python files, modules and other console/debugger fragments keep upstream behavior.
+ */
+import java.io.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.zip.*;
+import org.jetbrains.org.objectweb.asm.*;
+import org.jetbrains.org.objectweb.asm.commons.GeneratorAdapter;
+import org.jetbrains.org.objectweb.asm.commons.Method;
+
+public final class PatchPythonNotebookSdk {
+    static final String SDK = "com/jetbrains/python/sdk/PythonSdkUtil.class";
+    static final String BUILTINS = "com/jetbrains/python/psi/impl/PyBuiltinCache$Companion.class";
+    static final String TYPING = "com/jetbrains/python/codeInsight/typing/PyTypingTypeProvider.class";
+    static final String SOURCE = "org.openkaryon.karyoforge.notebook.editor.NotebookPythonSource";
+    static final Map<String, String> ORIGINAL =
+            Map.of(SDK, "66e829dfcfdec01c205c2ff52735201e862da96d62cc10c750c37baf9fa5a674", BUILTINS,
+                    "538b58706a15d297e86c1d8fc042e391715032031fd659cd26b823bb0c57a24f", TYPING,
+                    "9a55c71f52fefd19dbe74246aaddf3fc034bb83091dff2ae67ef80f814bc095c");
+    static final Map<String, String> PATCHED =
+            Map.of(SDK, "e48a3a93cfdae11750af77dfc7495ff3a037535a9e8d1857cb88fb8dd10ecfb2", BUILTINS,
+                    "a79be2968c8a6a5335c0d9fd39408da39fe23b6965214b8d6d958314cbee2cd0", TYPING,
+                    "4d536773b660c3c4fac6d683fc89aee9e26afd9659a5300dd75e38cf38c03b3d");
+    static String sha(byte[] b) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b));
+    }
+    static byte[] read(ZipFile jar, ZipEntry entry) throws IOException {
+        try (InputStream stream = jar.getInputStream(entry)) {
+            return stream.readAllBytes();
+        }
+    }
+    static final Type E = Type.getObjectType("com/intellij/psi/PsiElement");
+    static final Type F = Type.getObjectType("com/intellij/psi/PsiFile");
+    static final Type KEY = Type.getObjectType("com/intellij/openapi/util/Key");
+    static final Type S = Type.getObjectType("com/intellij/openapi/projectRoots/Sdk");
+    static final Type UTIL = Type.getObjectType("com/jetbrains/python/sdk/PythonSdkUtil");
+    static final Type CONSOLE = Type.getObjectType("com/jetbrains/python/console/PydevConsoleRunner");
+    static final Type FRAGMENT = Type.getObjectType("com/jetbrains/python/psi/impl/PyExpressionCodeFragmentImpl");
+    static final Type EXPR = Type.getObjectType("com/jetbrains/python/psi/PyExpression");
+    static final Type STMT = Type.getObjectType("com/jetbrains/python/psi/PyExpressionStatement");
+    static final Method CONTEXT_FILE =
+            new Method("getKaryoForgeNotebookContextFile", "(Lcom/intellij/psi/PsiElement;)Lcom/intellij/psi/PsiFile;");
+    static final Method FACTORY = new Method("karyoforgeCreateTypeExpression",
+            "(Ljava/lang/String;Lcom/intellij/psi/PsiElement;)Lcom/jetbrains/python/psi/PyExpression;");
+    static final Method CONTAINING = new Method("getContainingFile", "()Lcom/intellij/psi/PsiFile;");
+    static final Method CONTEXT = new Method("getContext", "()Lcom/intellij/psi/PsiElement;");
+    static final Method COPY_DATA =
+            new Method("getCopyableUserData", "(Lcom/intellij/openapi/util/Key;)Ljava/lang/Object;");
+
+    // Two bounded passes avoid touching console SDK metadata at all outside notebook contexts.
+    static void emitContextFileHelper(ClassWriter writer) {
+        var g = new GeneratorAdapter(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, CONTEXT_FILE, null, null, writer);
+        Label no = g.newLabel(), scan = g.newLabel(), found = g.newLabel(), searchSdk = g.newLabel(),
+              sourceFallback = g.newLabel();
+        g.loadArg(0);
+        g.ifNull(no);
+        g.loadArg(0);
+        g.invokeInterface(E, CONTAINING);
+        int root = g.newLocal(F);
+        g.storeLocal(root);
+        int current = g.newLocal(F);
+        g.loadLocal(root);
+        g.storeLocal(current);
+        int depth = g.newLocal(Type.INT_TYPE);
+        g.push(0);
+        g.storeLocal(depth);
+        int context = g.newLocal(E), next = g.newLocal(F), source = g.newLocal(F);
+        g.mark(scan);
+        g.loadLocal(current);
+        g.ifNull(no);
+        g.loadLocal(depth);
+        g.push(32);
+        g.ifICmp(GeneratorAdapter.GE, no);
+        g.loadLocal(current);
+        g.invokeVirtual(Type.getType(Object.class), new Method("getClass", "()Ljava/lang/Class;"));
+        g.invokeVirtual(Type.getType(Class.class), new Method("getName", "()Ljava/lang/String;"));
+        g.push(SOURCE);
+        g.invokeVirtual(Type.getType(String.class), new Method("equals", "(Ljava/lang/Object;)Z"));
+        g.ifZCmp(GeneratorAdapter.NE, found);
+        g.loadLocal(current);
+        g.invokeInterface(E, CONTEXT);
+        g.storeLocal(context);
+        g.loadLocal(context);
+        g.ifNull(no);
+        g.loadLocal(context);
+        g.invokeInterface(E, CONTAINING);
+        g.storeLocal(next);
+        g.loadLocal(current);
+        g.loadLocal(next);
+        g.ifCmp(F, GeneratorAdapter.EQ, no);
+        g.loadLocal(next);
+        g.storeLocal(current);
+        g.iinc(depth, 1);
+        g.goTo(scan);
+        g.mark(found);
+        g.loadLocal(current);
+        g.storeLocal(source);
+        g.loadLocal(root);
+        g.storeLocal(current);
+        g.push(0);
+        g.storeLocal(depth);
+        g.mark(searchSdk);
+        g.loadLocal(current);
+        g.ifNull(sourceFallback);
+        g.loadLocal(depth);
+        g.push(32);
+        g.ifICmp(GeneratorAdapter.GE, sourceFallback);
+        g.loadLocal(current);
+        g.getStatic(CONSOLE, "CONSOLE_SDK", KEY);
+        g.invokeInterface(F, COPY_DATA);
+        Label noSdk = g.newLabel();
+        g.ifNull(noSdk);
+        g.loadLocal(current);
+        g.returnValue();
+        g.mark(noSdk);
+        g.loadLocal(current);
+        g.loadLocal(source);
+        g.ifCmp(F, GeneratorAdapter.EQ, sourceFallback);
+        g.loadLocal(current);
+        g.invokeInterface(E, CONTEXT);
+        g.storeLocal(context);
+        g.loadLocal(context);
+        g.ifNull(sourceFallback);
+        g.loadLocal(context);
+        g.invokeInterface(E, CONTAINING);
+        g.storeLocal(next);
+        g.loadLocal(current);
+        g.loadLocal(next);
+        g.ifCmp(F, GeneratorAdapter.EQ, sourceFallback);
+        g.loadLocal(next);
+        g.storeLocal(current);
+        g.iinc(depth, 1);
+        g.goTo(searchSdk);
+        g.mark(sourceFallback);
+        g.loadLocal(source);
+        g.returnValue();
+        g.mark(no);
+        g.visitInsn(Opcodes.ACONST_NULL);
+        g.returnValue();
+        g.endMethod();
+    }
+    // Preserve native expression creation outside notebooks. Inside notebooks, bind context,
+    // SDK and parser dialect before parsing the annotation, then let upstream assign FRAGMENT_OWNER.
+    static void emitTypeFactory(ClassWriter writer) {
+        var g = new GeneratorAdapter(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, FACTORY, null, null, writer);
+        Label original = g.newLabel(), unknown = g.newLabel(), levelReady = g.newLabel(), notExpression = g.newLabel();
+        g.loadArg(1);
+        g.invokeStatic(UTIL, CONTEXT_FILE);
+        int file = g.newLocal(F);
+        g.storeLocal(file);
+        g.loadLocal(file);
+        g.ifNull(original);
+        g.newInstance(FRAGMENT);
+        g.dup();
+        g.loadLocal(file);
+        g.invokeInterface(E, new Method("getProject", "()Lcom/intellij/openapi/project/Project;"));
+        g.push("dummy.py");
+        g.loadArg(0);
+        g.push(false);
+        g.invokeConstructor(FRAGMENT,
+                new Method("<init>",
+                        "(Lcom/intellij/openapi/project/Project;Ljava/lang/String;Ljava/lang/CharSequence;Z)V"));
+        int fragment = g.newLocal(FRAGMENT);
+        g.storeLocal(fragment);
+        g.loadLocal(fragment);
+        g.loadLocal(file);
+        g.invokeVirtual(FRAGMENT, new Method("setContext", "(Lcom/intellij/psi/PsiElement;)V"));
+        g.loadLocal(file);
+        g.invokeStatic(UTIL,
+                new Method("findPythonSdk", "(Lcom/intellij/psi/PsiElement;)Lcom/intellij/openapi/projectRoots/Sdk;"));
+        int sdk = g.newLocal(S);
+        g.storeLocal(sdk);
+        g.loadLocal(fragment);
+        g.getStatic(CONSOLE, "CONSOLE_SDK", KEY);
+        g.loadLocal(sdk);
+        g.invokeVirtual(
+                FRAGMENT, new Method("putCopyableUserData", "(Lcom/intellij/openapi/util/Key;Ljava/lang/Object;)V"));
+        Type level = Type.getObjectType("com/jetbrains/python/psi/LanguageLevel");
+        int dialect = g.newLocal(level);
+        g.loadLocal(sdk);
+        g.ifNull(unknown);
+        g.loadLocal(sdk);
+        g.invokeStatic(Type.getObjectType("com/jetbrains/python/sdk/PythonSdkType"),
+                new Method("getLanguageLevelForSdk",
+                        "(Lcom/intellij/openapi/projectRoots/Sdk;)Lcom/jetbrains/python/psi/LanguageLevel;"));
+        g.storeLocal(dialect);
+        g.goTo(levelReady);
+        g.mark(unknown);
+        g.invokeStatic(level, new Method("getDefault", "()Lcom/jetbrains/python/psi/LanguageLevel;"));
+        g.storeLocal(dialect);
+        g.mark(levelReady);
+        g.loadLocal(fragment);
+        g.invokeVirtual(FRAGMENT, new Method("getViewProvider", "()Lcom/intellij/psi/FileViewProvider;"));
+        g.invokeInterface(Type.getObjectType("com/intellij/psi/FileViewProvider"),
+                new Method("getVirtualFile", "()Lcom/intellij/openapi/vfs/VirtualFile;"));
+        g.loadLocal(dialect);
+        g.invokeStatic(Type.getObjectType("com/jetbrains/python/psi/impl/PythonLanguageLevelPusher"),
+                new Method("specifyFileLanguageLevel",
+                        "(Lcom/intellij/openapi/vfs/VirtualFile;Lcom/jetbrains/python/psi/LanguageLevel;)V"));
+        g.loadLocal(fragment);
+        g.invokeVirtual(FRAGMENT, new Method("getFirstChild", "()Lcom/intellij/psi/PsiElement;"));
+        int first = g.newLocal(E);
+        g.storeLocal(first);
+        g.loadLocal(first);
+        g.instanceOf(STMT);
+        g.ifZCmp(GeneratorAdapter.EQ, notExpression);
+        g.loadLocal(first);
+        g.checkCast(STMT);
+        g.invokeInterface(STMT, new Method("getExpression", "()Lcom/jetbrains/python/psi/PyExpression;"));
+        g.returnValue();
+        g.mark(notExpression);
+        g.visitInsn(Opcodes.ACONST_NULL);
+        g.returnValue();
+        g.mark(original);
+        g.loadArg(0);
+        g.loadArg(1);
+        g.invokeStatic(Type.getObjectType("com/jetbrains/python/psi/PyUtil"),
+                new Method("createExpressionFromFragment", FACTORY.getDescriptor()));
+        g.returnValue();
+        g.endMethod();
+    }
+    static byte[] transform(String entry, byte[] input) throws Exception {
+        String hash = sha(input);
+        if (!hash.equals(ORIGINAL.get(entry)))
+            throw new IllegalStateException("Unexpected pinned notebook SDK class: " + entry);
+        var reader = new ClassReader(input);
+        var writer = new ClassWriter(reader, ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
+        int[] changed = {0}, sites = {0};
+        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public MethodVisitor visitMethod(
+                    int access, String name, String desc, String signature, String[] exceptions) {
+                MethodVisitor delegate = super.visitMethod(access, name, desc, signature, exceptions);
+                boolean sdk = entry.equals(SDK) && name.equals("findPythonSdk")
+                        && desc.equals("(Lcom/intellij/psi/PsiElement;)Lcom/intellij/openapi/projectRoots/Sdk;");
+                boolean builtin = entry.equals(BUILTINS) && name.equals("findSdkForFile")
+                        && desc.equals("(Lcom/intellij/psi/PsiFileSystemItem;)Lcom/intellij/openapi/projectRoots/Sdk;");
+                boolean typing =
+                        entry.equals(TYPING) && name.equals("toExpression") && desc.equals(FACTORY.getDescriptor());
+                if (!sdk && !builtin && !typing)
+                    return delegate;
+                changed[0]++;
+                return new MethodVisitor(Opcodes.ASM9, delegate) {
+                    @Override
+                    public void visitCode() {
+                        super.visitCode();
+                        if (typing)
+                            return;
+                        Label original = new Label();
+                        if (sdk) {
+                            visitVarInsn(Opcodes.ALOAD, 0);
+                            visitJumpInsn(Opcodes.IFNULL, original);
+                            visitVarInsn(Opcodes.ALOAD, 0);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), CONTEXT_FILE.getName(),
+                                    CONTEXT_FILE.getDescriptor(), false);
+                            visitVarInsn(Opcodes.ASTORE, 1);
+                            visitVarInsn(Opcodes.ALOAD, 1);
+                            visitJumpInsn(Opcodes.IFNULL, original);
+                            visitVarInsn(Opcodes.ALOAD, 1);
+                            visitFieldInsn(
+                                    Opcodes.GETSTATIC, CONSOLE.getInternalName(), "CONSOLE_SDK", KEY.getDescriptor());
+                            visitMethodInsn(Opcodes.INVOKEINTERFACE, F.getInternalName(), COPY_DATA.getName(),
+                                    COPY_DATA.getDescriptor(), true);
+                            visitTypeInsn(Opcodes.CHECKCAST, S.getInternalName());
+                            visitVarInsn(Opcodes.ASTORE, 2);
+                            Label unavailable = new Label();
+                            visitVarInsn(Opcodes.ALOAD, 2);
+                            visitJumpInsn(Opcodes.IFNULL, unavailable);
+                            visitVarInsn(Opcodes.ALOAD, 2);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), "isPythonSdk",
+                                    "(Lcom/intellij/openapi/projectRoots/Sdk;)Z", false);
+                            visitJumpInsn(Opcodes.IFEQ, unavailable);
+                            visitVarInsn(Opcodes.ALOAD, 2);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), "isDisposed",
+                                    "(Lcom/intellij/openapi/projectRoots/Sdk;)Z", false);
+                            visitJumpInsn(Opcodes.IFNE, unavailable);
+                            visitVarInsn(Opcodes.ALOAD, 2);
+                            visitInsn(Opcodes.ARETURN);
+                            visitLabel(unavailable);
+                            visitInsn(Opcodes.ACONST_NULL);
+                            visitInsn(Opcodes.ARETURN);
+                        } else {
+                            visitVarInsn(Opcodes.ALOAD, 1);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), CONTEXT_FILE.getName(),
+                                    CONTEXT_FILE.getDescriptor(), false);
+                            visitJumpInsn(Opcodes.IFNULL, original);
+                            visitVarInsn(Opcodes.ALOAD, 1);
+                            visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), "findPythonSdk",
+                                    "(Lcom/intellij/psi/PsiElement;)Lcom/intellij/openapi/projectRoots/Sdk;", false);
+                            visitInsn(Opcodes.ARETURN);
+                        }
+                        visitLabel(original);
+                    }
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
+                        // Quoted annotations become nested expression fragments. Keep the cell as their context.
+                        if (typing && owner.equals("com/jetbrains/python/psi/PyUtil")
+                                && name.equals("createExpressionFromFragment")
+                                && desc.equals(FACTORY.getDescriptor())) {
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC,
+                                    "com/jetbrains/python/codeInsight/typing/PyTypingTypeProvider", FACTORY.getName(),
+                                    desc, false);
+                            sites[0]++;
+                            return;
+                        }
+                        super.visitMethodInsn(opcode, owner, name, desc, itf);
+                        if (typing && owner.equals("com/intellij/psi/impl/source/resolve/FileContextUtil")
+                                && name.equals("getContextFile") && desc.equals(CONTEXT_FILE.getDescriptor())) {
+                            Label keep = new Label(), done = new Label();
+                            visitVarInsn(Opcodes.ALOAD, 1);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, UTIL.getInternalName(), CONTEXT_FILE.getName(),
+                                    CONTEXT_FILE.getDescriptor(), false);
+                            visitInsn(Opcodes.DUP);
+                            visitJumpInsn(Opcodes.IFNULL, keep);
+                            visitInsn(Opcodes.SWAP);
+                            visitInsn(Opcodes.POP);
+                            visitJumpInsn(Opcodes.GOTO, done);
+                            visitLabel(keep);
+                            visitInsn(Opcodes.POP);
+                            visitLabel(done);
+                            sites[0]++;
+                        }
+                    }
+                };
+            }
+            @Override
+            public void visitEnd() {
+                if (entry.equals(SDK))
+                    emitContextFileHelper(writer);
+                if (entry.equals(TYPING))
+                    emitTypeFactory(writer);
+                super.visitEnd();
+            }
+        }, ClassReader.SKIP_FRAMES);
+        if (changed[0] != 1 || entry.equals(TYPING) && sites[0] != 2)
+            throw new IllegalStateException("Unexpected SDK transform sites: " + entry);
+        byte[] result = writer.toByteArray();
+        if (!sha(result).equals(PATCHED.get(entry)))
+            throw new IllegalStateException("Unexpected transform output: " + entry);
+        return result;
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 2)
+            throw new IllegalArgumentException("Usage: PatchPythonNotebookSdk <python-ce.jar> <output.jar>");
+        Path input = Path.of(args[0]), output = Path.of(args[1]);
+        if (input.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize()))
+            throw new IllegalArgumentException("Use separate output");
+        if (!sha(Files.readAllBytes(input)).equals("134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c"))
+            throw new IllegalStateException("Only the pinned original PythonCore archive is supported");
+        try (ZipFile source = new ZipFile(input.toFile())) {
+            Map<String, byte[]> replacements = new HashMap<>();
+            for (String name : ORIGINAL.keySet()) {
+                ZipEntry entry = source.getEntry(name);
+                if (entry == null)
+                    throw new IllegalStateException("Missing " + name);
+                replacements.put(name, transform(name, read(source, entry)));
+            }
+            for (ZipEntry entry : Collections.list(source.entries())) {
+                String name = entry.getName().toUpperCase(Locale.ROOT);
+                if (name.startsWith("META-INF/")
+                        && (name.endsWith(".SF") || name.endsWith(".RSA") || name.endsWith(".DSA")))
+                    throw new IllegalStateException("Refuse signed JAR");
+            }
+            try (ZipOutputStream target =
+                            new ZipOutputStream(Files.newOutputStream(output, StandardOpenOption.CREATE_NEW))) {
+                for (ZipEntry file : Collections.list(source.entries())) {
+                    ZipEntry copy = new ZipEntry(file.getName());
+                    // The DOS epoch itself triggers a zone-dependent extended timestamp in JDK 21.
+                    copy.setTimeLocal(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+                    byte[] data = file.isDirectory()                   ? new byte[0]
+                            : replacements.containsKey(file.getName()) ? replacements.get(file.getName())
+                                                                       : read(source, file);
+                    copy.setMethod(file.getMethod());
+                    if (file.getMethod() == ZipEntry.STORED) {
+                        CRC32 crc = new CRC32();
+                        crc.update(data);
+                        copy.setSize(data.length);
+                        copy.setCompressedSize(data.length);
+                        copy.setCrc(crc.getValue());
+                    }
+                    target.putNextEntry(copy);
+                    target.write(data);
+                    target.closeEntry();
+                }
+            }
+            for (var entry : replacements.entrySet()) System.out.println(entry.getKey() + " " + sha(entry.getValue()));
+        }
+    }
+}

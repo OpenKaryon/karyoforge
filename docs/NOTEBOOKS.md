@@ -227,6 +227,24 @@ identities after their parents exit. A process launched and detached entirely
 between observations may escape discovery. Remote sessions use their server's
 lifecycle and do not start a local watcher.
 
+## Python completion
+
+Each Python cell has a temporary Python syntax tree tied to the notebook.
+Editing it uses the shared JSON document. No Python file or module is added.
+**Follow module SDK** uses the local SDK of the owning module. Choosing an
+executable registered as a Python SDK uses its cached roots for imports and
+builtins. A missing or unregistered interpreter, a registered Jupyter kernel
+or a server connection does not authorize library suggestions from the local
+helper interpreter. Opening a cell does not install packages or run Python.
+
+The standalone builds and platform tests use a checked PythonCore copy.
+The transformation in `installer/compatibility/PatchPythonNotebookSdk.java`
+restricts per-cell SDK, builtin and quoted annotation handling to notebook
+source contexts. It rejects changed input and output class hashes. The plugin
+ZIP alone does not include that runtime fix. Keep the compatibility tests
+when updating the pinned platform and remove the transform once upstream
+supports the same behavior.
+
 ## Cell editing
 
 **Add Code**, **Add Markdown** and **Add Raw** append cells. Each cell offers type

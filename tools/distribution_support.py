@@ -25,6 +25,16 @@ def sha256(path: Path) -> str:
         return digest.hexdigest()
 
 
+def install_python_runtime(app: Path, runtime: Path) -> None:
+    """Replace only the pinned PythonCore library inside an extracted stage."""
+    target = app / "plugins/python-ce/lib/python-ce.jar"
+    if target.is_symlink() or sha256(target) != "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c":
+        raise ValueError("Unexpected staged PythonCore archive")
+    if sha256(runtime) != "defca1512e21cec45509252036f8d6577e55fbbe5dbfd4ac5515f9615f1ce8a0":
+        raise ValueError("Unexpected generated PythonCore archive")
+    shutil.copyfile(runtime, target)
+
+
 def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
