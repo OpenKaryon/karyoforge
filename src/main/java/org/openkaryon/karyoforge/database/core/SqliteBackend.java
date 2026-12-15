@@ -103,6 +103,12 @@ final class SqliteBackend implements JdbcBackend {
         return SqliteTableEditor.browse(connection, definition, source.writable(), limits, request);
     }
 
+    @Override public SnapshotRead snapshotRead(Connection connection, TableSnapshot snapshot) throws SQLException {
+        if (snapshot.objectVersion != SqliteTableEditor.schemaVersion(connection)) return SnapshotRead.STALE;
+        return snapshot.protection().isEmpty() && snapshot.definition().columns().stream().allMatch(column -> column.hidden() == 0)
+                ? SnapshotRead.PLAIN : SnapshotRead.MAY_HAVE_EFFECTS;
+    }
+
     @Override public int applyTableChanges(Connection connection, TableSnapshot snapshot, List<TableSnapshot.Change> changes,
                                            QueryRequest request, Runnable quarantine) throws SQLException {
         return SqliteTableEditor.apply(connection, snapshot, changes, request, quarantine);

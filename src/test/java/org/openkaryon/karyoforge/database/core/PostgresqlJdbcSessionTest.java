@@ -75,35 +75,38 @@ public final class PostgresqlJdbcSessionTest {
             var request = new QueryRequest();
             var executing = new FutureTask<>(() -> assertThrows(DatabaseProblem.class,
                     () -> query.execute(compile("SELECT 42 FROM pg_catalog.pg_sleep(24)"), Map.of(), request)));
-            Thread worker = Thread.ofPlatform().daemon().name("owned PostgreSQL acceptance query").start(executing);
-            boolean observed = false;
-            try {
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-                while (System.nanoTime() < deadline && !executing.isDone()) {
-                    var byPid = ((QueryPage) observer.execute(compile("""
-                            SELECT wait_event FROM pg_catalog.pg_stat_activity WHERE pid = :pid
-                            """), Map.of("pid", SqlValue.of(SqlValue.Type.INTEGER, Long.toString(pid), false)), new QueryRequest()));
-                    if (!byPid.rows().isEmpty() && "PgSleep".equals(byPid.rows().getFirst().cells().getFirst().value())) {
-                        observed = true;
-                        break;
-                    }
-                    run(observer, "SELECT pg_catalog.pg_stat_clear_snapshot()");
-                    Thread.sleep(80);
-                }
-            } finally {
-                request.stop();
-                worker.join(10_000);
-            }
-            assertTrue("The fixture must observe pg_sleep on this backend before Stop", observed);
-            assertFalse("The owned backend query must settle after Stop", worker.isAlive());
-            assertEquals("Database request stopped.", executing.get(1, TimeUnit.SECONDS).getMessage());
+            stopDuringSleep(observer, pid, executing, request);
             assertEquals("42", scalar(query, "SELECT 42"));
             request.stop();
             assertEquals("still connected", scalar(observer, "SELECT 'still connected'"));
         }
     }
 
-
+    private static void stopDuringSleep(JdbcSession observer, long pid, FutureTask<DatabaseProblem> executing,
+                                        QueryRequest request) throws Exception {
+        Thread worker = Thread.ofPlatform().daemon().name("owned PostgreSQL acceptance query").start(executing);
+        boolean observed = false;
+        try {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (System.nanoTime() < deadline && !executing.isDone()) {
+                var byPid = ((QueryPage) observer.execute(compile("""
+                        SELECT wait_event FROM pg_catalog.pg_stat_activity WHERE pid = :pid
+                        """), Map.of("pid", SqlValue.of(SqlValue.Type.INTEGER, Long.toString(pid), false)), new QueryRequest()));
+                if (!byPid.rows().isEmpty() && "PgSleep".equals(byPid.rows().getFirst().cells().getFirst().value())) {
+                    observed = true;
+                    break;
+                }
+                run(observer, "SELECT pg_catalog.pg_stat_clear_snapshot()");
+                Thread.sleep(80);
+            }
+        } finally {
+            request.stop();
+            worker.join(10_000);
+        }
+        assertTrue("The fixture must observe pg_sleep on this backend before Stop", observed);
+        assertFalse("The owned backend query must settle after Stop", worker.isAlive());
+        assertEquals("Database request stopped.", executing.get(1, TimeUnit.SECONDS).getMessage());
+    }
 
     @Test public void guardsKeyedRowsAgainstAConcurrentUpdateAndKeepsEarlierPendingWork() {
         try (var writer = open(true); var concurrent = open(true); var observer = open(false)) {
@@ -161,6 +164,153 @@ public final class PostgresqlJdbcSessionTest {
         }
         assertThrows(DatabaseProblem.class, () -> open(false, "127.0.0.1", trusted));
         assertThrows(DatabaseProblem.class, () -> open(false, "localhost", unrelated));
+    }
+
+    @Test public void failedSnapshotReadDoesNotPoisonEarlierPendingWork() {
+        try (var writer = open(true); var observer = open(false)) {
+            run(writer, "CREATE TABLE snapshot_marker (id integer primary key, v integer)");
+            run(writer, "INSERT INTO snapshot_marker VALUES (1, 0)");
+            run(writer, "CREATE VIEW snapshot_error AS SELECT id, 42 / (v - 7) AS answer FROM snapshot_marker");
+            writer.finishTransaction(true);
+            run(writer, "UPDATE snapshot_marker SET v=7");
+            var view = new JdbcSession.SchemaObject("snapshot_error", "view", "public");
+            assertThrows(DatabaseProblem.class, () -> writer.openTable(view, new QueryRequest()));
+            assertEquals("7", scalar(writer, "SELECT v FROM snapshot_marker"));
+            assertEquals("0", scalar(observer, "SELECT v FROM snapshot_marker"));
+            writer.finishTransaction(true);
+            assertEquals("7", scalar(observer, "SELECT v FROM snapshot_marker"));
+        }
+    }
+
+    @Test public void plainBrowseRetainsTheEditGenerationButNeverBypassesXmin() {
+        try (var writer = open(true); var other = open(true)) {
+            run(writer, "CREATE TABLE page_keyed (id int PRIMARY KEY, label text, amount numeric(38,6))");
+            run(writer, "INSERT INTO page_keyed SELECT n, 'original', 9223372036854775807.000001 FROM generate_series(1,405) n");
+            writer.finishTransaction(true);
+            var table = new JdbcSession.SchemaObject("page_keyed", "table", "public");
+            var snapshot = writer.openTable(table, new QueryRequest());
+            var page = writer.browseSnapshot(snapshot, new QueryRequest());
+            assertEquals("9223372036854775807.000001", page.rows().getFirst().cells().get(2).value());
+            assertTrue(page.hasNext());
+            assertEquals("201", writer.next(new QueryRequest()).rows().getFirst().cells().getFirst().value());
+            assertTrue(writer.stopPaging());
+            assertFalse(snapshot.retired());
+            var change = new TableSnapshot.Change(0, false, Map.of(1, SqlValue.of(SqlValue.Type.TEXT, "draft", false)));
+            run(other, "UPDATE page_keyed SET label=label WHERE id=1");
+            other.finishTransaction(true);
+            var conflict = assertThrows(DatabaseProblem.class,
+                    () -> writer.applyTableChanges(snapshot, List.of(change), new QueryRequest()));
+            assertTrue(conflict.getMessage().contains("original row changed"));
+            assertTrue(snapshot.retired());
+            var fresh = writer.openTable(table, new QueryRequest());
+            assertTrue(writer.browseSnapshot(fresh, new QueryRequest()).hasNext());
+            assertEquals(1, writer.applyTableChanges(fresh, List.of(change), new QueryRequest()));
+            assertEquals("original", scalar(other, "SELECT label FROM page_keyed WHERE id=1"));
+            writer.finishTransaction(true);
+            assertEquals("draft", scalar(other, "SELECT label FROM page_keyed WHERE id=1"));
+        }
+    }
+
+    @Test public void aWritingViewRetiresTheSnapshotAndRequiresAnExplicitTransactionDecision() {
+        try (var writer = open(true); var reader = open(false)) {
+            run(writer, "CREATE TABLE page_counter (value integer)");
+            run(writer, "INSERT INTO page_counter VALUES (0)");
+            run(writer, """
+                    CREATE FUNCTION page_touch(n integer) RETURNS integer LANGUAGE plpgsql VOLATILE AS $$
+                    BEGIN UPDATE page_counter SET value=value+1; RETURN n; END $$
+                    """);
+            run(writer, "CREATE VIEW page_effect AS SELECT page_touch(n) AS id FROM generate_series(1,405) n");
+            writer.finishTransaction(true);
+            var view = new JdbcSession.SchemaObject("page_effect", "view", "public");
+            var snapshot = writer.openTable(view, new QueryRequest());
+            assertFalse(snapshot.retired());
+            assertTrue(writer.browseSnapshot(snapshot, new QueryRequest()).hasNext());
+            assertTrue(snapshot.retired());
+            assertThrows(DatabaseProblem.class, () -> writer.browseSnapshot(snapshot, new QueryRequest()));
+            assertEquals("0", scalar(reader, "SELECT value FROM page_counter"));
+            writer.finishTransaction(false);
+            assertEquals("0", scalar(reader, "SELECT value FROM page_counter"));
+            writer.openTable(view, new QueryRequest());
+            writer.finishTransaction(true);
+            assertTrue(Integer.parseInt(scalar(reader, "SELECT value FROM page_counter")) > 0);
+            assertThrows(DatabaseProblem.class, () -> reader.openTable(view, new QueryRequest()));
+            assertEquals("1", scalar(reader, "SELECT 1"));
+        }
+    }
+
+    @Test public void rowSecurityRequiresANewSnapshotAfterBrowsing() {
+        try (var writer = open(true)) {
+            run(writer, "CREATE TABLE page_policy (id integer primary key, label text)");
+            run(writer, "INSERT INTO page_policy VALUES (1, 'original')");
+            run(writer, "ALTER TABLE page_policy ENABLE ROW LEVEL SECURITY");
+            run(writer, "ALTER TABLE page_policy FORCE ROW LEVEL SECURITY");
+            run(writer, "CREATE POLICY visible_rows ON page_policy USING (true)");
+            var table = new JdbcSession.SchemaObject("page_policy", "table", "public");
+            var snapshot = writer.openTable(table, new QueryRequest());
+            assertTrue(snapshot.protection().isEmpty());
+            writer.browseSnapshot(snapshot, new QueryRequest());
+            assertTrue(snapshot.retired());
+            var delete = new TableSnapshot.Change(0, true, Map.of());
+            assertThrows(DatabaseProblem.class, () -> writer.applyTableChanges(snapshot, List.of(delete), new QueryRequest()));
+            writer.finishTransaction(false);
+        }
+    }
+
+    @Test public void failedSecondPageRollsBackViewEffectsButNotEarlierWork() {
+        try (var writer = open(true); var reader = open(false)) {
+            run(writer, "CREATE TABLE page_gate (v integer, touches integer)");
+            run(writer, "INSERT INTO page_gate VALUES (0,0)");
+            run(writer, """
+                    CREATE FUNCTION page_check(n integer) RETURNS integer LANGUAGE plpgsql VOLATILE AS $$
+                    BEGIN
+                        UPDATE page_gate SET touches=touches+1;
+                        IF n = 401 THEN RAISE EXCEPTION 'fixture failure'; END IF;
+                        RETURN n;
+                    END $$
+                    """);
+            run(writer, "CREATE VIEW page_failure AS SELECT page_check(n) AS id FROM generate_series(1,405) n");
+            writer.finishTransaction(true);
+            run(writer, "UPDATE page_gate SET v=7");
+            var snapshot = writer.openTable(new JdbcSession.SchemaObject("page_failure", "view", "public"), new QueryRequest());
+            assertTrue(writer.browseSnapshot(snapshot, new QueryRequest()).hasNext());
+            assertThrows(DatabaseProblem.class, () -> writer.next(new QueryRequest()));
+            assertTrue(snapshot.retired());
+            assertEquals("201", scalar(writer, "SELECT touches FROM page_gate"));
+            assertEquals("7", scalar(writer, "SELECT v FROM page_gate"));
+            assertEquals("0", scalar(reader, "SELECT touches FROM page_gate"));
+            writer.finishTransaction(true);
+            assertEquals("201", scalar(reader, "SELECT touches FROM page_gate"));
+            assertEquals("7", scalar(reader, "SELECT v FROM page_gate"));
+        }
+    }
+
+    @Test public void stoppingAnEffectfulBrowseLeavesTheConnectionAndEarlierChangesUsable() throws Exception {
+        try (var writer = open(true); var observer = open(false)) {
+            long pid = Long.parseLong(scalar(writer, "SELECT pg_backend_pid()"));
+            run(writer, "CREATE TABLE page_sleep_gate (n integer)");
+            run(writer, "INSERT INTO page_sleep_gate VALUES (0)");
+            run(writer, """
+                    CREATE FUNCTION page_wait() RETURNS integer LANGUAGE plpgsql VOLATILE AS $$
+                    DECLARE count_now integer;
+                    BEGIN
+                        UPDATE page_sleep_gate SET n=n+1 RETURNING n INTO count_now;
+                        IF count_now > 1 THEN PERFORM pg_catalog.pg_sleep(24); END IF;
+                        RETURN count_now;
+                    END $$
+                    """);
+            run(writer, "CREATE VIEW page_wait_view AS SELECT page_wait() AS result");
+            writer.finishTransaction(true);
+            var view = new JdbcSession.SchemaObject("page_wait_view", "view", "public");
+            var snapshot = writer.openTable(view, new QueryRequest());
+            var request = new QueryRequest();
+            var executing = new FutureTask<>(() -> assertThrows(DatabaseProblem.class, () -> writer.browseSnapshot(snapshot, request)));
+            stopDuringSleep(observer, pid, executing, request);
+            assertTrue(snapshot.retired());
+            assertEquals("1", scalar(writer, "SELECT n FROM page_sleep_gate"));
+            assertEquals("0", scalar(observer, "SELECT n FROM page_sleep_gate"));
+            writer.finishTransaction(true);
+            assertEquals("1", scalar(observer, "SELECT n FROM page_sleep_gate"));
+        }
     }
 
     private static JdbcSession open(boolean writable) { return open(writable, "127.0.0.1", null); }

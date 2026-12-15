@@ -276,6 +276,57 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
                 item -> "Database status".equals(item.getAccessibleContext().getAccessibleName())).getText();
     }
 
+    public void testReadOnlyBrowserKeepsDraftAndOriginalRowWhenPagingAndClosing() throws Exception {
+        var driver = Path.of(System.getProperty("karyoforge.database.sqlite.driver"));
+        var database = fixture(driver, "catalog_marker", 10);
+        var sources = new DatabaseSources();
+        var id = sources.save(null, new SqliteSource("Editable", database, driver, true));
+        sources.saveLimits(id, new ResultLimits(2, 6, 8192, 128, 8, 16), DatabaseTimeouts.DEFAULT);
+        var bridge = getProject().getService(DatabaseEditorBridge.class);
+        var workspace = new DatabaseSessionPanel(getProject(), sources.profile(id), bridge, () -> {});
+        try {
+            find(workspace.actionButtons(), JButton.class, button -> "Connect".equals(button.getText())).doClick();
+            await(workspace::connected);
+            var object = new SchemaObject("samples", "table");
+            workspace.openInlineTable(object);
+            var data = find(workspace, JTable.class, grid -> "Database table data".equals(grid.getAccessibleContext().getAccessibleName()));
+            await(() -> !workspace.busy() && data.getRowCount() == 2);
+            data.setRowSelectionInterval(0, 0);
+            find(workspace, JButton.class, button -> "Delete Row".equals(button.getText())).doClick();
+            var apply = find(workspace, JButton.class, button -> "Review & Apply".equals(button.getText()));
+            assertTrue(apply.isEnabled());
+            assertEquals("Delete", data.getValueAt(0, 0));
+            var provider = new DatabaseTableEditorProvider();
+            var browser = (DatabaseTableEditor) provider.createEditor(getProject(), new DatabaseTableFile(workspace, object));
+            try {
+                browser.selectNotify();
+                await(() -> !workspace.busy() && browser.hasNext());
+                var grid = find(browser.getComponent(), JTable.class,
+                        item -> "Table editor rows".equals(item.getAccessibleContext().getAccessibleName()));
+                assertEquals("10", grid.getValueAt(0, 0));
+                find(browser.getComponent(), JButton.class, button -> "Next Page".equals(button.getText())).doClick();
+                await(() -> !workspace.busy() && grid.getRowCount() == 1);
+                assertEquals("12", grid.getValueAt(0, 0));
+                assertEquals("10", data.getValueAt(0, 1));
+                assertEquals("Delete", data.getValueAt(0, 0));
+                assertTrue(apply.isEnabled());
+            } finally {
+                browser.dispose();
+            }
+            assertTrue(apply.isEnabled());
+            assertEquals("Delete", data.getValueAt(0, 0));
+            data.setRowSelectionInterval(0, 0);
+            find(workspace, JButton.class, button -> "Discard Row Draft".equals(button.getText())).doClick();
+            assertFalse(apply.isEnabled());
+            find(workspace.actionButtons(), JButton.class, button -> "Disconnect".equals(button.getText())).doClick();
+            await(() -> !workspace.connected());
+        } finally {
+            workspace.dispose();
+            bridge.forgetCatalog(id);
+            Files.deleteIfExists(database);
+        }
+    }
+
     private static Path fixture(Path driver, String catalogMarker, int firstValue) throws Exception {
         var database = Files.createTempFile("karyoforge-editor-source-", ".sqlite");
         try (var lease = DriverLease.open(driver, "org.sqlite.JDBC");

@@ -136,6 +136,20 @@ live cursor, and another operation on that source ends the current paging.
 Use **Edit in Databases** on an eligible writable source to open a reviewed
 editable snapshot in the Databases tool window.
 
+**Browse Rows** opens a separate read-only table editor. Refreshing the same
+unfiltered table there starts a bounded query from the first row. **Next Page**
+continues that cursor. The original edit grid and pending drafts stay in
+**Table Data**. A refresh may show newer data. Review and Apply still checks
+the original keys and values, including the original PostgreSQL row version.
+A failed apply retains the draft for inspection. Stale drafts cannot be
+applied again. Discard a row draft or explicitly confirm reloading the table.
+
+A writable PostgreSQL connection can stage changes even when reading a view
+or a table with row policies. A potentially effectful read invalidates the
+original edit snapshot. Use Commit or Rollback to decide the transaction.
+A failed snapshot read rolls back to its own savepoint. Other SQL, filters
+and switching tables still require a decision about pending drafts.
+
 ## Table editing
 
 On a writable source, **Open Table** loads a bounded first page. In **Table

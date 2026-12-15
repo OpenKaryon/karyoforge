@@ -202,7 +202,7 @@ final class SqliteTableEditor {
         return SqlValue.of(type, value.value(), false);
     }
 
-    private static int schemaVersion(Connection connection) throws SQLException {
+    static int schemaVersion(Connection connection) throws SQLException {
         try (var statement = connection.createStatement(); var row = statement.executeQuery("PRAGMA main.schema_version")) {
             if (!row.next()) throw new SQLException("SQLite schema version unavailable");
             return row.getInt(1);

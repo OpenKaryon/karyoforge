@@ -123,11 +123,59 @@ public final class JdbcSession implements AutoCloseable {
         checkReady();
         request.check();
         closeCursor();
-        editableSnapshot = null;
-        TableDefinition definition = describe(object);
-        var result = requestResult("Reading table data", request, () -> backend.openTable(connection, definition, request));
+        retireSnapshot();
+        var result = requestResult("Reading table data", request, () -> {
+            beginStatement(request);
+            var definition = backend.describe(connection, object);
+            request.check();
+            return backend.openTable(connection, definition, request);
+        });
         editableSnapshot = result;
         return result;
+    }
+
+    private void retireSnapshot() {
+        if (editableSnapshot != null) editableSnapshot.retire();
+        editableSnapshot = null;
+    }
+
+    /**
+     * Open a read-only cursor from the beginning of the same table. Arbitrary SQL and filters
+     * cannot enter this path. The detached original rows remain the only targets for Apply.
+     */
+    public QueryPage browseSnapshot(TableSnapshot snapshot, QueryRequest request) {
+        checkReady();
+        request.check();
+        if (snapshot == null || snapshot != editableSnapshot || snapshot.retired()) {
+            throw new DatabaseProblem("The table snapshot is stale. Review the draft before reloading.");
+        }
+        closeCursor();
+        var definition = snapshot.definition();
+        var object = definition.object();
+        String order = definition.columns().stream().filter(column -> column.keyPosition() > 0)
+                .sorted(java.util.Comparator.comparingInt(TableDefinition.Column::keyPosition))
+                .map(column -> object.identifier(column.name())).collect(java.util.stream.Collectors.joining(", "));
+        var command = SqlText.compile(object.selectSql() + (order.isEmpty() ? "" : " ORDER BY " + order),
+                object.dialect());
+        backend.validate(command);
+        return requestResult("Browsing table rows", request, () -> {
+            beginStatement(request);
+            if (!definition.equals(backend.describe(connection, object))) {
+                retireSnapshot();
+                throw new DatabaseProblem("The table definition changed. Review the draft before reloading.");
+            }
+            var policy = backend.snapshotRead(connection, snapshot);
+            if (policy == JdbcBackend.SnapshotRead.STALE) {
+                retireSnapshot();
+                throw new DatabaseProblem("The table identity changed. Review the draft before reloading.");
+            }
+            if (source.writable() && policy != JdbcBackend.SnapshotRead.PLAIN) retireSnapshot();
+            request.check();
+            if (!(executePrepared(command, Map.of(), request) instanceof QueryPage page)) {
+                throw new DatabaseProblem("Reading the table did not return a result.");
+            }
+            return page;
+        });
     }
 
     public int applyTableChanges(TableSnapshot snapshot, List<TableSnapshot.Change> changes, QueryRequest request) {
@@ -136,7 +184,7 @@ public final class JdbcSession implements AutoCloseable {
         if (!source.writable() || snapshot == null || editableSnapshot != snapshot) {
             throw new DatabaseProblem("Reload this editable table before applying changes.");
         }
-        editableSnapshot = null;
+        retireSnapshot();
         closeCursor();
         return requestResult("Applying table changes", request, () -> backend.applyTableChanges(connection, snapshot, changes, request,
                 () -> quarantined = true));
@@ -152,29 +200,38 @@ public final class JdbcSession implements AutoCloseable {
         }
         request.check();
         closeCursor();
-        editableSnapshot = null;
+        retireSnapshot();
         return this.<SqlResult>requestResult("Executing SQL", request, () -> {
-            backend.beforeStatement(connection, request);
-            request.check();
-            cursor = new Cursor();
-            if (backend.statementSavepoints()) cursor.savepoint = connection.setSavepoint();
-            var statement = connection.prepareStatement(command.sql());
-            cursor.statement = statement;
-            request.attach(statement);
-            backend.configureStatement(statement);
-            int index = 1;
-            for (String name : command.bindingOrder()) {
-                request.check();
-                bindings.get(name).bind(statement, index++);
-            }
-            if (statement.getParameterMetaData().getParameterCount() != command.bindingOrder().size()) {
-                throw new DatabaseProblem("The driver's SQL parameter count differs from the console's bindings.");
-            }
-            if (!statement.execute()) return new SqlResult.UpdateCount(statement.getUpdateCount());
-            cursor.rows = statement.getResultSet();
-            cursor.columns = columns(cursor.rows.getMetaData());
-            return readPage(cursor, request);
+            beginStatement(request);
+            return executePrepared(command, bindings, request);
         });
+    }
+
+    private void beginStatement(QueryRequest request) throws SQLException {
+        cursor = new Cursor();
+        if (backend.statementSavepoints()) cursor.savepoint = connection.setSavepoint();
+        backend.beforeStatement(connection, request);
+        request.check();
+    }
+
+    private SqlResult executePrepared(SqlText.Command command, Map<String, SqlValue> bindings, QueryRequest request)
+            throws SQLException, IOException {
+        var statement = connection.prepareStatement(command.sql());
+        cursor.statement = statement;
+        request.attach(statement);
+        backend.configureStatement(statement);
+        int index = 1;
+        for (String name : command.bindingOrder()) {
+            request.check();
+            bindings.get(name).bind(statement, index++);
+        }
+        if (statement.getParameterMetaData().getParameterCount() != command.bindingOrder().size()) {
+            throw new DatabaseProblem("The driver's SQL parameter count differs from the console's bindings.");
+        }
+        if (!statement.execute()) return new SqlResult.UpdateCount(statement.getUpdateCount());
+        cursor.rows = statement.getResultSet();
+        cursor.columns = columns(cursor.rows.getMetaData());
+        return readPage(cursor, request);
     }
 
     public QueryPage next(QueryRequest request) {
@@ -209,6 +266,7 @@ public final class JdbcSession implements AutoCloseable {
             deadline.cancel(false);
             boolean cancelUnconfirmed = request.finish();
             if (cancelUnconfirmed) {
+                retireSnapshot();
                 quarantined = true;
                 if (!request.cancellationSettled()) pendingCancellation = request;
             }
@@ -224,7 +282,7 @@ public final class JdbcSession implements AutoCloseable {
         checkReady();
         if (!source.writable()) throw new DatabaseProblem("This data source is read-only.");
         closeCursor();
-        editableSnapshot = null;
+        retireSnapshot();
         try {
             if (commit) connection.commit();
             else connection.rollback();
@@ -305,6 +363,7 @@ public final class JdbcSession implements AutoCloseable {
             }
             cursor = null;
         } catch (SQLException failure) {
+            retireSnapshot();
             quarantined = true;
             throw new DatabaseProblem("The result cursor could not be released. Disconnect this data source.");
         }
@@ -312,7 +371,7 @@ public final class JdbcSession implements AutoCloseable {
 
     @Override public void close() {
         ready = false;
-        editableSnapshot = null;
+        retireSnapshot();
         if (pendingCancellation != null && !pendingCancellation.cancellationSettled()) {
             throw new DatabaseProblem("The cancelling driver still owns this session. Try disconnecting again after it settles.");
         }

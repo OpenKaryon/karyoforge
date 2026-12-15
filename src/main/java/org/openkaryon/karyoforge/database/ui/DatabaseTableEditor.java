@@ -11,7 +11,7 @@ import com.intellij.ui.table.JBTable;
 import org.jetbrains.annotations.NotNull;
 import org.openkaryon.karyoforge.database.core.QueryPage;
 import org.openkaryon.karyoforge.database.core.TableQuery;
-import org.openkaryon.karyoforge.database.core.TableSnapshot;
+import org.openkaryon.karyoforge.database.core.TableDefinition;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -89,11 +89,11 @@ final class DatabaseTableEditor extends UserDataHolderBase implements FileEditor
     private void openSql() { owner.openTableSql(file.object()); }
     private void editTable() { owner.editTableInDatabases(file.object()); }
 
-    void load(TableSnapshot snapshot) {
-        DatabaseSessionPanel.fillStructure(structure, snapshot.definition());
-        ddl.setText(snapshot.definition().ddl());
+    void load(TableDefinition definition, QueryPage page) {
+        DatabaseSessionPanel.fillStructure(structure, definition);
+        ddl.setText(definition.ddl());
         ddl.setCaretPosition(0);
-        showPage(snapshot.data());
+        showPage(page);
     }
 
     void showPage(QueryPage result) {

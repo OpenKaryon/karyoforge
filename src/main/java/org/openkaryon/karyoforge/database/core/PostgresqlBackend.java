@@ -270,6 +270,10 @@ final class PostgresqlBackend implements JdbcBackend {
         return PostgresqlTableEditor.browse(connection, definition, source.writable(), limits, timeouts, request);
     }
 
+    @Override public SnapshotRead snapshotRead(Connection connection, TableSnapshot snapshot) throws SQLException {
+        return PostgresqlTableEditor.snapshotRead(connection, snapshot);
+    }
+
     @Override public int applyTableChanges(Connection connection, TableSnapshot snapshot, List<TableSnapshot.Change> changes,
                                            QueryRequest request, Runnable quarantine) throws SQLException {
         return PostgresqlTableEditor.apply(connection, this, snapshot, changes, request, quarantine);

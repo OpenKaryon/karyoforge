@@ -373,6 +373,57 @@ public final class SqliteJdbcSessionTest {
         }
     }
 
+    @Test public void boundedBrowseDoesNotReplaceEditableOriginalsOrCrossSessions() throws Exception {
+        var source = fixture();
+        var writable = new SqliteSource(source.name(), source.database(), source.driver(), true);
+        var limits = new ResultLimits(2, 5, 8192, 128, 8, 16);
+        try (var writer = new JdbcSession(writable, limits); var other = new JdbcSession(source, limits)) {
+            writer.connect();
+            other.connect();
+            run(writer, "CREATE TABLE paged_edits (id INTEGER PRIMARY KEY, note TEXT)");
+            run(writer, "INSERT INTO paged_edits SELECT id, 'item' FROM " + writer.schema().stream()
+                    .filter(item -> item.name().startsWith("measure")).findFirst().orElseThrow().qualified());
+            writer.finishTransaction(true);
+            var table = new JdbcSession.SchemaObject("paged_edits", "table");
+            var snapshot = writer.openTable(table, new QueryRequest());
+            var draft = change(0, 1, "reviewed");
+            assertThrows(DatabaseProblem.class, () -> other.browseSnapshot(snapshot, new QueryRequest()));
+            var first = writer.browseSnapshot(snapshot, new QueryRequest());
+            assertEquals(2, first.rows().size());
+            assertTrue(first.hasNext());
+            assertEquals("3", writer.next(new QueryRequest()).rows().getFirst().cells().getFirst().value());
+            var last = writer.next(new QueryRequest());
+            assertFalse(last.hasNext());
+            assertEquals(5, last.totalRows());
+            assertTrue(last.notice().contains("5 rows"));
+            assertEquals("1", snapshot.data().rows().getFirst().cells().getFirst().value());
+            assertFalse(snapshot.retired());
+            var cancelled = new QueryRequest();
+            cancelled.stop();
+            assertThrows(DatabaseProblem.class, () -> writer.browseSnapshot(snapshot, cancelled));
+            assertTrue(writer.browseSnapshot(snapshot, new QueryRequest()).hasNext());
+            assertTrue(writer.stopPaging());
+            assertEquals(1, writer.applyTableChanges(snapshot, List.of(draft), new QueryRequest()));
+            assertTrue(snapshot.retired());
+            assertEquals("item", scalar(other, "SELECT note FROM paged_edits WHERE id=1"));
+            writer.finishTransaction(true);
+            assertEquals("reviewed", scalar(other, "SELECT note FROM paged_edits WHERE id=1"));
+
+            var stale = writer.openTable(table, new QueryRequest());
+            writer.finishTransaction(false);
+            assertTrue(stale.retired());
+            assertThrows(DatabaseProblem.class, () -> writer.browseSnapshot(stale, new QueryRequest()));
+            var previous = writer.openTable(table, new QueryRequest());
+            run(writer, "ALTER TABLE paged_edits ADD COLUMN extra TEXT");
+            assertTrue(previous.retired());
+            assertThrows(DatabaseProblem.class, () -> writer.applyTableChanges(previous, List.of(draft), new QueryRequest()));
+            writer.finishTransaction(false);
+            var replaced = writer.openTable(table, new QueryRequest());
+            writer.openTable(table, new QueryRequest());
+            assertThrows(DatabaseProblem.class, () -> writer.browseSnapshot(replaced, new QueryRequest()));
+        }
+    }
+
     private static TableSnapshot.Change change(int row, int column, String value) {
         return new TableSnapshot.Change(row, false, java.util.Map.of(column, SqlValue.of(SqlValue.Type.TEXT, value, false)));
     }

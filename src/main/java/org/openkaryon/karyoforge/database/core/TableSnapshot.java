@@ -5,6 +5,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 public final class TableSnapshot {
+    // A snapshot is issued once, to one session. It can never become current again.
+    private volatile boolean retired;
     private final TableDefinition definition;
     private final QueryPage data;
     private final String protection;
@@ -21,6 +23,9 @@ public final class TableSnapshot {
         this.editing = definition.columns().stream().map(column -> new EditorColumn(editorTypes.apply(column))).toList();
         this.originals = List.copyOf(originals);
     }
+
+    void retire() { retired = true; }
+    public boolean retired() { return retired; }
 
     public TableDefinition definition() { return definition; }
     public QueryPage data() { return data; }

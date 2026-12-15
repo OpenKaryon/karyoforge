@@ -25,6 +25,13 @@ public final class TableQuery {
         }
     }
 
+    public boolean unfilteredFor(TableSnapshot snapshot) {
+        if (snapshot == null || filtered != null) return false;
+        var original = snapshot.definition().object();
+        return object.dialect() == original.dialect() && object.schema().equals(original.schema())
+                && object.type().equals(original.type()) && object.name().equals(original.name());
+    }
+
     JdbcSession.SchemaObject object() { return object; }
     SqlText.Command filtered() { return filtered; }
 }

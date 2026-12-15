@@ -24,6 +24,13 @@ interface JdbcBackend {
         return ReadOnlyTable.open(connection, definition, limits(), timeouts(), request);
     }
 
+    /** Only the owning engine can certify a second, generated read of the same table. */
+    enum SnapshotRead { PLAIN, MAY_HAVE_EFFECTS, STALE }
+
+    default SnapshotRead snapshotRead(Connection connection, TableSnapshot snapshot) throws SQLException {
+        return SnapshotRead.MAY_HAVE_EFFECTS;
+    }
+
     default int applyTableChanges(Connection connection, TableSnapshot snapshot, List<TableSnapshot.Change> changes,
                                  QueryRequest request, Runnable quarantine) throws SQLException {
         throw new DatabaseProblem("This engine's table grid is read-only.");

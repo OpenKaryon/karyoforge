@@ -194,10 +194,24 @@ final class PostgresqlTableEditor {
                 .sorted(Comparator.comparingInt(TableDefinition.Column::keyPosition)).toList();
     }
 
+    static JdbcBackend.SnapshotRead snapshotRead(Connection connection, TableSnapshot snapshot) throws SQLException {
+        var relation = identify(connection, snapshot.definition().object());
+        if (relation.oid() != snapshot.objectVersion) return JdbcBackend.SnapshotRead.STALE;
+        return relation.ordinary() && relation.plain() && snapshot.protection().isEmpty()
+                ? JdbcBackend.SnapshotRead.PLAIN : JdbcBackend.SnapshotRead.MAY_HAVE_EFFECTS;
+    }
+
     private static Relation identify(Connection connection, JdbcSession.SchemaObject object) throws SQLException {
         try (var statement = connection.prepareStatement("""
                 SELECT c.oid::bigint, c.relkind = 'r' AND NOT c.relispartition AND NOT EXISTS (
                     SELECT FROM pg_catalog.pg_inherits i WHERE i.inhparent=c.oid OR i.inhrelid=c.oid
+                ), NOT c.relrowsecurity AND NOT c.relforcerowsecurity AND NOT c.relhasrules AND NOT EXISTS (
+                    SELECT FROM pg_catalog.pg_attribute a
+                    WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
+                      AND (a.attgenerated<>'' OR a.atttypid NOT IN (
+                          SELECT t.oid FROM pg_catalog.pg_type t
+                          WHERE t.typnamespace='pg_catalog'::pg_catalog.regnamespace AND t.typtype='b'
+                      ))
                 )
                 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
                 WHERE n.nspname=? AND c.relname=? AND c.relkind IN ('r','p','v','m','f')
@@ -207,10 +221,10 @@ final class PostgresqlTableEditor {
             statement.setString(2, object.name());
             try (var rows = statement.executeQuery()) {
                 if (!rows.next()) throw new DatabaseProblem("The selected PostgreSQL relation no longer exists.");
-                return new Relation(rows.getLong(1), rows.getBoolean(2));
+                return new Relation(rows.getLong(1), rows.getBoolean(2), rows.getBoolean(3));
             }
         }
     }
 
-    private record Relation(long oid, boolean ordinary) {}
+    private record Relation(long oid, boolean ordinary, boolean plain) {}
 }

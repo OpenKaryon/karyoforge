@@ -85,6 +85,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private final JButton undoRow = button("Discard Row Draft", this::undoRow);
     private final JButton applyRows = button("Review & Apply", this::applyRows);
     private final JButton reloadTable = button("Reload Table", this::reloadTable);
+    private final JButton browseRows = button("Browse Rows", this::browseRows);
     private final JButton nextTablePage = button("Next Table Page", this::nextTablePage);
     private final JButton stopTable = button("Stop Table Query", this::stop);
     private final JButton refresh = button("Refresh Schema", this::refreshSchema);
@@ -119,6 +120,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private final Set<DatabaseTableEditor> tableEditors = new LinkedHashSet<>();
     private DatabaseTableEditor tableEditorOwner;
     private TableSnapshot editableTable;
+    private boolean unfilteredSnapshot;
     private JdbcSession.SchemaObject tableObject;
     private QueryPage tablePage;
     private final TreeMap<Integer, RowDraft> drafts = new TreeMap<>();
@@ -179,7 +181,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         tableDataTab.add(controls(new JBLabel("WHERE"), where, new JBLabel("ORDER BY"), orderBy, reloadTable, nextTablePage, stopTable),
                 BorderLayout.NORTH);
         tableDataTab.add(new JBScrollPane(dataGrid), BorderLayout.CENTER);
-        tableDataTab.add(controls(editRow, deleteRow, undoRow, applyRows), BorderLayout.SOUTH);
+        tableDataTab.add(controls(editRow, deleteRow, undoRow, applyRows, browseRows), BorderLayout.SOUTH);
         details.addTab("Table Data", tableDataTab);
         details.setEnabledAt(3, false);
         var explorer = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, objectPanel, details);
@@ -480,6 +482,14 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private void openTableInEditor() {
         var object = schema.selectedObject();
         if (object == null || !canBrowseTable()) return;
+        showBrowser(object);
+    }
+
+    private void browseRows() {
+        if (tableObject != null && canBrowseTable()) showBrowser(tableObject);
+    }
+
+    private void showBrowser(JdbcSession.SchemaObject object) {
         var file = tableFiles.computeIfAbsent(object.qualified(), ignored -> new DatabaseTableFile(this, object));
         FileEditorManager.getInstance(project).openFile(file, true);
     }
@@ -511,22 +521,35 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     boolean loadTableEditor(DatabaseTableEditor editor, TableQuery query) {
-        if (!canBrowseTable() || !discardTableDraft()) return false;
+        if (!canBrowseTable()) return false;
+        var snapshot = editableTable;
+        boolean continuation = query.unfilteredFor(snapshot) && !snapshot.retired()
+                && (activeSource.dialect() == SqlText.Dialect.SQLITE || activeSource.dialect() == SqlText.Dialect.POSTGRESQL)
+                && unfilteredSnapshot;
+        if (!continuation && !discardTableDraft()) return false;
         endPaging();
         tableEditorOwner = editor;
         var request = new QueryRequest();
         editor.report("Reading table rows…");
-        submit("Reading table rows…", request, () -> session.browseTable(query, request), snapshot -> {
+        submit("Reading table rows…", request, () -> continuation
+                ? new BrowserRows(snapshot.definition(), session.browseSnapshot(snapshot, request))
+                : new BrowserRows(session.browseTable(query, request)), loaded -> {
             if (!tableEditors.contains(editor)) {
                 editor.endPaging();
                 submit("Closing the table cursor…", null, () -> session.stopPaging(), ignored -> endPaging());
                 return;
             }
-            learnDefinition(snapshot.definition());
-            editor.load(snapshot);
-            report("Table data loaded in the editor.");
+            learnDefinition(loaded.definition());
+            editor.load(loaded.definition(), loaded.page());
+            report(continuation && snapshot.retired()
+                    ? "This read may have changed data. Review the retained draft and reload before applying."
+                    : "Table data loaded in the editor.");
         });
         return true;
+    }
+
+    private record BrowserRows(TableDefinition definition, QueryPage page) {
+        BrowserRows(TableSnapshot snapshot) { this(snapshot.definition(), snapshot.data()); }
     }
 
     void nextTableEditorPage(DatabaseTableEditor editor) {
@@ -578,7 +601,10 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     private void loadTable(TableQuery query) {
         endPaging();
         var request = new QueryRequest();
-        submit("Opening table data…", request, () -> session.openTable(query, request), this::showTable);
+        submit("Opening table data…", request, () -> session.openTable(query, request), snapshot -> {
+            unfilteredSnapshot = query.unfilteredFor(snapshot);
+            showTable(snapshot);
+        });
     }
 
     private void showTable(TableSnapshot snapshot) {
@@ -649,7 +675,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     private void applyRows() {
-        if (editableTable == null || drafts.isEmpty()) return;
+        if (editableTable == null || editableTable.retired() || drafts.isEmpty() || busy) return;
         var snapshot = editableTable;
         var changes = new ArrayList<TableSnapshot.Change>();
         var preview = new StringBuilder();
@@ -675,10 +701,14 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
             changes.add(new TableSnapshot.Change(row, draft.delete(), values));
         }
         if (!new TableReviewDialog(project, preview.toString()).showAndGet()) return;
-        resetTableData();
+        if (snapshot != editableTable || snapshot.retired() || busy) return;
+        endPaging();
         var request = new QueryRequest();
         submit("Applying the table batch…", request, () -> session.applyTableChanges(snapshot, changes, request),
-                affected -> report(affected + " rows staged in the transaction. Choose Commit or Rollback."));
+                affected -> {
+                    resetTableData();
+                    report(affected + " rows staged in the transaction. Choose Commit or Rollback.");
+                });
     }
 
     private static String excerpt(String value) {
@@ -687,7 +717,7 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
     }
 
     private boolean canEditRow(int row) {
-        return row >= 0 && editableTable != null && editableTable.rowProtection(row).isEmpty();
+        return row >= 0 && editableTable != null && !editableTable.retired() && editableTable.rowProtection(row).isEmpty();
     }
 
     private boolean confirmDiscardTableDraft() {
@@ -877,6 +907,9 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
         if (cursorMayHaveClosed) {
             if (tableEditorOwner != null) tableEditorOwner.report(message);
             endPaging();
+        }
+        if (!drafts.isEmpty() && editableTable != null && editableTable.retired()) {
+            message += " Draft retained. Review it before reloading the table.";
         }
         report(message);
     }
@@ -1086,13 +1119,16 @@ final class DatabaseSessionPanel extends JPanel implements Disposable {
                         .anyMatch(index -> editableTable.columnType(index) != null));
         deleteRow.setEnabled(readyRow && (draft == null || !draft.delete()));
         undoRow.setEnabled(!busy && draft != null);
-        applyRows.setEnabled(!busy && !drafts.isEmpty());
+        boolean stale = editableTable != null && editableTable.retired();
+        applyRows.setEnabled(!busy && !stale && !drafts.isEmpty());
+        applyRows.setToolTipText(stale ? "Draft retained. Reload and review the current rows before applying." : null);
+        browseRows.setEnabled(canBrowseTable() && tableObject != null && !stale && unfilteredSnapshot);
         reloadTable.setEnabled(!busy && connected && tableObject != null);
         nextTablePage.setEnabled(reloadTable.isEnabled() && tablePage != null && tablePage.hasNext());
         where.setEnabled(reloadTable.isEnabled());
         orderBy.setEnabled(reloadTable.isEnabled());
         if (row >= 0 && editableTable != null) {
-            String reason = editableTable.rowProtection(row);
+            String reason = stale ? "This snapshot is stale. Review the draft before reloading." : editableTable.rowProtection(row);
             editRow.setToolTipText(reason.isEmpty() ? null : reason);
             deleteRow.setToolTipText(editRow.getToolTipText());
         }
