@@ -61,6 +61,19 @@ class WindowsDistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Kotlin/kotlinc/lib/kotlin-compiler.jar"):
             distribution_support.jar_inventory(self.root, "1.0.0")
 
+    def test_platform_runtime_requires_both_archive_pins(self):
+        target = self.root / "lib/app-client.jar"
+        target.parent.mkdir()
+        target.write_bytes(b"unexpected archive")
+        replacement = self.root / "replacement.jar"
+        replacement.write_bytes(b"invalid")
+        with self.assertRaisesRegex(ValueError, "staged platform"):
+            distribution_support.install_client_runtime(self.root, replacement)
+        with patch.object(distribution_support, "sha256", side_effect=[distribution_support.CLIENT_ORIGINAL, "unknown"]):
+            with self.assertRaisesRegex(ValueError, "generated platform"):
+                distribution_support.install_client_runtime(self.root, replacement)
+        self.assertEqual(target.read_bytes(), b"unexpected archive")
+
     def test_python_runtime_rejects_unexpected_staged_or_generated_code(self):
         target = self.root / "plugins/python-ce/lib/python-ce.jar"
         target.parent.mkdir(parents=True)

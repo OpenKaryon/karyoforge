@@ -238,12 +238,27 @@ or a server connection does not authorize library suggestions from the local
 helper interpreter. Opening a cell does not install packages or run Python.
 
 The standalone builds and platform tests use a checked PythonCore copy.
-The transformation in `installer/compatibility/PatchPythonRuntime.java`
+The transformation in `installer/compatibility/PatchRuntime.java`
 restricts per-cell SDK, builtin and quoted annotation handling to notebook
 source contexts. It rejects changed input and output class hashes. The plugin
 ZIP alone does not include that runtime fix. Keep the compatibility tests
 when updating the pinned platform and remove the transform once upstream
 supports the same behavior.
+
+## Plugin recommendations
+
+On the pinned platform the JSON association of an open notebook triggers a
+recommendation to install another editor, including after saving. Standalone
+packages skip this one notification for the exact NotebookFileEditor class.
+Other editors, including a JSON editor on the same file, keep their original
+recommendations. No association, notification preference or SDK is changed.
+
+The packaging transform checks the input archive, notification provider
+bytecode, callback signature and output hashes. Distribution verification
+checks the installed archive and unique class owner. The development SDK
+and plugin ZIP stay unchanged by this transform. Recheck the open, save
+and reopen sequence when changing platform versions. Remove the guard
+when upstream can recognize the active editor.
 
 ## Cell editing
 

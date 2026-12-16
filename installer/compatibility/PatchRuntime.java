@@ -1,4 +1,5 @@
-/* Scoped compatibility transforms for the pinned Apache-2.0 PythonCore 252.
+/* Scoped compatibility transforms for pinned Apache-2.0 IntelliJ and PythonCore 252.
+ * Skip redundant plugin recommendations only inside the bundled notebook editor.
  * Defer the automatic pip catalogue on request, leaving explicit refresh unchanged.
  * Only KaryoForge's transient NotebookPythonSource may supply a per-file SDK.
  * Ordinary Python files, modules and other console/debugger fragments keep upstream behavior.
@@ -12,7 +13,10 @@ import org.jetbrains.org.objectweb.asm.*;
 import org.jetbrains.org.objectweb.asm.commons.GeneratorAdapter;
 import org.jetbrains.org.objectweb.asm.commons.Method;
 
-public final class PatchPythonRuntime {
+public final class PatchRuntime {
+    static final String ADVERTISER =
+            "com/intellij/openapi/updateSettings/impl/pluginsAdvertisement/PluginAdvertiserEditorNotificationProvider.class";
+    static final String EDITOR = "org.openkaryon.karyoforge.notebook.editor.NotebookFileEditor";
     static final String RUN = "com/jetbrains/python/run/configuration/AbstractPythonConfigurationFragmentedEditor.class";
     static final String PIP = "com/jetbrains/python/packaging/pip/PipRepositoryManager.class";
     static final String SDK = "com/jetbrains/python/sdk/PythonSdkUtil.class";
@@ -396,23 +400,81 @@ public final class PatchPythonRuntime {
         return result;
     }
 
+    // The pinned callback renders a suggestion after file-level matching. A single
+    // JSON file can also have other editors, so check the actual editor argument.
+    static byte[] patchAdvertiser(byte[] bytes) throws Exception {
+        if (!sha(bytes).equals("e6d6ec81ab2d3087266758814b1a6ec72f8b558bcb72c0b5a28c96d4bf7c408e"))
+            throw new IllegalStateException("Unexpected notification provider");
+        var reader = new ClassReader(bytes);
+        var writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        int[] changed = {0};
+        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                var original = super.visitMethod(access, name, descriptor, signature, exceptions);
+                if (!name.equals("collectNotificationData$lambda$3")) return original;
+                String prefix = "Lcom/intellij/openapi/updateSettings/impl/pluginsAdvertisement/";
+                String expected = "(" + prefix + "PluginSuggestion;Lcom/intellij/openapi/project/Project;"
+                        + prefix + "PluginAdvertiserEditorNotificationProvider$AdvertiserSuggestion;"
+                        + "Lcom/intellij/openapi/fileEditor/FileEditor;)Lcom/intellij/ui/EditorNotificationPanel;";
+                if ((access & Opcodes.ACC_STATIC) == 0 || !descriptor.equals(expected))
+                    throw new IllegalStateException("Unexpected notification callback");
+                changed[0]++;
+                return new MethodVisitor(Opcodes.ASM9, original) {
+                    @Override
+                    public void visitCode() {
+                        super.visitCode();
+                        var upstream = new Label();
+                        visitVarInsn(Opcodes.ALOAD, 3);
+                        visitJumpInsn(Opcodes.IFNULL, upstream);
+                        visitLdcInsn(EDITOR);
+                        visitVarInsn(Opcodes.ALOAD, 3);
+                        visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Object", "getClass", "()Ljava/lang/Class;", false);
+                        visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Class", "getName", "()Ljava/lang/String;", false);
+                        visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/String", "equals", "(Ljava/lang/Object;)Z", false);
+                        visitJumpInsn(Opcodes.IFEQ, upstream);
+                        visitInsn(Opcodes.ACONST_NULL);
+                        visitInsn(Opcodes.ARETURN);
+                        visitLabel(upstream);
+                        visitFrame(Opcodes.F_SAME, 0, null, 0, null);
+                    }
+                };
+            }
+        }, 0);
+        if (changed[0] != 1) throw new IllegalStateException("Missing or duplicate notification callback");
+        byte[] result = writer.toByteArray();
+        if (!sha(result).equals("243540156f6891bdf228e4874586ce3accd6765f59bc001f41cc2f5789c672e9"))
+            throw new IllegalStateException("Unexpected notification transform: " + sha(result));
+        return result;
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 2)
-            throw new IllegalArgumentException("Usage: PatchPythonRuntime <python-ce.jar> <output.jar>");
+            throw new IllegalArgumentException("Usage: PatchRuntime <original.jar> <output.jar>");
         Path input = Path.of(args[0]), output = Path.of(args[1]);
-        if (input.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize()))
-            throw new IllegalArgumentException("Use separate output");
-        if (!sha(Files.readAllBytes(input)).equals("134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c"))
-            throw new IllegalStateException("Only the pinned original PythonCore archive is supported");
+        if (Files.isSymbolicLink(input) || Files.exists(output, LinkOption.NOFOLLOW_LINKS))
+            throw new IllegalArgumentException("Use an original file and a new output");
+        var digest = MessageDigest.getInstance("SHA-256");
+        try (var stream = new java.security.DigestInputStream(Files.newInputStream(input), digest)) {
+            stream.transferTo(OutputStream.nullOutputStream());
+        }
+        Set<String> entries = switch (HexFormat.of().formatHex(digest.digest())) {
+            case "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c" -> ORIGINAL.keySet();
+            case "f1791ff550fc4f42e495c1f5ab65779661d002b3c55dc4183209c207345c7bc5" -> Set.of(ADVERTISER);
+            default -> throw new IllegalStateException("Unexpected runtime archive");
+        };
         try (ZipFile source = new ZipFile(input.toFile())) {
             Map<String, byte[]> replacements = new HashMap<>();
-            for (String name : ORIGINAL.keySet()) {
+            for (String name : entries) {
                 ZipEntry entry = source.getEntry(name);
                 if (entry == null)
                     throw new IllegalStateException("Missing " + name);
-                replacements.put(name, transform(name, read(source, entry)));
+                byte[] bytes = read(source, entry);
+                replacements.put(name, name.equals(ADVERTISER) ? patchAdvertiser(bytes) : transform(name, bytes));
             }
+            Set<String> seen = new HashSet<>();
             for (ZipEntry entry : Collections.list(source.entries())) {
+                if (!seen.add(entry.getName())) throw new IllegalStateException("Duplicate archive entry");
                 String name = entry.getName().toUpperCase(Locale.ROOT);
                 if (name.startsWith("META-INF/")
                         && (name.endsWith(".SF") || name.endsWith(".RSA") || name.endsWith(".DSA")))

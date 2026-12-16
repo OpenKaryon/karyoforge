@@ -382,23 +382,29 @@ val sdkDirectory = providers.provider { developmentIde.get().platformPath.toFile
 // Build outside plugin archives and dependency caches. Tests and both standalone
 // distributions consume this same checked copy of the bundled PythonCore runtime.
 val pythonRuntimeJar = layout.buildDirectory.file("compatibility/python-ce.jar")
-val preparePythonRuntime = tasks.register<Exec>("preparePythonRuntime") {
-    val original = configurations.compileClasspath.get().filter { it.name == "python-ce.jar" }
+val clientRuntimeJar = layout.buildDirectory.file("compatibility/app-client.jar")
+fun prepareRuntime(task: String, original: FileCollection, output: Provider<RegularFile>) = tasks.register<Exec>(task) {
     val asm = sdkDirectory.map { it.resolve("lib/util-8.jar") }
-    val source = file("installer/compatibility/PatchPythonRuntime.java")
+    val source = file("installer/compatibility/PatchRuntime.java")
     val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
     inputs.files(original)
     inputs.file(asm)
     inputs.file(source)
-    outputs.file(pythonRuntimeJar)
+    outputs.file(output)
     doFirst {
-        val result = pythonRuntimeJar.get().asFile
+        val result = output.get().asFile
         result.parentFile.mkdirs()
-        check(!result.exists() || result.delete()) { "Cannot replace generated Python runtime" }
+        check(!result.exists() || result.delete()) { "Cannot replace generated runtime" }
         commandLine(launcher.get().executablePath.asFile, "--class-path", asm.get(),
             source, original.singleFile, result)
     }
 }
+
+val preparePythonRuntime = prepareRuntime("preparePythonRuntime",
+    configurations.compileClasspath.get().filter { it.name == "python-ce.jar" }, pythonRuntimeJar)
+// Only standalone packages alter the platform. Keep the development SDK intact.
+val prepareClientRuntime = prepareRuntime("prepareClientRuntime",
+    files(sdkDirectory.map { it.resolve("lib/app-client.jar") }), clientRuntimeJar)
 
 tasks.test {
     dependsOn(preparePythonRuntime)
@@ -464,7 +470,7 @@ tasks.register<JavaExec>("verifyBranding") {
 
 val distributionInputs = layout.buildDirectory.file("distribution-inputs.json")
 val distributionInputsTask = tasks.register("prepareDistributionInputs") {
-    dependsOn(tasks.named("buildPlugin"), tasks.named("verifyPluginStructure"), brandingJar, preparePythonRuntime)
+    dependsOn(tasks.named("buildPlugin"), tasks.named("verifyPluginStructure"), brandingJar, preparePythonRuntime, prepareClientRuntime)
     outputs.file(distributionInputs)
     // Record resolved inputs on every invocation; paths stay in ignored build output.
     outputs.upToDateWhen { false }
@@ -485,6 +491,7 @@ val distributionInputsTask = tasks.register("prepareDistributionInputs") {
             "platformBuild" to providers.gradleProperty("platformBuild").get(),
             "pythonPluginVersion" to pythonVersion,
             "pluginArchive" to tasks.named<Zip>("buildPlugin").get().archiveFile.get().asFile.absolutePath,
+            "clientRuntimeJar" to clientRuntimeJar.get().asFile.absolutePath,
             "pythonRuntimeJar" to pythonRuntimeJar.get().asFile.absolutePath,
             "brandingArchive" to brandingJar.get().archiveFile.get().asFile.absolutePath,
             "platformArchives" to fileTree(cache.resolve("idea/ideaIC/$platformVersion")) { include("**/*.zip") }.files.map { it.absolutePath },
@@ -512,6 +519,7 @@ tasks.register<Sync>("prepareAcceptanceLibraries") {
 val stageWindows = tasks.register<Exec>("stageWindows") {
     dependsOn(distributionInputsTask)
     inputs.file(distributionInputs)
+    inputs.file(clientRuntimeJar)
     inputs.file(pythonRuntimeJar)
     inputs.files("tools/windows_distribution.py", "tools/distribution_support.py")
     inputs.file("installer/windows-artifacts.json")

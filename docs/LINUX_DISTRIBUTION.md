@@ -50,7 +50,9 @@ The temporary test plugin checks native execution and debugging, JUnit,
 navigation, Python analysis, Markdown and icons in a fresh test profile.
 The suite also saves and reopens a mixed-content notebook and checks SQL
 profile persistence and file bindings without loading a database driver.
-It runs headlessly and cannot verify visible plugin recommendations.
+It also checks the packaged [Notebook recommendation guard](NOTEBOOKS.md#plugin-recommendations)
+against the platform callback and unrelated editors. Verify the visible
+result separately by opening, saving and reopening a notebook.
 
 The product manifest includes a source stamp embedded in the plugin and
 the digests of the resolved plugin ZIP, branding and Python runtime.

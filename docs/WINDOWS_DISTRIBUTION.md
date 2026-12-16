@@ -66,8 +66,9 @@ unnecessary long installation paths.
 
 The launcher is `bin/karyoforge.exe`. Packaging changes its icon and product
 resource strings, product metadata and application resource references. The
-platform build remains IC-252.28539.97. SDK JARs and the Gradle SDK cache remain
-unchanged. Platform self-updates are disabled for this pinned distribution.
+platform build remains IC-252.28539.97. The SDK cache remains unchanged. Only the
+standalone stage receives the checked PythonCore and app-client copies.
+Platform self-updates are disabled for this pinned distribution.
 
 Python itself is not installed by Setup. After launch, open a project, choose
 its local Python interpreter or create a virtual environment, then explicitly
@@ -137,7 +138,9 @@ Java and Kotlin execution, breakpoints, completion, navigation, JUnit selection,
 branding, Python analysis and Markdown.
 The suite also saves and reopens a mixed-content notebook and checks SQL
 profile persistence and file bindings without loading a database driver.
-It runs headlessly and cannot verify visible plugin recommendations.
+It also checks the packaged [Notebook recommendation guard](NOTEBOOKS.md#plugin-recommendations)
+against the platform callback and unrelated editors. Verify the visible
+result separately by opening, saving and reopening a notebook.
 
 The plugin and logs stay in separate
 profiles under the ignored build directory. Never install it in a regular profile.

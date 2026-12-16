@@ -16,7 +16,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from distribution_support import (
     build_identity, verify_identity, configure_vm, install_jbr, jar_inventory, verify_runtime,
-    MARKER, PUBLIC_ID, artifact, checksum, extract_zip as extract, install_python_runtime, run, sha256, write_json,
+    MARKER, PUBLIC_ID, artifact, checksum, extract_zip as extract, install_client_runtime, install_python_runtime, run, sha256, write_json,
 )
 
 
@@ -67,6 +67,7 @@ def stage(inputs: dict, lock: dict) -> Path:
     if product["productCode"] != "IC" or product["buildNumber"] != lock["platformBuild"]:
         raise ValueError("Unexpected SDK identity")
     extract(python, app / "plugins", lambda path: path.parts[:3] != ("python-ce", "helpers", "testResources"))
+    install_client_runtime(app, Path(inputs["clientRuntimeJar"]))
     install_python_runtime(app, Path(inputs["pythonRuntimeJar"]))
     extract(Path(inputs["pluginArchive"]), app / "plugins",
             lambda path: path.parts[0] == "karyoforge")

@@ -114,13 +114,13 @@ def run(app: Path, libraries: Path, work: Path) -> None:
                  f"-Didea.home.path={app}", f"-Dkaryoforge.test.jdk.home={runtime}",
                  f"-Djava.io.tmpdir={profile / 'tmp'}", "-Dplugin.path=" + ",".join(map(str, paths))])
     args.extend(f"-Didea.{key}.path={profile / key}" for key in ("config", "system", "log", "plugins"))
-    tests = ["qa.EditorWorkflowTest", "qa.ProjectDirectoryIconTest", "qa.JvmPackagedExecutionTest", "qa.JavaTestPlayIntegrationTest",
+    tests = ["qa.NotebookRecommendationTest", "qa.EditorWorkflowTest", "qa.ProjectDirectoryIconTest", "qa.JvmPackagedExecutionTest", "qa.JavaTestPlayIntegrationTest",
              "settings.ImportedPythonRunConfigurationTest", "settings.PythonHighlightingDefaultsIntegrationTest",
              "languages.markdown.MarkdownSourceFallbackIntegrationTest"]
     args.extend(["-cp", str(bootstrap) + os.pathsep + classpath, PUBLIC_ID + ".qa.PackagedLanguageMain"])
     args.extend(PUBLIC_ID + "." + test for test in tests)
     text = execute(profile, runtime / ("bin/java.exe" if WIN else "bin/java"), "native", args, env)
-    if "KARYOFORGE_ACCEPTANCE tests=27 failures=0 ignored=0 " not in text:
+    if "KARYOFORGE_ACCEPTANCE tests=31 failures=0 ignored=0 " not in text:
         raise ValueError(f"Incomplete packaged test run, see {profile}")
     print(text.strip().splitlines()[-1])
 

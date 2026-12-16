@@ -27,6 +27,19 @@ def sha256(path: Path) -> str:
         return digest.hexdigest()
 
 
+CLIENT_ORIGINAL = "f1791ff550fc4f42e495c1f5ab65779661d002b3c55dc4183209c207345c7bc5"
+CLIENT_PATCHED = "8296ebd43f05b900e4f5fc76de0c1afc9179dee436de1ff741be773d099b79a9"
+
+
+def install_client_runtime(app: Path, runtime: Path) -> None:
+    target = app / "lib/app-client.jar"
+    if target.is_symlink() or sha256(target) != CLIENT_ORIGINAL:
+        raise ValueError("Unexpected staged platform archive")
+    if runtime.is_symlink() or sha256(runtime) != CLIENT_PATCHED:
+        raise ValueError("Unexpected generated platform archive")
+    shutil.copyfile(runtime, target)
+
+
 def install_python_runtime(app: Path, runtime: Path) -> None:
     """Replace only the pinned PythonCore library inside an extracted stage."""
     target = app / "plugins/python-ce/lib/python-ce.jar"
@@ -166,6 +179,8 @@ def jar_inventory(app: Path, version: str) -> dict[str, str]:
     if missing := (required | {plugin}) - jars.keys():
         raise ValueError(f"Missing distribution libraries: {sorted(missing)}")
     expected = {
+        "lib/app-client.jar": {"com/intellij/openapi/updateSettings/impl/pluginsAdvertisement/"
+                               "PluginAdvertiserEditorNotificationProvider.class"},
         plugin: {"org/openkaryon/karyoforge/" + name + ".class" for name in (
             "notebook/editor/NotebookEditor", "database/ui/DatabasesToolWindowFactory",
             "languages/python/PythonHighlightingDefaults")},
@@ -186,6 +201,8 @@ def jar_inventory(app: Path, version: str) -> dict[str, str]:
                     if name != owners[entry] or entry in found:
                         raise ValueError(f"Ambiguous class owner: {entry} in {name}")
                     found.add(entry)
+    if hashes.get("lib/app-client.jar") != CLIENT_PATCHED:
+        raise ValueError("Unexpected installed platform archive")
     if found != owners.keys():
         raise ValueError(f"Missing distribution classes: {sorted(owners.keys() - found)}")
     return hashes
