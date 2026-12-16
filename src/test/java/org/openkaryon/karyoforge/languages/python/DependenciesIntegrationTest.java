@@ -49,6 +49,38 @@ public final class DependenciesIntegrationTest extends BasePlatformTestCase {
         }
     }
 
+    public void testSinglePackageOperationsRejectOptionsFilesAndUrls() {
+        for (String invalid : java.util.List.of("--help", "x -r requirements.txt", "a @ https://example.org",
+                "a/b", ".", "../other", "x==1 -v", "x\\ny", "a==", "")) {
+            try {
+                new PackageDialog.Change(true, invalid);
+                fail(invalid);
+            } catch (IllegalArgumentException expected) { assertNotNull(expected.getMessage()); }
+        }
+        assertEquals(java.util.List.of("install", "--no-user", "example-name==1.0+cpu"),
+                new PackageDialog.Change(true, "example-name==1.0+cpu").arguments());
+        assertEquals(java.util.List.of("uninstall", "--yes", "example_name"),
+                new PackageDialog.Change(false, "example_name").arguments());
+        assertNotNull(ActionManager.getInstance().getAction("org.openkaryon.karyoforge.python.managePackages"));
+    }
+
+    public void testPackagesEntryYieldsToNativeContent() {
+        var factory = com.intellij.ui.content.ContentFactory.getInstance();
+        var manager = factory.createContentManager(false, getProject());
+        try {
+            PythonPackagesAccess.fill(manager);
+            PythonPackagesAccess.fill(manager);
+            assertEquals(1, manager.getContentCount());
+            var nativePanel = factory.createContent(new javax.swing.JPanel(), "Native", false);
+            manager.addContent(nativePanel);
+            PythonPackagesAccess.fill(manager);
+            assertEquals(1, manager.getContentCount());
+            assertSame(nativePanel, manager.getContent(0));
+        } finally {
+            com.intellij.openapi.util.Disposer.dispose(manager);
+        }
+    }
+
     public void testMissingRequirementsFileFailsBeforeStartingAnOperation() {
         try {
             PythonDependencyOperations.requirementsArguments(Path.of(myFixture.getTempDirPath()).resolve("missing.txt"));

@@ -107,6 +107,7 @@
                   topic="com.intellij.openapi.project.ProjectManagerListener"/>
     </applicationListeners>
     <projectListeners>
+        <listener class="org.openkaryon.karyoforge.languages.python.PythonPackagesAccess" topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
         <listener class="org.openkaryon.karyoforge.usage.UsageWindowListener" topic="com.intellij.openapi.wm.ex.ToolWindowManagerListener"/>
         <listener class="org.openkaryon.karyoforge.usage.UsageWindowListener" topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
         <listener class="org.openkaryon.karyoforge.database.ui.DatabaseEditorSelectionListener"
@@ -161,6 +162,9 @@
             <action id="org.openkaryon.karyoforge.python.createEnvironment" text="Create Python Environment..."
                     description="Create a local virtual environment and assign it to a module"
                     class="org.openkaryon.karyoforge.languages.python.CreatePythonEnvironmentAction"/>
+            <action id="org.openkaryon.karyoforge.python.managePackages" text="Manage Python Packages..."
+                    description="List installed packages or change one package in the module virtual environment"
+                    class="org.openkaryon.karyoforge.languages.python.ManagePythonPackagesAction"/>
             <action id="org.openkaryon.karyoforge.python.installRequirements" text="Install Python Requirements..."
                     description="Install an explicitly chosen requirements file into the module virtual environment"
                     class="org.openkaryon.karyoforge.languages.python.InstallPythonRequirementsAction"/>

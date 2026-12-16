@@ -427,6 +427,7 @@ public final class PythonRuntimeIntegrationTest extends PythonRuntimeFixture {
                         PythonDependencyOperations.requirementsArguments(requirements), "Requirements acceptance", indicator);
                 return true;
             }), 45_000);
+            assertTrue(ManagePythonPackagesAction.current(getModule(), environment));
             var manager = environment.packages();
             assertTrue(manager.getPackages().toString(), manager.getPackages().stream().anyMatch(value -> "karyoforge-fixture".equals(value.getName().replace('_', '-'))));
             var imported = PythonEnvironmentProcess.command(executable, root, List.of("-I", "-c", "import karyoforge_fixture;print(karyoforge_fixture.VALUE)"));
@@ -435,7 +436,7 @@ public final class PythonRuntimeIntegrationTest extends PythonRuntimeFixture {
             assertEquals("42", output.getStdout().trim());
             PlatformTestUtil.waitForFuture(AppExecutorUtil.getAppExecutorService().submit(() -> {
                 PythonDependencyOperations.run(getProject(), lifetime, environment, root,
-                        List.of("uninstall", "--yes", "karyoforge-fixture"), "Package removal acceptance", indicator);
+                        new PackageDialog.Change(false, "karyoforge-fixture").arguments(), "Package removal acceptance", indicator);
                 return true;
             }), 45_000);
             assertFalse(manager.getPackages().stream().anyMatch(value -> "karyoforge-fixture".equals(value.getName().replace('_', '-'))));

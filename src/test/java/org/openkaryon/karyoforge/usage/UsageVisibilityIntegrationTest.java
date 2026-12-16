@@ -60,7 +60,7 @@ public final class UsageVisibilityIntegrationTest extends BasePlatformTestCase {
     public void testGeneralEditingHasNoUnrelatedActionsAndDirectInvocationCannotBypassTheGate() {
         var file = myFixture.configureByText("notes.txt", "ordinary text").getVirtualFile();
         var ids = List.of("study.new", "remote.open", "python.chooseInterpreter", "python.createEnvironment", "python.useProjectEnvironment",
-                "python.installRequirements", "python.installProject", "python.openConsole", "python.openTerminal");
+                "python.managePackages", "python.installRequirements", "python.installProject", "python.openConsole", "python.openTerminal");
         var runs = List.copyOf(RunManager.getInstance(getProject()).getAllSettings());
         for (String suffix : ids) {
             String id = "org.openkaryon.karyoforge." + suffix; assertFalse(id, shown(id, file));
@@ -73,7 +73,7 @@ public final class UsageVisibilityIntegrationTest extends BasePlatformTestCase {
 
     public void testPythonAndSqlFileContextRetainTheirOwnActionsWithoutEnablingModules() {
         var python = myFixture.configureByText("main.py", "print(1)").getVirtualFile();
-        for (String suffix : List.of("chooseInterpreter", "createEnvironment", "useProjectEnvironment", "installRequirements", "installProject", "openConsole", "openTerminal"))
+        for (String suffix : List.of("chooseInterpreter", "createEnvironment", "useProjectEnvironment", "managePackages", "installRequirements", "installProject", "openConsole", "openTerminal"))
             assertTrue(suffix, shown("org.openkaryon.karyoforge.python." + suffix, python));
         assertFalse(shown("org.openkaryon.karyoforge.study.new", python));
         var sql = myFixture.configureByText("query.sql", "SELECT 1").getVirtualFile();
