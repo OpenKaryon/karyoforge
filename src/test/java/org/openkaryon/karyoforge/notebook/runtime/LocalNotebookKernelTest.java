@@ -17,6 +17,29 @@ public final class LocalNotebookKernelTest extends TestCase {
         python = Path.of(executable);
     }
 
+    public void testLongWorkingDirectoryPreservesRelativeCellIO() throws Exception {
+        Path root = Files.createTempDirectory("notebook path ' {prefix} Ю-").toAbsolutePath();
+        try (var owned = new SlowRuntime(root, python)) {
+            for (int length : new int[]{258, 259, 321}) {
+                Path directory = root;
+                while (length - directory.toString().length() > 120) directory = directory.resolve("a".repeat(90));
+                directory = Files.createDirectories(directory.resolve("b".repeat(Math.max(1, length - directory.toString().length() - 1))));
+                Files.writeString(directory.resolve("input.txt"), "working folder");
+                try (var check = new NotebookDependencyCheck()) {
+                    assertTrue(check.run(python, directory, Duration.ofSeconds(30)).ready());
+                }
+                var kernel = new LocalNotebookKernel(python, directory);
+                try {
+                    kernel.start();
+                    var result = kernel.execute("from pathlib import Path\n"
+                            + "Path('output.txt').write_text(Path('input.txt').read_text())");
+                    assertEquals(result.outputs().toString(), "ok", result.status());
+                    assertEquals("working folder", Files.readString(directory.resolve("output.txt")));
+                } finally { stop(kernel); }
+            }
+        }
+    }
+
     public void testColdBridgeCanStartAfterFortySecondsAndStartupCanStillBeCancelled() throws Exception {
         try (var runtime = slowRuntime("bridge", 41)) {
             var kernel = new LocalNotebookKernel(runtime.executable(), runtime.root());

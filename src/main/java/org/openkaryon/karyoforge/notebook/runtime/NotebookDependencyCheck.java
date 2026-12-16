@@ -109,6 +109,12 @@ public final class NotebookDependencyCheck implements AutoCloseable {
         return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
+    // Windows CreateProcess rejects a working directory of 259 UTF-16 units
+    // even when the file system and the interpreter support longer paths.
+    static boolean needsShortLaunchPath(Path directory) {
+        return java.io.File.separatorChar == '\\' && directory.toAbsolutePath().toString().length() >= 259;
+    }
+
     static ProcessBuilder command(Path python, Path directory, List<String> arguments) {
         return command(python, directory, arguments, false);
     }
@@ -117,7 +123,10 @@ public final class NotebookDependencyCheck implements AutoCloseable {
         var argv = new ArrayList<String>();
         argv.add(python.toString());
         argv.addAll(arguments);
-        var builder = new ProcessBuilder(argv).directory(directory.toFile());
+        // The metadata probes use -I and inspect only the selected interpreter.
+        // The kernel itself restores the notebook directory before loading IPython.
+        var launch = needsShortLaunchPath(directory) ? Path.of(System.getProperty("java.io.tmpdir")) : directory;
+        var builder = new ProcessBuilder(argv).directory(launch.toFile());
         var environment = builder.environment();
         environment.clear();
         var allowed = new ArrayList<>(List.of("SystemRoot", "WINDIR", "TEMP", "TMP", "PATH", "PATHEXT"));

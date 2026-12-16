@@ -88,7 +88,8 @@ def main() -> int:
     from jupyter_client import KernelManager
     from jupyter_client.kernelspec import KernelSpec, KernelSpecManager
 
-    token, runtime_path, registered_name = sys.argv[1:]
+    token, runtime_path, registered_name = sys.argv[1:4]
+    long_directory = sys.argv[4] if len(sys.argv) == 5 else None
     runtime = Path(runtime_path).resolve()
     incoming: queue.Queue = queue.Queue(maxsize=32)
 
@@ -133,7 +134,15 @@ def main() -> int:
                 if directory is None:
                     raise ValueError('The selected registered local kernel is missing')
                 return KernelSpec(resource_dir=directory, **read_registered_spec(directory))
-            return KernelSpec(argv=[sys.executable, '-I', '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
+            argv = [sys.executable, '-I', '-m', 'ipykernel_launcher']
+            if long_directory:
+                # CreateProcess must start both processes in a short directory.
+                # Pass the path as data, outside Jupyter's command templating.
+                bootstrap = ("import os, runpy; "
+                             "os.chdir(os.environ.pop('KARYOFORGE_NOTEBOOK_CWD')); "
+                             "runpy.run_module('ipykernel_launcher', run_name='__main__', alter_sys=True)")
+                argv = [sys.executable, '-I', '-c', bootstrap]
+            return KernelSpec(argv=argv + ['-f', '{connection_file}'],
                               display_name='KaryoForge local Python', language='python',
                               interrupt_mode='signal', env={})
 
@@ -155,7 +164,23 @@ def main() -> int:
         environment = dict(os.environ)
         environment.update(IPYTHONDIR=str(runtime / 'ipython'), JUPYTER_CONFIG_DIR=str(runtime / 'config'),
                            JUPYTER_RUNTIME_DIR=str(runtime), PYTHONNOUSERSITE='1')
-        manager.start_kernel(cwd=os.getcwd(), env=environment, stdout=-3, stderr=-3)
+        working_directory = os.getcwd()
+        if long_directory:
+            if not os.path.isdir(long_directory):
+                raise OSError('The notebook working directory is unavailable.')
+            if registered_name:
+                # Arbitrary kernelspec commands cannot be rewritten as Python.
+                # Only use a short alias when it refers to the same directory.
+                import ctypes
+                alias = ctypes.create_unicode_buffer(259)
+                size = ctypes.windll.kernel32.GetShortPathNameW(long_directory, alias, len(alias))
+                if not 0 < size < len(alias) or not os.path.samefile(alias.value, long_directory):
+                    raise OSError('This registered kernel needs a shorter Windows path. '
+                                  'Choose the local Python kernel or shorten the notebook directory.')
+                working_directory = alias.value
+            else:
+                environment['KARYOFORGE_NOTEBOOK_CWD'] = long_directory
+        manager.start_kernel(cwd=working_directory, env=environment, stdout=-3, stderr=-3)
         client = manager.client()
         client.start_channels()
         client.wait_for_ready(timeout=120)

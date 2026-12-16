@@ -67,8 +67,16 @@ public final class LocalNotebookKernel extends NotebookKernelSession {
                 if (source == null) throw new IOException("The notebook kernel bridge resource is missing.");
                 Files.copy(source, script);
             }
-            process = NotebookDependencyCheck.command(python, directory,
-                    List.of("-I", "-u", script.toString(), token, temporary.toString(), specName), !specName.isEmpty()).start();
+            var launch = directory;
+            var arguments = new java.util.ArrayList<>(List.of("-I", "-u", script.toString(), token, temporary.toString(), specName));
+            if (NotebookDependencyCheck.needsShortLaunchPath(directory)) {
+                if (NotebookDependencyCheck.needsShortLaunchPath(temporary)) {
+                    throw new IOException("Windows needs a shorter temporary directory to launch the notebook kernel.");
+                }
+                launch = temporary;
+                arguments.add(directory.toAbsolutePath().toString());
+            }
+            process = NotebookDependencyCheck.command(python, launch, arguments, !specName.isEmpty()).start();
             writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
         }
         // Java 21 process pipes can pin carriers for the lifetime of a blocking read.

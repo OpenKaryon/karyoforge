@@ -78,6 +78,14 @@ interpreter and kernel choice reuse its namespace and execution count. A
 notebook that declares a non-Python language needs an explicitly selected named
 kernel. Saved code stays passive on open.
 
+On Windows, when the notebook folder is too long for process creation, the
+local Python kernel starts in a temporary directory and switches to the
+notebook folder before loading IPython. Relative file names in cells still
+refer to the notebook folder. A registered kernel needs a short Windows alias
+for the same folder. If none exists, choose the local Python kernel for a
+Python notebook or shorten the folder path. The temporary directory must
+also be short enough for process creation.
+
 The IDE talks to its Python helper over a private, identity-tagged JSON-lines
 protocol. The helper uses the standard Jupyter client and local kernel manager.
 Connection credentials and helper files belong to a fresh temporary session,
