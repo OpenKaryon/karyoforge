@@ -102,6 +102,29 @@ class WindowsDistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlink"):
             WINDOWS.extract(source, self.root / "output")
 
+    def test_source_stamp_and_all_build_inputs_must_match(self):
+        archive = self.root / "fixture.zip"
+        archive.write_bytes(b"fixture")
+        sha = distribution_support.sha256(archive)
+        inputs = dict(sourceSha256="a" * 64, pluginSha256=sha, brandingSha256=sha, pythonRuntimeSha256=sha)
+        marker = distribution_support.build_identity(inputs, archive, archive, archive)
+        for key in inputs:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                distribution_support.verify_identity(marker, {**inputs, key: "b" * 64})
+        marker.update(version="1", jarSha256={"lib/karyoforge-branding.jar": sha, "plugins/python-ce/lib/python-ce.jar": sha})
+        plugin = self.root / "plugins/karyoforge/lib/karyoforge-1.jar"
+        plugin.parent.mkdir(parents=True)
+        with ZipFile(plugin, "w") as jar:
+            jar.writestr("META-INF/karyoforge-source.sha256", inputs["sourceSha256"] + "\n")
+        distribution_support.verify_stamp(self.root, marker)
+        with self.assertRaisesRegex(ValueError, "source stamp"):
+            distribution_support.verify_stamp(self.root, {**marker, "sourceSha256": "b" * 64})
+        with self.assertRaisesRegex(ValueError, "archive mismatch"):
+            distribution_support.verify_stamp(self.root, {**marker, "brandingSha256": "b" * 64})
+        archive.write_bytes(b"substitution")
+        with self.assertRaisesRegex(ValueError, "pluginSha256"):
+            distribution_support.build_identity(inputs, archive, archive, archive)
+
     def test_extract_filters_test_resources_but_keeps_runtime_helpers(self):
         source = self.root / "python.zip"
         with ZipFile(source, "w") as archive:

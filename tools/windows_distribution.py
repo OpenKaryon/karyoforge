@@ -15,7 +15,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from distribution_support import (
-    configure_vm, install_jbr, jar_inventory, verify_runtime,
+    build_identity, verify_identity, configure_vm, install_jbr, jar_inventory, verify_runtime,
     MARKER, PUBLIC_ID, artifact, checksum, extract_zip as extract, install_python_runtime, run, sha256, write_json,
 )
 
@@ -120,8 +120,8 @@ def stage(inputs: dict, lock: dict) -> Path:
               "bundledPlugins": sorted(plugins | {"python-ce", "karyoforge"}),
               "sourceArtifacts": {name: {"url": value["url"], "sha256": value["sha256"]}
                                   for name, value in pins.items()},
-              "pluginSha256": sha256(Path(inputs["pluginArchive"])),
-              "brandingSha256": sha256(Path(inputs["brandingArchive"]))}
+              **build_identity(inputs, Path(inputs["pluginArchive"]), Path(inputs["brandingArchive"]),
+                               Path(inputs["pythonRuntimeJar"]))}
     write_json(app / MARKER, marker)
     write_json(notices / "COMPONENTS.json", marker)
     destination = WORK / "app"
@@ -274,6 +274,7 @@ def main() -> int:
     else:
         app = WORK / "app"
         validate_stage(app, lock)
+        verify_identity(json.loads((app / MARKER).read_text(encoding="utf-8")), inputs)
         if args.mode == "installer":
             compile_installer(app, inputs)
         elif args.mode == "zip":

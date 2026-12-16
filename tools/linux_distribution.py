@@ -17,7 +17,7 @@ import tarfile
 import tempfile
 
 from distribution_support import (
-    configure_vm, install_jbr, jar_inventory, verify_runtime,
+    build_identity, verify_identity, configure_vm, install_jbr, jar_inventory, verify_runtime,
     MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, install_python_runtime, run, sha256, write_json,
 )
 
@@ -162,7 +162,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
                 "platformBuild": "IC-" + linux["platformBuild"], "bundledPlugins": sorted(plugins),
                 "sourceArtifacts": {"platform": linux["platform"], "python": python_pin, "jbr": linux["jbr"]},
                 "jarSha256": jar_inventory(app, inputs["pluginVersion"]),
-                "pluginSha256": sha256(plugin_archive), "brandingSha256": sha256(branding_archive)}
+                **build_identity(inputs, plugin_archive, branding_archive, python_runtime)}
     verify_runtime(app, manifest, linux["jbr"])
     write_json(app / MARKER, manifest)
     write_json(notices / "COMPONENTS.json", manifest)
@@ -210,6 +210,7 @@ def check_package(archive: Path, inputs: dict) -> None:
         app = root / "opt/karyoforge"
         manifest = read_json(app / MARKER)
         verify_runtime(app, manifest, linux["jbr"])
+        verify_identity(manifest, inputs)
         if (manifest["pluginId"] != PUBLIC_ID or manifest["version"] != inputs["pluginVersion"]
                 or manifest["platformBuild"] != "IC-" + linux["platformBuild"]
                 or set(manifest["bundledPlugins"]) != set(plugins) | {"python-ce", "karyoforge"}):

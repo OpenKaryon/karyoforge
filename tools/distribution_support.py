@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
@@ -190,6 +191,32 @@ def jar_inventory(app: Path, version: str) -> dict[str, str]:
     return hashes
 
 
+def build_identity(inputs: dict, plugin: Path, branding: Path, python: Path) -> dict:
+    identity = {"sourceSha256": inputs["sourceSha256"], "pluginSha256": sha256(plugin),
+                "brandingSha256": sha256(branding), "pythonRuntimeSha256": sha256(python)}
+    verify_identity(identity, inputs)
+    return identity
+
+
+def verify_identity(marker: dict, inputs: dict) -> None:
+    for key in ("sourceSha256", "pluginSha256", "brandingSha256", "pythonRuntimeSha256"):
+        if not re.fullmatch(r"[a-f0-9]{64}", marker.get(key, "")) or marker[key] != inputs.get(key):
+            raise ValueError(f"Distribution input mismatch: {key}")
+
+
+def verify_stamp(app: Path, marker: dict) -> None:
+    verify_identity(marker, marker)
+    for name, key in (("lib/karyoforge-branding.jar", "brandingSha256"),
+                      ("plugins/python-ce/lib/python-ce.jar", "pythonRuntimeSha256")):
+        if marker["jarSha256"].get(name) != marker[key]:
+            raise ValueError(f"Staged archive mismatch: {name}")
+    plugin = f"plugins/karyoforge/lib/karyoforge-{marker['version']}.jar"
+    with ZipFile(app / plugin) as archive:
+        stamp = "META-INF/karyoforge-source.sha256"
+        if archive.namelist().count(stamp) != 1 or archive.read(stamp) != (marker["sourceSha256"] + "\n").encode("ascii"):
+            raise ValueError("Missing or stale plugin source stamp")
+
+
 def verify_runtime(app: Path, marker: dict, pin: dict) -> None:
     plugins = {file.name for file in (app / "plugins").iterdir() if file.is_dir()}
     if not REQUIRED_PLUGINS.issubset(plugins) or plugins != set(marker["bundledPlugins"]):
@@ -199,3 +226,4 @@ def verify_runtime(app: Path, marker: dict, pin: dict) -> None:
         raise ValueError("Runtime provenance mismatch")
     if marker["jarSha256"] != jar_inventory(app, marker["version"]):
         raise ValueError("Library inventory mismatch")
+    verify_stamp(app, marker)

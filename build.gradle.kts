@@ -118,7 +118,42 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     from(layout.projectDirectory.dir("licenses/xz")) { into(pluginName.map { "$it/licenses/xz" }) }
 }
 
+// Bind the distributed plugin to its product sources, including installer inputs.
+// This is a consistency check for local builds, not a signature or a Git identity.
+val productSources = fileTree(projectDir) {
+    include("src/main/**", "installer/**", "licenses/**", "gradle/**",
+        "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "LICENSE", "NOTICE",
+        "tools/*distribution*.py", "tools/*branding*.py")
+    exclude("**/__pycache__/**", "**/*.pyc", "**/*.pyo", "installer/acceptance/**")
+}
+fun digestOf(file: File): String =
+    MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+fun productDigest(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val sources = productSources.files.associateBy { it.relativeTo(projectDir).invariantSeparatorsPath }
+    for ((name, file) in sources.toSortedMap()) {
+        digest.update(name.toByteArray(Charsets.UTF_8))
+        digest.update(0.toByte())
+        digest.update(digestOf(file).toByteArray(Charsets.US_ASCII))
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+val sourceStamp = layout.buildDirectory.file("provenance/karyoforge-source.sha256")
+val writeSourceStamp = tasks.register("writeSourceStamp") {
+    inputs.files(productSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(sourceStamp)
+    doLast {
+        sourceStamp.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(productDigest() + "\n")
+        }
+    }
+}
+
 tasks.processResources {
+    from(writeSourceStamp) { into("META-INF") }
     exclude("**/__pycache__", "**/__pycache__/**", "**/*.pyc", "**/*.pyo")
     from(files("LICENSE", "NOTICE")) {
         into("META-INF")
@@ -437,8 +472,14 @@ val distributionInputsTask = tasks.register("prepareDistributionInputs") {
         val cache = gradle.gradleUserHomeDir.resolve("caches/modules-2/files-2.1")
         val platformVersion = providers.gradleProperty("platformVersion").get()
         val pythonVersion = providers.gradleProperty("pythonPluginVersion").get()
+        val source = productDigest()
+        check(sourceStamp.get().asFile.readText().trim() == source) { "Product sources changed during build" }
         val data = mapOf(
             "schemaVersion" to 1,
+            "sourceSha256" to source,
+            "pluginSha256" to digestOf(tasks.named<Zip>("buildPlugin").get().archiveFile.get().asFile),
+            "brandingSha256" to digestOf(brandingJar.get().archiveFile.get().asFile),
+            "pythonRuntimeSha256" to digestOf(pythonRuntimeJar.get().asFile),
             "pluginVersion" to project.version.toString(),
             "platformVersion" to platformVersion,
             "platformBuild" to providers.gradleProperty("platformBuild").get(),
