@@ -5,7 +5,7 @@ import com.intellij.ide.scratch.ScratchRootType;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.impl.InconsistentLineSeparatorsInspection;
 import com.intellij.openapi.roots.GeneratedSourcesFilter;
-import com.intellij.openapi.roots.ModuleRootModificationUtil;
+import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -72,13 +72,15 @@ public final class NoiseInspectionIntegrationTest extends BasePlatformTestCase {
 
     public void testGeneratedRootUsesNativeClassification() {
         var file = myFixture.addFileToProject("generated/generated.py", "import os\n");
-        ModuleRootModificationUtil.updateModel(getModule(), model -> {
-            model.getContentEntries()[0].addSourceFolder(file.getVirtualFile().getParent().getUrl(),
-                    JavaSourceRootType.SOURCE, new JavaSourceRootProperties("", true));
-        });
-        assertTrue(GeneratedSourcesFilter.isGeneratedSourceByAnyFilter(file.getVirtualFile(), getProject()));
-        assertTrue(new PyUnusedImportsInspection().isSuppressedFor(file.findElementAt(1)));
-        assertFalse(new PyUnresolvedReferencesInspection().isSuppressedFor(file.findElementAt(1)));
+        var root = file.getVirtualFile().getParent();
+        PsiTestUtil.addSourceRoot(getModule(), root, JavaSourceRootType.SOURCE, new JavaSourceRootProperties("", true));
+        try {
+            assertTrue(GeneratedSourcesFilter.isGeneratedSourceByAnyFilter(file.getVirtualFile(), getProject()));
+            assertTrue(new PyUnusedImportsInspection().isSuppressedFor(file.findElementAt(1)));
+            assertFalse(new PyUnresolvedReferencesInspection().isSuppressedFor(file.findElementAt(1)));
+        } finally {
+            PsiTestUtil.removeSourceRoot(getModule(), root);
+        }
     }
 
     public void testUnknownTextFilesSuppressFormattingCheckOnly() {

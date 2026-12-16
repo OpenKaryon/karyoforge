@@ -43,7 +43,16 @@ public final class ImportedPythonProjectTest extends BasePlatformTestCase {
     @Override protected TempDirTestFixture createTempDirTestFixture() { return new TempDirTestFixtureImpl(); }
 
     public void testImportedSharedRunKeepsItsPathAndOptionsAcrossNativeSave() throws Exception {
-        var root = createProjectRoot();
+        var content = myFixture.getTempDirFixture().findOrCreateDir("shared project");
+        PsiTestUtil.addContentRoot(getModule(), content);
+        try {
+            checkSharedRun(Path.of(content.getPath()));
+        } finally {
+            PsiTestUtil.removeContentEntry(getModule(), content);
+        }
+    }
+
+    private void checkSharedRun(Path root) throws Exception {
         var adjacent = projectFiles(root);
         Path run = write(root, ".run/Shared analysis.run.xml", CONFIG);
         var manager = RunManagerImpl.getInstanceImpl(getProject());
@@ -90,12 +99,6 @@ public final class ImportedPythonProjectTest extends BasePlatformTestCase {
         var save = AppExecutorUtil.getAppExecutorService().submit(() -> BuildersKt.<Unit>runBlocking(
                 EmptyCoroutineContext.INSTANCE, (scope, continuation) -> manager.save(continuation)));
         PlatformTestUtil.waitForFuture(save, 30_000);
-    }
-
-    private Path createProjectRoot() throws Exception {
-        var content = myFixture.getTempDirFixture().findOrCreateDir("shared project");
-        PsiTestUtil.addContentRoot(getModule(), content);
-        return Path.of(content.getPath());
     }
 
     private static RunnerAndConfigurationSettings deserialize(RunManagerImpl manager, Path file) throws Exception {
