@@ -134,10 +134,22 @@ python tools/packaged_acceptance.py --app build/windows/app
 
 This compiles a test-only plugin outside the product. It checks class ownership,
 Java and Kotlin execution, breakpoints, completion, navigation, JUnit selection,
-branding, Python analysis and Markdown. The plugin and logs stay in separate
+branding, Python analysis and Markdown.
+The suite also saves and reopens a mixed-content notebook and checks SQL
+profile persistence and file bindings without loading a database driver.
+It runs headlessly and cannot verify visible plugin recommendations.
+
+The plugin and logs stay in separate
 profiles under the ignored build directory. Never install it in a regular profile.
 Use only trusted build outputs. External project imports and installer registration
 require separate tests.
+
+The product manifest includes a source stamp embedded in the plugin and
+the digests of the resolved plugin ZIP, branding and Python runtime.
+Gradle computes the stamp over relative paths and file content for product
+sources and selected build inputs. The packaging tools reject a mismatched
+stamp or input archive. Treat these hashes as consistency checks and verify
+the build origin separately.
 
 See [developer commands](DEVELOPMENT.md), [branding](BRANDING.md) and
 [executed validation](VALIDATION.md).

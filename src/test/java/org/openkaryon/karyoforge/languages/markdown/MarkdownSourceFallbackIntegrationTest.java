@@ -45,20 +45,17 @@ public final class MarkdownSourceFallbackIntegrationTest extends BasePlatformTes
             for (var layout : new TextEditorWithPreview.Layout[]{TextEditorWithPreview.Layout.SHOW_PREVIEW,
                     TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW, TextEditorWithPreview.Layout.SHOW_EDITOR}) {
                 settings.setSplitLayout(layout);
+                // Unit-test editor substitution can bypass the real provider. Check it once per
+                // layout and let the fixture own its lifetime while editor customizers attach.
+                var providers = FileEditorProviderManager.getInstance().getProviderList(getProject(), file);
+                assertFalse(providers.stream().anyMatch(p -> p instanceof MarkdownSplitEditorProvider));
+                assertEquals(1, providers.size());
+                var fallback = assertInstanceOf(providers.getFirst(), MarkdownSourceFallback.class);
+                var source = fallback.createEditor(getProject(), file);
+                com.intellij.openapi.util.Disposer.register(getTestRootDisposable(), () -> fallback.disposeEditor(source));
+                assertInstanceOf(source, TextEditor.class);
+                assertTrue(((TextEditor) source).getEditor().getDocument().getText().contains("Original text."));
                 for (int i = 0; i < 2; i++) {
-                    // This verifies the actual provider decision independently of unit-test editor substitution.
-                    var providers = FileEditorProviderManager.getInstance().getProviderList(getProject(), file);
-                    assertFalse(providers.stream().anyMatch(p -> p instanceof MarkdownSplitEditorProvider));
-                    assertEquals(1, providers.size());
-                    var fallback = assertInstanceOf(providers.getFirst(), MarkdownSourceFallback.class);
-                    var source = fallback.createEditor(getProject(), file);
-                    try {
-                        assertInstanceOf(source, TextEditor.class);
-                        assertTrue(((TextEditor) source).getEditor().getDocument().getText().contains("Original text."));
-                    } finally {
-                        com.intellij.openapi.application.impl.NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
-                        fallback.disposeEditor(source);
-                    }
                     var editors = manager.openFile(file, true);
                     assertTrue(editors.length > 0);
                     assertInstanceOf(editors[0], TextEditor.class);

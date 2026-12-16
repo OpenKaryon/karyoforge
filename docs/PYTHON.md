@@ -121,6 +121,14 @@ package list, package search, installation, upgrade and removal controls. Check
 the interpreter selected in that window before making changes. These controls
 belong to PythonCore and retain its repository and error handling UI.
 
+**Tools > KaryoForge > Manage Python Packages...** lists installed distributions
+in the selected module's local virtual environment without requesting the full
+catalogue. Review the interpreter, enter a distribution name or an exact version
+pin, or select an installed package for removal. Review Changes asks for
+confirmation before starting pip. Installation can download and run build
+code. Cancellation may leave partial changes. A visible, empty Python Packages
+window offers setup and package actions until native content arrives.
+
 **Tools > KaryoForge > Install Python Requirements...** installs a chosen
 requirements file into the selected module's local virtual environment. The
 confirmation identifies both full paths. The adapter refuses base Python and

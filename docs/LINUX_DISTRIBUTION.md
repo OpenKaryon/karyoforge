@@ -48,6 +48,16 @@ local installation or the equivalent directory under an extracted package.
 Keep the extracted directory structure so the system options symlink resolves.
 The temporary test plugin checks native execution and debugging, JUnit,
 navigation, Python analysis, Markdown and icons in a fresh test profile.
+The suite also saves and reopens a mixed-content notebook and checks SQL
+profile persistence and file bindings without loading a database driver.
+It runs headlessly and cannot verify visible plugin recommendations.
+
+The product manifest includes a source stamp embedded in the plugin and
+the digests of the resolved plugin ZIP, branding and Python runtime.
+Gradle computes the stamp over relative paths and file content for product
+sources and selected build inputs. The packaging tools reject a mismatched
+stamp or input archive. Treat these hashes as consistency checks and verify
+the build origin separately.
 
 ## Install and launch
 
