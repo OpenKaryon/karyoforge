@@ -27,8 +27,22 @@ def sha256(path: Path) -> str:
         return digest.hexdigest()
 
 
+GIT_JAR = "plugins/vcs-git/lib/vcs-git.jar"
+GIT_ORIGINAL = "6857a41b5c13f49bcf60e416c07be59852faee41dc9898327240c1f01646ad78"
+GIT_PATCHED = "17f2fe31795d4ea2f0834002bff0f292f1c337bec5ee26e4e0b4971d371f2701"
+
+
+def install_git_runtime(app: Path, runtime: Path) -> None:
+    target = app / GIT_JAR
+    if target.is_symlink() or sha256(target) != GIT_ORIGINAL:
+        raise ValueError("Unexpected staged Git archive")
+    if runtime.is_symlink() or sha256(runtime) != GIT_PATCHED:
+        raise ValueError("Unexpected generated Git archive")
+    shutil.copyfile(runtime, target)
+
+
 CLIENT_ORIGINAL = "f1791ff550fc4f42e495c1f5ab65779661d002b3c55dc4183209c207345c7bc5"
-CLIENT_PATCHED = "8296ebd43f05b900e4f5fc76de0c1afc9179dee436de1ff741be773d099b79a9"
+CLIENT_PATCHED = "136e3dcf64613fc3ea281c3bbe6095d9dceb33cc06ffa365ff7ea1cbcb58868f"
 
 
 def install_client_runtime(app: Path, runtime: Path) -> None:
@@ -40,13 +54,35 @@ def install_client_runtime(app: Path, runtime: Path) -> None:
     shutil.copyfile(runtime, target)
 
 
+GENERATOR = "plugins/python-ce/helpers/generator3/core.py"
+GENERATOR_ORIGINAL = "631ec6db25eec496827b8c8d36af9ce3e3eea5386da33801d45e1f1b023bc0a5"
+GENERATOR_PATCHED = "e6392a34808dfec9e44283ba8a2eeb77a17ef8cc3bb4d75ba5288082ade19a77"
+
+
+def isolate_skeleton_cache(helper: Path) -> None:
+    """Keep transient failed-generation stamps local to each SDK's output directory."""
+    if helper.is_symlink() or not helper.is_file():
+        raise ValueError("Missing or linked Python skeleton generator")
+    source = helper.read_bytes()
+    shared = b"os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME)"
+    isolated = (b"os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME, "
+                b"'sdk-' + os.path.basename(os.path.abspath(self.output_dir)))")
+    if hashlib.sha256(source).hexdigest() != GENERATOR_ORIGINAL or source.count(shared) != 1:
+        raise ValueError("Unexpected Python skeleton generator input")
+    patched = source.replace(shared, isolated)
+    if hashlib.sha256(patched).hexdigest() != GENERATOR_PATCHED:
+        raise ValueError("Unexpected Python skeleton generator output")
+    helper.write_bytes(patched)
+
+
 def install_python_runtime(app: Path, runtime: Path) -> None:
-    """Replace only the pinned PythonCore library inside an extracted stage."""
+    """Adapt PythonCore only in the extracted standalone stage."""
     target = app / "plugins/python-ce/lib/python-ce.jar"
     if target.is_symlink() or sha256(target) != "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c":
         raise ValueError("Unexpected staged PythonCore archive")
-    if sha256(runtime) != "848ff7ec0b15643c369c146b9a9029e6299acea5dc769beba4a41b2314925bf2":
+    if sha256(runtime) != "8fa28e50a91a502ff9f390fbc5e374ae39a44a2d6fcb29bd2b7398a0eb0b65fa":
         raise ValueError("Unexpected generated PythonCore archive")
+    isolate_skeleton_cache(app / GENERATOR)
     shutil.copyfile(runtime, target)
 
 
@@ -179,6 +215,7 @@ def jar_inventory(app: Path, version: str) -> dict[str, str]:
     if missing := (required | {plugin}) - jars.keys():
         raise ValueError(f"Missing distribution libraries: {sorted(missing)}")
     expected = {
+        GIT_JAR: {"git4idea/ui/branch/dashboard/FilteringBranchesTree.class"},
         "lib/app-client.jar": {"com/intellij/openapi/updateSettings/impl/pluginsAdvertisement/"
                                "PluginAdvertiserEditorNotificationProvider.class"},
         plugin: {"org/openkaryon/karyoforge/" + name + ".class" for name in (
@@ -201,6 +238,8 @@ def jar_inventory(app: Path, version: str) -> dict[str, str]:
                     if name != owners[entry] or entry in found:
                         raise ValueError(f"Ambiguous class owner: {entry} in {name}")
                     found.add(entry)
+    if hashes.get(GIT_JAR) != GIT_PATCHED:
+        raise ValueError("Unexpected installed Git archive")
     if hashes.get("lib/app-client.jar") != CLIENT_PATCHED:
         raise ValueError("Unexpected installed platform archive")
     if found != owners.keys():
@@ -243,4 +282,7 @@ def verify_runtime(app: Path, marker: dict, pin: dict) -> None:
         raise ValueError("Runtime provenance mismatch")
     if marker["jarSha256"] != jar_inventory(app, marker["version"]):
         raise ValueError("Library inventory mismatch")
+    generator = app / GENERATOR
+    if generator.is_symlink() or not generator.is_file() or sha256(generator) != GENERATOR_PATCHED:
+        raise ValueError("Installed Python skeleton generator mismatch")
     verify_stamp(app, marker)

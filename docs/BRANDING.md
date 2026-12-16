@@ -23,7 +23,7 @@ does not install fonts.
 
 ## Resource overlay
 
-`make branding` builds `build/branding/karyoforge-branding-0.1.0-SNAPSHOT.jar`.
+`make branding` builds `build/branding/karyoforge-branding-0.1.1-SNAPSHOT.jar`.
 The resource-only JAR contains the five assets, notices, a SHA-256 asset manifest,
 generated `idea/IdeaApplicationInfo.xml` and the native
 `consents-OpenKaryon.json` compatibility resource. It is separate from the installable

@@ -19,6 +19,9 @@ public final class PatchRuntime {
     static final String EDITOR = "org.openkaryon.karyoforge.notebook.editor.NotebookFileEditor";
     static final String RUN = "com/jetbrains/python/run/configuration/AbstractPythonConfigurationFragmentedEditor.class";
     static final String PIP = "com/jetbrains/python/packaging/pip/PipRepositoryManager.class";
+    static final String DETAILS = "com/jetbrains/python/packaging/toolwindow/details/";
+    static final String PANEL = DETAILS + "PyPackagingJcefHtmlPanel";
+    static final String CONTROLLER = DETAILS + "PyPackageDescriptionController.class";
     static final String SDK = "com/jetbrains/python/sdk/PythonSdkUtil.class";
     static final String BUILTINS = "com/jetbrains/python/psi/impl/PyBuiltinCache$Companion.class";
     static final String TYPING = "com/jetbrains/python/codeInsight/typing/PyTypingTypeProvider.class";
@@ -400,6 +403,72 @@ public final class PatchRuntime {
         return result;
     }
 
+    // PythonCore unconditionally creates JCEF even for local distributions.
+    // Replace only the description view. Keep the upstream tool window, actions,
+    // service, selection listener and disposal ownership. Never load remote HTML.
+    static byte[] packageView(String entry, byte[] original) throws Exception {
+        boolean controller = entry.equals(CONTROLLER);
+        String expected = controller ? "47f4e202fbcdbd6c0fd8689b92a6fcbd4c2a73da03cd39799cb68b342ab92377"
+                                     : "b893843341f2cdffbe63e5c094d1ee84b97d12dddd320c0ec7d8158b95fe3243";
+        if (!expected.equals(sha(original))) throw new IllegalStateException("Unexpected package view: " + entry);
+        var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        if (controller) {
+            var remap = new org.jetbrains.org.objectweb.asm.commons.SimpleRemapper("com/intellij/ui/jcef/JCEFHtmlPanel", PANEL);
+            new ClassReader(original).accept(new org.jetbrains.org.objectweb.asm.commons.ClassRemapper(writer, remap), 0);
+        } else {
+            // Emit the small ABI used by the controller and its details coroutine.
+            Type text = Type.getType(javax.swing.JTextArea.class);
+            Type scroll = Type.getType(javax.swing.JScrollPane.class);
+            writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
+                    PANEL, null, text.getInternalName(), new String[]{"com/intellij/openapi/Disposable"});
+            var init = new GeneratorAdapter(Opcodes.ACC_PUBLIC,
+                    new Method("<init>", "(Lcom/intellij/openapi/project/Project;)V"), null, null, writer);
+            init.loadThis();
+            init.invokeConstructor(text, new Method("<init>", "()V"));
+            for (String setter : List.of("setEditable", "setLineWrap", "setWrapStyleWord")) {
+                init.loadThis();
+                init.push(!setter.equals("setEditable"));
+                init.invokeVirtual(text, new Method(setter, "(Z)V"));
+            }
+            init.returnValue();
+            init.endMethod();
+
+            var component = new GeneratorAdapter(Opcodes.ACC_PUBLIC,
+                    new Method("getComponent", "()Ljavax/swing/JComponent;"), null, null, writer);
+            component.newInstance(scroll);
+            component.dup();
+            component.loadThis();
+            component.invokeConstructor(scroll, new Method("<init>", "(Ljava/awt/Component;)V"));
+            component.returnValue();
+            component.endMethod();
+
+            var html = new GeneratorAdapter(Opcodes.ACC_PUBLIC,
+                    new Method("setHtml", "(Ljava/lang/String;)V"), null, null, writer);
+            html.loadThis();
+            html.loadArg(0);
+            html.push(true);
+            Type strings = Type.getObjectType("com/intellij/openapi/util/text/StringUtil");
+            html.invokeStatic(strings, new Method("stripHtml", "(Ljava/lang/String;Z)Ljava/lang/String;"));
+            html.invokeStatic(strings, new Method("unescapeXmlEntities", "(Ljava/lang/String;)Ljava/lang/String;"));
+            html.invokeVirtual(text, new Method("setText", "(Ljava/lang/String;)V"));
+            html.loadThis();
+            html.push(0);
+            html.invokeVirtual(text, new Method("setCaretPosition", "(I)V"));
+            html.returnValue();
+            html.endMethod();
+
+            var dispose = new GeneratorAdapter(Opcodes.ACC_PUBLIC, new Method("dispose", "()V"), null, null, writer);
+            dispose.returnValue();
+            dispose.endMethod();
+            writer.visitEnd();
+        }
+        byte[] result = writer.toByteArray();
+        String patched = controller ? "a84f561c8eb229b6bba4dd41379e63787d6fc79107459f28defaff5bafe8c527"
+                                    : "f1b3712618d3b5461af363e4257b72835d0d3d62842eb280c798ebbc1bbe7206";
+        if (!patched.equals(sha(result))) throw new IllegalStateException("Unexpected package view output: " + entry);
+        return result;
+    }
+
     // The pinned callback renders a suggestion after file-level matching. A single
     // JSON file can also have other editors, so check the actual editor argument.
     static byte[] patchAdvertiser(byte[] bytes) throws Exception {
@@ -448,6 +517,63 @@ public final class PatchRuntime {
         return result;
     }
 
+    static final String DASHBOARD = "git4idea/ui/branch/dashboard/FilteringBranchesTree.class";
+
+    // This synchronous Swing tree is already populated. TreeUtil.expandAll attempts a
+    // platform read action, which is forbidden in launchOnShow's UI coroutine.
+    // Keep the original saved-state logic and the large-tree threshold intact.
+    static byte[] patchDashboard(byte[] input) throws Exception {
+        if (!sha(input).equals("aa8aa641c0c62d2010bd99453581764ac2758094d28f64414d6ddd66d7d2f25b"))
+            throw new IllegalStateException("Unexpected Git dashboard class");
+        var reader = new ClassReader(input);
+        var writer = new ClassWriter(reader, ClassWriter.COMPUTE_FRAMES);
+        var expand = new Method("karyoforgeExpandRows", "(Ljavax/swing/JTree;)V");
+        int[] calls = {0};
+        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
+                var original = super.visitMethod(access, name, desc, signature, exceptions);
+                if (!name.equals("initDefaultTreeExpandState") || !desc.equals("()V")) return original;
+                return new MethodVisitor(Opcodes.ASM9, original) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String method, String descriptor, boolean itf) {
+                        if (opcode == Opcodes.INVOKESTATIC && owner.equals("com/intellij/util/ui/tree/TreeUtil")
+                                && method.equals("expandAll") && descriptor.equals(expand.getDescriptor())) {
+                            calls[0]++;
+                            super.visitMethodInsn(opcode, reader.getClassName(), expand.getName(), descriptor, false);
+                        } else super.visitMethodInsn(opcode, owner, method, descriptor, itf);
+                    }
+                };
+            }
+
+            @Override
+            public void visitEnd() {
+                var g = new GeneratorAdapter(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, expand, null, null, writer);
+                var tree = Type.getType(javax.swing.JTree.class);
+                int row = g.newLocal(Type.INT_TYPE);
+                g.push(0);
+                g.storeLocal(row);
+                Label next = g.mark(), done = g.newLabel();
+                // Re-read the count after each expansion to include newly visible children.
+                g.loadLocal(row);
+                g.loadArg(0);
+                g.invokeVirtual(tree, new Method("getRowCount", "()I"));
+                g.ifICmp(GeneratorAdapter.GE, done);
+                g.loadArg(0);
+                g.loadLocal(row);
+                g.invokeVirtual(tree, new Method("expandRow", "(I)V"));
+                g.iinc(row, 1);
+                g.goTo(next);
+                g.mark(done);
+                g.returnValue();
+                g.endMethod();
+                super.visitEnd();
+            }
+        }, 0);
+        if (calls[0] != 1) throw new IllegalStateException("Unexpected Git dashboard expansion");
+        return writer.toByteArray();
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 2)
             throw new IllegalArgumentException("Usage: PatchRuntime <original.jar> <output.jar>");
@@ -459,8 +585,14 @@ public final class PatchRuntime {
             stream.transferTo(OutputStream.nullOutputStream());
         }
         Set<String> entries = switch (HexFormat.of().formatHex(digest.digest())) {
-            case "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c" -> ORIGINAL.keySet();
+            case "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c" -> {
+                var python = new HashSet<>(ORIGINAL.keySet());
+                python.add(PANEL + ".class");
+                python.add(CONTROLLER);
+                yield python;
+            }
             case "f1791ff550fc4f42e495c1f5ab65779661d002b3c55dc4183209c207345c7bc5" -> Set.of(ADVERTISER);
+            case "6857a41b5c13f49bcf60e416c07be59852faee41dc9898327240c1f01646ad78" -> Set.of(DASHBOARD);
             default -> throw new IllegalStateException("Unexpected runtime archive");
         };
         try (ZipFile source = new ZipFile(input.toFile())) {
@@ -470,7 +602,12 @@ public final class PatchRuntime {
                 if (entry == null)
                     throw new IllegalStateException("Missing " + name);
                 byte[] bytes = read(source, entry);
-                replacements.put(name, name.equals(ADVERTISER) ? patchAdvertiser(bytes) : transform(name, bytes));
+                if (name.equals(DASHBOARD))
+                    replacements.put(name, patchDashboard(bytes));
+                else if (name.equals(CONTROLLER) || name.equals(PANEL + ".class"))
+                    replacements.put(name, packageView(name, bytes));
+                else
+                    replacements.put(name, name.equals(ADVERTISER) ? patchAdvertiser(bytes) : transform(name, bytes));
             }
             Set<String> seen = new HashSet<>();
             for (ZipEntry entry : Collections.list(source.entries())) {
@@ -482,6 +619,20 @@ public final class PatchRuntime {
             }
             try (ZipOutputStream target =
                             new ZipOutputStream(Files.newOutputStream(output, StandardOpenOption.CREATE_NEW))) {
+                // The platform finds templates by enumerating the directory resource.
+                // The JDK ZIP writer does not recreate the vendor's directory index.
+                if (!entries.contains(DASHBOARD)) {
+                    if (seen.contains("fileTemplates/") || seen.stream().noneMatch(n -> n.startsWith("fileTemplates/internal/")))
+                        throw new IllegalStateException("Unexpected file template layout");
+                    ZipEntry directory = new ZipEntry("fileTemplates/");
+                    directory.setTimeLocal(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+                    directory.setMethod(ZipEntry.STORED);
+                    directory.setSize(0);
+                    directory.setCompressedSize(0);
+                    directory.setCrc(0);
+                    target.putNextEntry(directory);
+                    target.closeEntry();
+                }
                 for (ZipEntry file : Collections.list(source.entries())) {
                     ZipEntry copy = new ZipEntry(file.getName());
                     // The DOS epoch itself triggers a zone-dependent extended timestamp in JDK 21.

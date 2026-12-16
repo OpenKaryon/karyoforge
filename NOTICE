@@ -21,9 +21,14 @@ PyTypingTypeProvider for notebook-specific SDK lookup and quoted annotations.
 They also modify PipRepositoryManager to defer automatic catalogue loading
 until requested. AbstractPythonConfigurationFragmentedEditor treats missing
 interpreter options as empty when deciding whether to show the input field.
+In the standalone runtime, PyPackageDescriptionController and
+PyPackagingJcefHtmlPanel display package descriptions as plain text without
+Chromium. PythonCore generator3/core.py separates caches by SDK output folder.
 The standalone packages also modify the IntelliJ Platform class
 PluginAdvertiserEditorNotificationProvider in app-client.jar to skip
-plugin suggestions in the bundled Notebook editor. These build-time
+plugin suggestions in the bundled Notebook editor. FilteringBranchesTree in
+vcs-git.jar expands the initial Git dashboard using Swing rows to avoid a
+platform read action on the UI dispatcher. These build-time
 transforms are in installer/compatibility/PatchRuntime.java.
 R Language 252.28539.97 (R4Intellij) is a separate Marketplace dependency for
 the development sandbox. Standalone users install the upstream plugin into

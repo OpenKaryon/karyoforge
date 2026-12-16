@@ -60,6 +60,27 @@ and retains completion and navigation. Clear **Use syntax highlighting without
 background Python inspections** to restore normal inspections. The setting
 does not edit inspection profiles or override an explicit per-file level.
 
+## File templates
+
+The standalone packages preserve a discoverable file template directory
+when rewriting the platform and PythonCore archives. The packaged editor
+checks resolve the HTML, Python script, stub, unit test and setup templates
+through the IDE template manager. An empty script or stub body is valid.
+
+## Interpreter skeleton caches
+
+During first indexing PythonCore temporarily marks modules while generating
+their binary descriptions. Two interpreters can share identical binaries.
+The standalone builds scope this intermediate cache to the SDK output
+directory so a concurrent interpreter cannot mistake an in-progress mark
+for a failed generation. Each SDK retains its own warm cache, at the cost of
+some additional disk use when environments share binaries. This change
+covers distinct SDK directories. It does not repair previously generated
+files or serialize simultaneous work inside one directory.
+
+The packagers check the pinned helper before and after the edit. The SDK
+archive and plugin-only ZIP are unchanged by this step.
+
 ## Existing local environments
 
 **Tools > KaryoForge > Use Project Python Environment...** lists local CPython
@@ -120,6 +141,9 @@ Open **View > Tool Windows > Python Packages** for the provider's installed
 package list, package search, installation, upgrade and removal controls. Check
 the interpreter selected in that window before making changes. These controls
 belong to PythonCore and retain its repository and error handling UI.
+The standalone runtime has no Chromium. It shows package descriptions as
+selectable, wrapped plain text. Rich formatting, images and embedded links
+in the description are unavailable. The plugin ZIP keeps the host renderer.
 
 **Tools > KaryoForge > Manage Python Packages...** lists installed distributions
 in the selected module's local virtual environment without requesting the full

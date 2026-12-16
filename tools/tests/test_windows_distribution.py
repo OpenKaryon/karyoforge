@@ -1,5 +1,6 @@
 """Distribution boundaries: pinned artifacts, extraction and owned-stage cleanup."""
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -61,6 +62,19 @@ class WindowsDistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Kotlin/kotlinc/lib/kotlin-compiler.jar"):
             distribution_support.jar_inventory(self.root, "1.0.0")
 
+    def test_git_runtime_requires_both_archive_pins(self):
+        target = self.root / distribution_support.GIT_JAR
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"unexpected archive")
+        replacement = self.root / "replacement.jar"
+        replacement.write_bytes(b"invalid")
+        with self.assertRaisesRegex(ValueError, "staged Git"):
+            distribution_support.install_git_runtime(self.root, replacement)
+        with patch.object(distribution_support, "sha256", side_effect=[distribution_support.GIT_ORIGINAL, "unknown"]):
+            with self.assertRaisesRegex(ValueError, "generated Git"):
+                distribution_support.install_git_runtime(self.root, replacement)
+        self.assertEqual(target.read_bytes(), b"unexpected archive")
+
     def test_platform_runtime_requires_both_archive_pins(self):
         target = self.root / "lib/app-client.jar"
         target.parent.mkdir()
@@ -88,6 +102,45 @@ class WindowsDistributionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "generated PythonCore"):
                 distribution_support.install_python_runtime(self.root, replacement)
         self.assertEqual(target.read_bytes(), b"unexpected archive")
+
+    def test_skeleton_cache_reuses_one_sdk_without_sharing_failure_stamps(self):
+        helper = self.root / "core.py"
+        source = b"cache = os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME)\n"
+        helper.write_bytes(source)
+        expected = source.replace(b"CACHE_DIR_NAME)",
+                                  b"CACHE_DIR_NAME, 'sdk-' + os.path.basename(os.path.abspath(self.output_dir)))")
+        with patch.object(distribution_support, "GENERATOR_ORIGINAL", distribution_support.sha256(helper)), \
+                patch.object(distribution_support, "GENERATOR_PATCHED",
+                             hashlib.sha256(expected).hexdigest()):
+            distribution_support.isolate_skeleton_cache(helper)
+        self.assertEqual(helper.read_bytes(), expected)
+
+        def cache_for(directory):
+            from types import SimpleNamespace
+            import os
+            scope = {"os": os, "self": SimpleNamespace(output_dir=str(directory)), "CACHE_DIR_NAME": "cache"}
+            exec(helper.read_bytes(), scope)
+            return Path(scope["cache"])
+
+        alpha = cache_for(self.root / "111")
+        beta = cache_for(self.root / "222")
+        self.assertEqual(alpha, cache_for(self.root / "111"))
+        self.assertEqual(alpha.parent, self.root / "cache")
+        self.assertNotEqual(alpha, beta)
+        alpha.mkdir(parents=True)
+        (alpha / ".failed__time").touch()
+        self.assertFalse((beta / ".failed__time").exists())
+
+    def test_skeleton_patch_rejects_drift_without_mutation(self):
+        helper = self.root / "core.py"
+        source = b"cache = os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME)\n"
+        helper.write_bytes(source)
+        with self.assertRaisesRegex(ValueError, "generator input"):
+            distribution_support.isolate_skeleton_cache(helper)
+        with patch.object(distribution_support, "GENERATOR_ORIGINAL", distribution_support.sha256(helper)):
+            with self.assertRaisesRegex(ValueError, "generator output"):
+                distribution_support.isolate_skeleton_cache(helper)
+        self.assertEqual(helper.read_bytes(), source)
 
     def test_archive_traversal_is_rejected_before_extracting_any_file(self):
         source = self.root / "input.zip"

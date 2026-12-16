@@ -2,7 +2,7 @@
 
 Updated: 2026-11-30 on Windows 11 x64. Current Windows native and GUI tests
 use the bundled JBR 21.0.9+1-b1038.78.
-The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.0-SNAPSHOT`.
+The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.1-SNAPSHOT`.
 
 ## Current regression and packaging acceptance
 

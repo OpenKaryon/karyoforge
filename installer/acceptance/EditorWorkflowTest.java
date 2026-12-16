@@ -18,6 +18,58 @@ import java.util.UUID;
 
 /** Use installed providers and persistence classes with a disposable project. */
 public final class EditorWorkflowTest extends BasePlatformTestCase {
+    public void testGitDashboardExpandsNestedLocalBranches() throws Exception {
+        var root = new javax.swing.tree.DefaultMutableTreeNode("Branches");
+        var local = new javax.swing.tree.DefaultMutableTreeNode("Local");
+        var group = new javax.swing.tree.DefaultMutableTreeNode("feature");
+        root.add(local);
+        local.add(group);
+        group.add(new javax.swing.tree.DefaultMutableTreeNode("test"));
+        local.add(new javax.swing.tree.DefaultMutableTreeNode("main"));
+        var tree = new javax.swing.JTree(root);
+        tree.setRootVisible(false);
+        var expand = Class.forName("git4idea.ui.branch.dashboard.FilteringBranchesTree")
+                .getDeclaredMethod("karyoforgeExpandRows", javax.swing.JTree.class);
+        expand.setAccessible(true);
+        assertEquals(1, tree.getRowCount());
+        expand.invoke(null, tree);
+        assertEquals(4, tree.getRowCount());
+        assertTrue(tree.isExpanded(0));
+        assertTrue(tree.isExpanded(1));
+    }
+
+    public void testPackageDescriptionsWithoutChromium() throws Exception {
+        String prefix = "com.jetbrains.python.packaging.toolwindow.details.";
+        Class<?> panel = Class.forName(prefix + "PyPackagingJcefHtmlPanel");
+        Class<?> controller = Class.forName(prefix + "PyPackageDescriptionController");
+        assertEquals(panel, controller.getDeclaredField("htmlPanel").getType());
+        Object view = panel.getConstructor(com.intellij.openapi.project.Project.class).newInstance(getProject());
+        try {
+            var scroll = (javax.swing.JScrollPane) panel.getMethod("getComponent").invoke(view);
+            var text = (javax.swing.JTextArea) scroll.getViewport().getView();
+            var update = panel.getMethod("setHtml", String.class);
+            update.invoke(view, "<p>Example &amp; <strong>data</strong></p>");
+            assertTrue(text.getText(), text.getText().contains("Example & data"));
+            assertFalse(text.isEditable());
+            update.invoke(view, "Another package");
+            assertEquals("Another package", text.getText());
+            assertEquals(0, text.getCaretPosition());
+        } finally {
+            Disposer.dispose((com.intellij.openapi.Disposable) view);
+        }
+    }
+
+    public void testInternalTemplatesAreDiscoverableInBothRuntimeArchives() {
+        var templates = com.intellij.ide.fileTemplates.FileTemplateManager.getInstance(getProject());
+        assertEquals("py", templates.getInternalTemplate("Python Script").getExtension());
+        assertEquals("pyi", templates.getInternalTemplate("Python Stub").getExtension());
+        assertEquals("py", templates.getInternalTemplate("Python Unit Test").getExtension());
+        assertEquals("py", templates.getInternalTemplate("Setup Script").getExtension());
+        assertEquals("html", templates.getInternalTemplate("HTML File").getExtension());
+        assertFalse(templates.getInternalTemplate("Python Unit Test").getText().isBlank());
+        assertFalse(templates.getInternalTemplate("HTML File").getText().isBlank());
+    }
+
     public void testNotebookSaveAndReopenPreservesMixedContent() throws Exception {
         String source = """
                 {"nbformat":4,"nbformat_minor":5,"metadata":{"custom":"Ω"},"cells":[

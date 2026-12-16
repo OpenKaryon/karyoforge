@@ -20,7 +20,10 @@ make verify-dist-linux
 The package and its SHA-256 file appear in `build/distributions` as
 `karyoforge_<version>_amd64.deb` and `karyoforge_<version>_amd64.deb.sha256`.
 Development builds use Debian's `~snapshot` suffix, which sorts before the
-corresponding release.
+corresponding release. Use the next patch version after a release. For example,
+`0.1.0~snapshot < 0.1.0 < 0.1.1~snapshot < 0.1.1`. Rebuilding the same version
+does not create a new APT upgrade candidate. Patch builds share the original
+`X.Y.0` configuration, cache and plugin directories within their series.
 
 The build checks the Gradle artifact versions against the distribution locks
 and checks the SHA-256 of the Linux platform, PythonCore and separate JBR
@@ -66,7 +69,7 @@ the build origin separately.
 Install an archive built for your system with APT. For a development build:
 
 ```sh
-sudo apt install ./build/distributions/karyoforge_0.1.0~snapshot_amd64.deb
+sudo apt install ./build/distributions/karyoforge_0.1.1~snapshot_amd64.deb
 karyoforge
 ```
 

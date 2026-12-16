@@ -18,7 +18,7 @@ import tempfile
 
 from distribution_support import (
     build_identity, verify_identity, configure_vm, install_jbr, jar_inventory, verify_runtime,
-    MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, install_client_runtime, install_python_runtime, run, sha256, write_json,
+    MARKER, PUBLIC_ID, archive_path, artifact, checksum, extract_zip, install_client_runtime, install_git_runtime, install_python_runtime, run, sha256, write_json,
 )
 
 
@@ -50,6 +50,11 @@ def pins(inputs: dict) -> tuple[dict, dict, list[str]]:
 
 def debian_version(version: str) -> str:
     return version.replace("-SNAPSHOT", "~snapshot")
+
+
+def profile_series(version: str) -> str:
+    # Preserve the original X.Y.0 selector across compatible patch updates.
+    return version.rsplit(".", 1)[0] + ".0"
 
 
 def package_name(version: str) -> str:
@@ -97,7 +102,7 @@ def install_file(source: Path, target: Path, *, mode=0o644, replacements=None) -
 
 
 def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path,
-          plugin_archive: Path, branding_archive: Path, python_runtime: Path, client_runtime: Path, jbr: Path) -> None:
+          plugin_archive: Path, branding_archive: Path, python_runtime: Path, client_runtime: Path, git_runtime: Path, jbr: Path) -> None:
     linux, python_pin, bundled_plugins = pins(inputs)
     for archive, pin in ((platform_archive, linux["platform"]), (python_archive, python_pin)):
         if sha256(archive) != pin["sha256"]:
@@ -110,6 +115,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     extract_zip(python_archive, app / "plugins",
                 lambda path: path.parts[:3] != ("python-ce", "helpers", "testResources"), executable_modes=True)
     install_client_runtime(app, client_runtime)
+    install_git_runtime(app, git_runtime)
     install_python_runtime(app, python_runtime)
     extract_zip(plugin_archive, app / "plugins", lambda path: path.parts[0] == "karyoforge", executable_modes=True)
     plugins = set(bundled_plugins) | {"python-ce", "karyoforge"}
@@ -123,7 +129,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     launch = next((item for item in product["launch"] if item["os"] == "Linux" and item["arch"] == "amd64"), None)
     if launch is None or launch["launcherPath"] != "bin/idea" or not os.access(app / "bin/idea", os.X_OK):
         raise ValueError("Unexpected Linux launcher")
-    profile_version = inputs["pluginVersion"].split("-", 1)[0]
+    profile_version = profile_series(inputs["pluginVersion"])
     selector = "KaryoForge" + profile_version
     launch["startupWmClass"] = "jetbrains-karyoforge-"
     launch["bootClassPathJarNames"].insert(0, "karyoforge-branding.jar")
@@ -175,11 +181,12 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     (debian / "conffiles").write_text("/" + VM_OPTIONS + "\n", encoding="ascii")
 
 
-def build(inputs: dict, platform_archive: Path, python_archive: Path, plugin_archive: Path,
-          branding_archive: Path, python_runtime: Path, client_runtime: Path, jbr: Path, output: Path) -> None:
+def build(inputs: dict, archives: dict[str, Path], output: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="karyoforge-debian-") as scratch:
         root = Path(scratch) / "root"
-        stage(root, inputs, platform_archive, python_archive, plugin_archive, branding_archive, python_runtime, client_runtime, jbr)
+        stage(root, inputs, archives["platform.tar.gz"], archives["python.zip"], archives["plugin.zip"],
+              archives["branding.jar"], archives["python-ce.jar"], archives["app-client.jar"],
+              archives["vcs-git.jar"], archives["jbr.tar.gz"])
         with tempfile.TemporaryDirectory(prefix=".karyoforge-package-", dir=output) as target:
             name = package_name(inputs["pluginVersion"])
             package = Path(target) / name
@@ -317,9 +324,9 @@ def main() -> None:
         if sys.platform != "linux" or platform.machine() not in {"amd64", "x86_64"}:
             raise ValueError("The Debian staging environment must be Linux amd64")
         if args.action == "container-build":
-            if len(args.archives) != 7:
-                raise ValueError("Expected seven Debian staging archives")
-            build(inputs, *args.archives, args.output)
+            if len(args.archives) != 8:
+                raise ValueError("Expected eight Debian staging archives")
+            build(inputs, {path.name: path for path in args.archives}, args.output)
         else:
             check_package(args.output / name, inputs)
         return
@@ -335,10 +342,11 @@ def main() -> None:
             "branding.jar": Path(inputs["brandingArchive"]),
             "python-ce.jar": Path(inputs["pythonRuntimeJar"]),
             "app-client.jar": Path(inputs["clientRuntimeJar"]),
+            "vcs-git.jar": Path(inputs["gitRuntimeJar"]),
             "jbr.tar.gz": artifact(linux["jbr"], WORK / "downloads"),
         }
         if sys.platform == "linux" and platform.machine() in {"amd64", "x86_64"} and shutil.which("dpkg-deb"):
-            build(inputs, *archives.values(), args.output)
+            build(inputs, archives, args.output)
         else:
             container(os.getenv("KARYOFORGE_LINUX_BUILDER_IMAGE", linux["builderImage"]),
                       args.inputs.resolve(), args.output, "container-build", archives)

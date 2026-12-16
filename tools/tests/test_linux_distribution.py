@@ -2,11 +2,14 @@
 
 import io
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +32,28 @@ class LinuxDistributionTest(unittest.TestCase):
         item.size = len(contents)
         item.mode = mode
         archive.addfile(item, io.BytesIO(contents))
+
+    def test_patch_update_keeps_the_existing_profile_and_orders_after_release(self):
+        version = next(line.split("=", 1)[1] for line in (ROOT / "gradle.properties").read_text().splitlines()
+                       if line.startswith("pluginVersion="))
+        self.assertEqual("0.1.0", LINUX.profile_series("0.1.1-SNAPSHOT"))
+        self.assertEqual("1.12.0", LINUX.profile_series("1.12.3"))
+        self.assertEqual("0.1.1~snapshot", LINUX.debian_version("0.1.1-SNAPSHOT"))
+        if shutil.which("dpkg"):
+            for previous in ("0.1.0~snapshot", "0.1.0"):
+                subprocess.run(["dpkg", "--compare-versions", previous, "lt", LINUX.debian_version(version)], check=True)
+
+    def test_debian_staging_uses_archive_names_independent_of_mount_order(self):
+        names = ("platform.tar.gz", "python.zip", "plugin.zip", "branding.jar",
+                 "python-ce.jar", "app-client.jar", "vcs-git.jar", "jbr.tar.gz")
+        archives = {name: self.root / name for name in reversed(names)}
+        inputs = {"pluginVersion": "0.1.1-SNAPSHOT"}
+        with patch.object(LINUX, "stage") as stage, patch.object(LINUX, "run") as run:
+            run.side_effect = lambda command: Path(command[-1]).write_bytes(b"fixture")
+            LINUX.build(inputs, archives, self.root)
+            stage.assert_called_once()
+            self.assertEqual(tuple(archives[name] for name in names), stage.call_args.args[2:])
+        self.assertTrue((self.root / "karyoforge_0.1.1~snapshot_amd64.deb.sha256").is_file())
 
     def test_linux_lock_matches_shared_platform_and_python_pins(self):
         shared = json.loads((ROOT / "installer/windows-artifacts.json").read_text(encoding="utf-8"))
