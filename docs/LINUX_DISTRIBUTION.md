@@ -6,6 +6,12 @@ Gradle, Maven and KaryoForge. The package includes JetBrains Runtime 21
 without Chromium and installs the application into `/opt/karyoforge`.
 The desktop entry and the `karyoforge` command use the same launcher.
 
+The Linux launcher disables ML ranking for Python import quick fixes by
+default. The bundled CatBoost library can terminate the IDE with SIGILL
+on x86-64 guests without SSSE3. Standard import suggestions and completion
+remain available. This default lives in the launcher metadata so upgrades
+also cover machines with locally customized JVM options.
+
 ## Build and verify
 
 Run these commands from the source checkout with JDK 21, GNU Make, and
@@ -69,7 +75,7 @@ the build origin separately.
 Install an archive built for your system with APT. For a development build:
 
 ```sh
-sudo apt install ./build/distributions/karyoforge_0.1.1~snapshot_amd64.deb
+sudo apt install ./build/distributions/karyoforge_0.1.3~snapshot_amd64.deb
 karyoforge
 ```
 

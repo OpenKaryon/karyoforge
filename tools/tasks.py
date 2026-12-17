@@ -150,6 +150,13 @@ def audit(root: Path) -> None:
             raise ValueError(f"Unprojected project namespace: {path.relative_to(root)}")
         if path.suffix in {".java", ".kt"}:
             package = re.search(r"^package\s+([\w.]+)", text, re.M)
+            # This package-private helper is injected into the pinned PythonCore
+            # jar alongside PythonSdkUpdater. No other sources share its package.
+            if path.relative_to(root).as_posix() == "installer/compatibility/LocalStubRoots.java":
+                if (not package or package[1] != "com.jetbrains.python.sdk"
+                        or not re.search(r"^final class LocalStubRoots\s*\{", text, re.M)):
+                    raise ValueError("Unexpected PythonCore compatibility helper")
+                continue
             if package and not (package[1] == NAMESPACE or package[1].startswith(NAMESPACE + ".")):
                 raise ValueError(f"Unexpected project package: {path.relative_to(root)}")
     print(f"Public audit passed: {len(identities)} classified registrations; namespace {NAMESPACE}.")

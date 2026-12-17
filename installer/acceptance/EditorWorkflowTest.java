@@ -8,6 +8,10 @@ import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.xmlb.XmlSerializer;
+import git4idea.ui.branch.dashboard.BranchNodeDescriptor;
+import git4idea.ui.branch.dashboard.BranchesTreeComponent;
+import git4idea.ui.branch.dashboard.BranchesTreeModel;
+import git4idea.ui.branch.dashboard.FilteringBranchesTree;
 import org.openkaryon.karyoforge.database.ui.DatabaseSources;
 import org.openkaryon.karyoforge.database.ui.SqlFileBindings;
 import org.openkaryon.karyoforge.notebook.editor.NotebookFileEditor;
@@ -18,6 +22,75 @@ import java.util.UUID;
 
 /** Use installed providers and persistence classes with a disposable project. */
 public final class EditorWorkflowTest extends BasePlatformTestCase {
+    private static BranchesTreeModel emptyBranchModel() {
+        return new BranchesTreeModel() {
+            private final BranchNodeDescriptor.Root root = new BranchNodeDescriptor.Root();
+            @Override public BranchNodeDescriptor getRoot() { return root; }
+            @Override public java.util.Map<com.intellij.dvcs.branch.GroupingKey, Boolean> getGroupingConfig() {
+                return java.util.Map.of();
+            }
+            @Override public boolean isLoading() { return false; }
+            @Override public void addListener(BranchesTreeModel.Listener listener) {}
+            @Override public void removeListener(BranchesTreeModel.Listener listener) {}
+        };
+    }
+
+    public void testGitDashboardWaitsForBranchesBeforeConsumingSavedState() throws Exception {
+        var model = emptyBranchModel();
+        var tree = new BranchesTreeComponent(getProject());
+        var dashboard = new FilteringBranchesTree(getProject(), model, tree, "QA", getTestRootDisposable());
+        var update = FilteringBranchesTree.class.getDeclaredMethod("updateTree");
+        update.setAccessible(true);
+        var initialized = FilteringBranchesTree.class.getDeclaredField("initialUpdateDone");
+        initialized.setAccessible(true);
+        update.invoke(dashboard);
+        assertFalse(initialized.getBoolean(dashboard));
+        var root = (BranchNodeDescriptor.Root)model.getRoot();
+        var child = new BranchNodeDescriptor.TopLevelGroup(git4idea.branch.GitBranchType.REMOTE, java.util.List.of());
+        var local = new BranchNodeDescriptor.TopLevelGroup(git4idea.branch.GitBranchType.LOCAL, java.util.List.of(child));
+        root.setChildren(java.util.List.of(local));
+        update.invoke(dashboard);
+        assertTrue(initialized.getBoolean(dashboard));
+        root.setChildren(java.util.List.of());
+        update.invoke(dashboard);
+        assertTrue(initialized.getBoolean(dashboard));
+    }
+
+    public void testGitDashboardStartsCompactAndRestoresAnExpandedGroup() throws Exception {
+        var model = emptyBranchModel();
+        var tree = new BranchesTreeComponent(getProject());
+        var dashboard = new FilteringBranchesTree(getProject(), model, tree, "QA", getTestRootDisposable());
+        var root = new javax.swing.tree.DefaultMutableTreeNode("Branches");
+        var local = new javax.swing.tree.DefaultMutableTreeNode("Local");
+        root.add(local);
+        for (int i = 0; i < 50; i++) {
+            var group = new javax.swing.tree.DefaultMutableTreeNode("Team " + i);
+            local.add(group);
+            for (int j = 0; j < 100; j++) group.add(new javax.swing.tree.DefaultMutableTreeNode("Branch " + j));
+        }
+        tree.setModel(new javax.swing.tree.DefaultTreeModel(root));
+        tree.setCellRenderer(new javax.swing.tree.DefaultTreeCellRenderer());
+        tree.setRootVisible(false);
+        tree.setSelectionRow(0);
+        var initial = FilteringBranchesTree.class.getDeclaredMethod("initDefaultTreeExpandState");
+        initial.setAccessible(true);
+        initial.invoke(dashboard);
+        assertEquals(1, tree.getRowCount());
+        assertEquals(0, tree.getLeadSelectionRow());
+        tree.expandRow(0);
+        tree.expandRow(1);
+        tree.setSelectionRow(2);
+        // Match BranchesTreeStateProvider. The overload without a root omits selection.
+        var state = com.intellij.ide.util.treeView.TreeState.createOn(tree, root);
+        tree.collapseRow(1);
+        tree.collapseRow(0);
+        tree.clearSelection();
+        state.applyTo(tree);
+        assertTrue(tree.isExpanded(1));
+        assertEquals(151, tree.getRowCount());
+        assertEquals(2, tree.getLeadSelectionRow());
+    }
+
     public void testGitDashboardExpandsNestedLocalBranches() throws Exception {
         var root = new javax.swing.tree.DefaultMutableTreeNode("Branches");
         var local = new javax.swing.tree.DefaultMutableTreeNode("Local");

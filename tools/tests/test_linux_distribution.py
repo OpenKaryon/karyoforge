@@ -33,14 +33,24 @@ class LinuxDistributionTest(unittest.TestCase):
         item.mode = mode
         archive.addfile(item, io.BytesIO(contents))
 
+    def test_linux_disables_native_import_ranking_without_replacing_other_options(self):
+        source = ["-Didea.vendor.name=JetBrains", "-Didea.paths.selector=IC", "-Dother=true",
+                  "-Dquickfix.ranking.ml=[IN_EXPERIMENT|ENABLED*|DISABLED]"]
+        result = LINUX.launcher_arguments(source, "KaryoForge0.1.0")
+        self.assertEqual(["-Dother=true", "-Didea.vendor.name=OpenKaryon", "-Didea.paths.selector=KaryoForge0.1.0",
+                          "-Dquickfix.ranking.ml=[IN_EXPERIMENT|ENABLED|DISABLED*]"], result)
+        self.assertEqual(result, LINUX.launcher_arguments(result, "KaryoForge0.1.0"))
+
     def test_patch_update_keeps_the_existing_profile_and_orders_after_release(self):
         version = next(line.split("=", 1)[1] for line in (ROOT / "gradle.properties").read_text().splitlines()
                        if line.startswith("pluginVersion="))
         self.assertEqual("0.1.0", LINUX.profile_series("0.1.1-SNAPSHOT"))
         self.assertEqual("1.12.0", LINUX.profile_series("1.12.3"))
         self.assertEqual("0.1.1~snapshot", LINUX.debian_version("0.1.1-SNAPSHOT"))
+        self.assertEqual("0.1.0", LINUX.profile_series(version))
+        self.assertEqual("0.1.2~snapshot", LINUX.debian_version("0.1.2-SNAPSHOT"))
         if shutil.which("dpkg"):
-            for previous in ("0.1.0~snapshot", "0.1.0"):
+            for previous in ("0.1.0~snapshot", "0.1.0", "0.1.1~snapshot", "0.1.1", "0.1.2~snapshot", "0.1.2"):
                 subprocess.run(["dpkg", "--compare-versions", previous, "lt", LINUX.debian_version(version)], check=True)
 
     def test_debian_staging_uses_archive_names_independent_of_mount_order(self):

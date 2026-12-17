@@ -320,6 +320,9 @@ tasks.test {
         exclude("**/PythonRuntimeIntegrationTest.class")
         exclude("**/InstalledPackageListingTest.class")
     }
+    if (!providers.gradleProperty("pythonNetworkTests").orElse("false").get().toBoolean()) {
+        exclude("**/PythonNetworkPackageTest.class")
+    }
     if (!providers.gradleProperty("notebookRuntimeTests").orElse("false").get().toBoolean()) {
         exclude("**/NotebookProbeProcessTest.class")
         exclude("**/LocalNotebookKernelTest.class")
@@ -384,13 +387,26 @@ val sdkDirectory = providers.provider { developmentIde.get().platformPath.toFile
 val pythonRuntimeJar = layout.buildDirectory.file("compatibility/python-ce.jar")
 val gitRuntimeJar = layout.buildDirectory.file("compatibility/vcs-git.jar")
 val clientRuntimeJar = layout.buildDirectory.file("compatibility/app-client.jar")
-fun prepareRuntime(task: String, original: FileCollection, output: Provider<RegularFile>) = tasks.register<Exec>(task) {
+val compileStubRoots = tasks.register<JavaCompile>("compileStubRoots") {
+    source(file("installer/compatibility/LocalStubRoots.java"))
+    classpath = configurations.compileClasspath.get()
+    destinationDirectory.set(layout.buildDirectory.dir("compatibility/sdk"))
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    options.release.set(21)
+    options.isDebug = false
+    options.compilerArgs.add("-proc:none")
+}
+val stubRoots = compileStubRoots.flatMap { it.destinationDirectory.file("com/jetbrains/python/sdk/LocalStubRoots.class") }
+
+fun prepareRuntime(task: String, original: FileCollection, output: Provider<RegularFile>,
+                   helper: Provider<RegularFile>? = null) = tasks.register<Exec>(task) {
     val asm = sdkDirectory.map { it.resolve("lib/util-8.jar") }
     val source = file("installer/compatibility/PatchRuntime.java")
     val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
     inputs.files(original)
     inputs.file(asm)
     inputs.file(source)
+    if (helper != null) inputs.file(helper)
     outputs.file(output)
     doFirst {
         val result = output.get().asFile
@@ -398,11 +414,12 @@ fun prepareRuntime(task: String, original: FileCollection, output: Provider<Regu
         check(!result.exists() || result.delete()) { "Cannot replace generated runtime" }
         commandLine(launcher.get().executablePath.asFile, "--class-path", asm.get(),
             source, original.singleFile, result)
+        if (helper != null) args(helper.get().asFile)
     }
 }
 
 val preparePythonRuntime = prepareRuntime("preparePythonRuntime",
-    configurations.compileClasspath.get().filter { it.name == "python-ce.jar" }, pythonRuntimeJar)
+    configurations.compileClasspath.get().filter { it.name == "python-ce.jar" }, pythonRuntimeJar, stubRoots)
 // Only standalone packages alter the platform. Keep the development SDK intact.
 val prepareGitRuntime = prepareRuntime("prepareGitRuntime",
     files(sdkDirectory.map { it.resolve("plugins/vcs-git/lib/vcs-git.jar") }), gitRuntimeJar)
@@ -526,7 +543,7 @@ val stageWindows = tasks.register<Exec>("stageWindows") {
     inputs.file(gitRuntimeJar)
     inputs.file(clientRuntimeJar)
     inputs.file(pythonRuntimeJar)
-    inputs.files("tools/windows_distribution.py", "tools/distribution_support.py")
+    inputs.files("tools/windows_distribution.py", "tools/distribution_support.py", "installer/python/skeleton_cache.py")
     inputs.file("installer/windows-artifacts.json")
     inputs.file(tasks.named<Zip>("buildPlugin").flatMap { it.archiveFile })
     inputs.file(brandingJar.flatMap { it.archiveFile })

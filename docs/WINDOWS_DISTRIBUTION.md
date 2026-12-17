@@ -12,7 +12,7 @@ make package-windows
 
 This runs source checks, builds the public plugin and branding resources, stages
 the pinned standalone IDE and compiles a per-user installer. The output is
-`build/distributions/KaryoForge-0.1.1-SNAPSHOT-windows-x64-Setup.exe`, with an
+`build/distributions/KaryoForge-0.1.3-SNAPSHOT-windows-x64-Setup.exe`, with an
 adjacent `.sha256` file. Compression can take several minutes on a local build.
 No command installs or launches the interactive IDE.
 

@@ -23,12 +23,16 @@ until requested. AbstractPythonConfigurationFragmentedEditor treats missing
 interpreter options as empty when deciding whether to show the input field.
 In the standalone runtime, PyPackageDescriptionController and
 PyPackagingJcefHtmlPanel display package descriptions as plain text without
-Chromium. PythonCore generator3/core.py separates caches by SDK output folder.
+Chromium. PythonCore generator3/core.py separates caches by SDK output folder,
+serializes updates to the same folder and checks built-in module descriptions.
+PythonSdkUpdater and its background task use the KaryoForge LocalStubRoots
+helper to avoid detaching and reattaching unchanged bundled type stubs.
 The standalone packages also modify the IntelliJ Platform class
 PluginAdvertiserEditorNotificationProvider in app-client.jar to skip
 plugin suggestions in the bundled Notebook editor. FilteringBranchesTree in
 vcs-git.jar expands the initial Git dashboard using Swing rows to avoid a
-platform read action on the UI dispatcher. These build-time
+platform read action on the UI dispatcher. At 2,000 tree nodes it uses the
+platform's compact initial view. Saved tree state takes precedence. These build-time
 transforms are in installer/compatibility/PatchRuntime.java.
 R Language 252.28539.97 (R4Intellij) is a separate Marketplace dependency for
 the development sandbox. Standalone users install the upstream plugin into

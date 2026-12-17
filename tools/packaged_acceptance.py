@@ -120,7 +120,7 @@ def run(app: Path, libraries: Path, work: Path) -> None:
     args.extend(["-cp", str(bootstrap) + os.pathsep + classpath, PUBLIC_ID + ".qa.PackagedLanguageMain"])
     args.extend(PUBLIC_ID + "." + test for test in tests)
     text = execute(profile, runtime / ("bin/java.exe" if WIN else "bin/java"), "native", args, env)
-    if "KARYOFORGE_ACCEPTANCE tests=34 failures=0 ignored=0 " not in text:
+    if "KARYOFORGE_ACCEPTANCE tests=36 failures=0 ignored=0 " not in text:
         raise ValueError(f"Incomplete packaged test run, see {profile}")
     print(text.strip().splitlines()[-1])
 

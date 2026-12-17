@@ -29,7 +29,7 @@ def sha256(path: Path) -> str:
 
 GIT_JAR = "plugins/vcs-git/lib/vcs-git.jar"
 GIT_ORIGINAL = "6857a41b5c13f49bcf60e416c07be59852faee41dc9898327240c1f01646ad78"
-GIT_PATCHED = "17f2fe31795d4ea2f0834002bff0f292f1c337bec5ee26e4e0b4971d371f2701"
+GIT_PATCHED = "97d5ba017e99cb7b3f47b0be2e929fb556b09a177d7294afdb9b5f075d187dd7"
 
 
 def install_git_runtime(app: Path, runtime: Path) -> None:
@@ -56,20 +56,70 @@ def install_client_runtime(app: Path, runtime: Path) -> None:
 
 GENERATOR = "plugins/python-ce/helpers/generator3/core.py"
 GENERATOR_ORIGINAL = "631ec6db25eec496827b8c8d36af9ce3e3eea5386da33801d45e1f1b023bc0a5"
-GENERATOR_PATCHED = "e6392a34808dfec9e44283ba8a2eeb77a17ef8cc3bb4d75ba5288082ade19a77"
+GENERATOR_PATCHED = "50387f5dc33074bfef00dd2fe3aac2442f212f5cc1af990b737838fda5ff8606"
 
 
-def isolate_skeleton_cache(helper: Path) -> None:
-    """Keep transient failed-generation stamps local to each SDK's output directory."""
-    if helper.is_symlink() or not helper.is_file():
-        raise ValueError("Missing or linked Python skeleton generator")
-    source = helper.read_bytes()
+def _sdk_cache_path(source: bytes) -> bytes:
     shared = b"os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME)"
     isolated = (b"os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME, "
                 b"'sdk-' + os.path.basename(os.path.abspath(self.output_dir)))")
-    if hashlib.sha256(source).hexdigest() != GENERATOR_ORIGINAL or source.count(shared) != 1:
+    if source.count(shared) != 1:
         raise ValueError("Unexpected Python skeleton generator input")
-    patched = source.replace(shared, isolated)
+    return source.replace(shared, isolated)
+
+
+def _generator_source(source: bytes) -> bytes:
+    """Adapt only the pinned generator. Keep worker imports and remote state semantics intact."""
+    source = _sdk_cache_path(source)
+    support = (Path(__file__).resolve().parents[1] / "installer/python/skeleton_cache.py").read_bytes()
+    edits = (
+        (b"class SkeletonGenerator(object):", support + b"\n\nclass SkeletonGenerator(object):"),
+        (b"    def discover_and_process_all_modules(self, name_pattern=None, builtins_only=False):",
+         b"    def discover_and_process_all_modules(self, name_pattern=None, builtins_only=False):\n"
+         b"        with _forge_sdk_lock(self.cache_dir):\n"
+         b"            return self._discover_locked(name_pattern, builtins_only)\n\n"
+         b"    def _discover_locked(self, name_pattern, builtins_only):"),
+        (b"            self.process_module(mod.qname, mod.path)", b"            self._process_locked(mod.qname, mod.path)"),
+        (b"    def process_module(self, mod_name, mod_path=None):",
+         b"    def process_module(self, mod_name, mod_path=None):\n"
+         b"        with _forge_sdk_lock(self.cache_dir):\n"
+         b"            return self._process_locked(mod_name, mod_path)\n\n"
+         b"    def _process_locked(self, mod_name, mod_path):"),
+        # A separate subdirectory prevents copying every other built-in (including
+        # damaged siblings) back into the SDK on every individual repair.
+        (b"        hash_ = builtin_module_hash()",
+         b"        hash_ = sha256_digest((builtin_module_hash() + mod_qname).encode('utf-8'))"),
+        (b"            with fopen(path, 'r') as f:\n                return read_generator_version_from_header(f)",
+         b"            if mod_qname in sys.builtin_module_names and not _forge_valid_builtin(path):\n"
+         b"                return None\n"
+         b"            try:\n"
+         b"                with fopen(path, 'r') as f:\n"
+         b"                    return read_generator_version_from_header(f)\n"
+         b"            except UnicodeError:\n"
+         b"                return None"),
+        (b"        r.flush()\n",
+         b"        r.flush()\n"
+         b"        if module_name in sys.builtin_module_names:\n"
+         b"            for path in skeleton_path_candidates(cache_dir, module_name, init_for_pkg=True):\n"
+         b"                if os.path.isfile(path):\n"
+         b"                    _forge_stamp_builtin(path)\n"
+         b"                    break\n"),
+    )
+    for old, new in edits:
+        if source.count(old) != 1:
+            raise ValueError("Unexpected Python skeleton generator input")
+        source = source.replace(old, new)
+    return source
+
+
+def isolate_skeleton_cache(helper: Path) -> None:
+    """Keep concurrent SDK updates and repairs inside the extracted application."""
+    if helper.is_symlink() or not helper.is_file():
+        raise ValueError("Missing or linked Python skeleton generator")
+    source = helper.read_bytes()
+    if hashlib.sha256(source).hexdigest() != GENERATOR_ORIGINAL:
+        raise ValueError("Unexpected Python skeleton generator input")
+    patched = _generator_source(source)
     if hashlib.sha256(patched).hexdigest() != GENERATOR_PATCHED:
         raise ValueError("Unexpected Python skeleton generator output")
     helper.write_bytes(patched)
@@ -80,7 +130,7 @@ def install_python_runtime(app: Path, runtime: Path) -> None:
     target = app / "plugins/python-ce/lib/python-ce.jar"
     if target.is_symlink() or sha256(target) != "134a18a12a3860a1395dcf327667220743e6c9e8f3fa50c6604884797c93070c":
         raise ValueError("Unexpected staged PythonCore archive")
-    if sha256(runtime) != "8fa28e50a91a502ff9f390fbc5e374ae39a44a2d6fcb29bd2b7398a0eb0b65fa":
+    if sha256(runtime) != "f6fd73f55ad20f635d1d395660d00bb10495b702ed48a3d7731f76da5fec83c1":
         raise ValueError("Unexpected generated PythonCore archive")
     isolate_skeleton_cache(app / GENERATOR)
     shutil.copyfile(runtime, target)

@@ -104,22 +104,14 @@ class WindowsDistributionTest(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b"unexpected archive")
 
     def test_skeleton_cache_reuses_one_sdk_without_sharing_failure_stamps(self):
-        helper = self.root / "core.py"
         source = b"cache = os.path.join(os.path.dirname(self.output_dir), CACHE_DIR_NAME)\n"
-        helper.write_bytes(source)
-        expected = source.replace(b"CACHE_DIR_NAME)",
-                                  b"CACHE_DIR_NAME, 'sdk-' + os.path.basename(os.path.abspath(self.output_dir)))")
-        with patch.object(distribution_support, "GENERATOR_ORIGINAL", distribution_support.sha256(helper)), \
-                patch.object(distribution_support, "GENERATOR_PATCHED",
-                             hashlib.sha256(expected).hexdigest()):
-            distribution_support.isolate_skeleton_cache(helper)
-        self.assertEqual(helper.read_bytes(), expected)
+        patched = distribution_support._sdk_cache_path(source)
 
         def cache_for(directory):
             from types import SimpleNamespace
             import os
             scope = {"os": os, "self": SimpleNamespace(output_dir=str(directory)), "CACHE_DIR_NAME": "cache"}
-            exec(helper.read_bytes(), scope)
+            exec(patched, scope)
             return Path(scope["cache"])
 
         alpha = cache_for(self.root / "111")
@@ -138,9 +130,31 @@ class WindowsDistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "generator input"):
             distribution_support.isolate_skeleton_cache(helper)
         with patch.object(distribution_support, "GENERATOR_ORIGINAL", distribution_support.sha256(helper)):
+            with self.assertRaisesRegex(ValueError, "generator input"):
+                distribution_support.isolate_skeleton_cache(helper)
+        with patch.object(distribution_support, "GENERATOR_ORIGINAL", distribution_support.sha256(helper)), \
+                patch.object(distribution_support, "_generator_source", return_value=b"unexpected"):
             with self.assertRaisesRegex(ValueError, "generator output"):
                 distribution_support.isolate_skeleton_cache(helper)
         self.assertEqual(helper.read_bytes(), source)
+
+    def test_skeleton_integrity_survives_windows_copy_and_rejects_truncation(self):
+        source = ROOT / "installer/python/skeleton_cache.py"
+        spec = importlib.util.spec_from_file_location("skeleton_cache", source)
+        cache = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cache)
+        stub = self.root / "time.py"
+        header = b"# by generator 1.147\n"
+        stub.write_bytes(header + b"def time(): pass\n")
+        self.assertFalse(cache._forge_valid_builtin(stub))
+        cache._forge_stamp_builtin(stub)
+        valid = stub.read_bytes()
+        self.assertTrue(cache._forge_valid_builtin(stub))
+        stub.write_bytes(valid.replace(b"\n", b"\r\n"))
+        self.assertTrue(cache._forge_valid_builtin(stub))
+        for damaged in (header, valid[:-4], valid.replace(b"time", b"gone"), b"\xff"):
+            stub.write_bytes(damaged)
+            self.assertFalse(cache._forge_valid_builtin(stub))
 
     def test_archive_traversal_is_rejected_before_extracting_any_file(self):
         source = self.root / "input.zip"

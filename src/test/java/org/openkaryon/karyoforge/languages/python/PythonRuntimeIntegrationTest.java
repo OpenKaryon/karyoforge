@@ -44,6 +44,57 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class PythonRuntimeIntegrationTest extends PythonRuntimeFixture {
+    public void testLocalSdkRefreshRetainsOnlyCurrentOrExplicitBundledStubs() throws Exception {
+        var type = com.intellij.openapi.roots.OrderRootType.CLASSES;
+        var root = com.jetbrains.python.codeInsight.typing.PyTypeShed.INSTANCE.getThirdPartyStubRoot();
+        assertNotNull(root);
+        var colorama = root.findChild("colorama");
+        var pygments = root.findChild("Pygments");
+        assertNotNull(colorama);
+        assertNotNull(pygments);
+        var data = new com.jetbrains.python.sdk.PythonSdkAdditionalData();
+        var base = List.of(interpreter.getRootProvider().getFiles(type));
+        com.intellij.openapi.application.WriteAction.run(() -> {
+            var model = interpreter.getSdkModificator();
+            model.setSdkAdditionalData(data);
+            model.addRoot(colorama, type);
+            model.commitChanges();
+        });
+        var helper = Class.forName("com.jetbrains.python.sdk.LocalStubRoots", true, PythonSdkUpdater.class.getClassLoader());
+        var retain = helper.getDeclaredMethod("retainStubs", com.intellij.openapi.projectRoots.Sdk.class,
+                List.class, boolean.class, com.intellij.openapi.project.Project.class);
+        var reconcile = helper.getDeclaredMethod("reconcile", com.intellij.util.Processor.class,
+                com.intellij.openapi.projectRoots.Sdk.class, List.class);
+        retain.setAccessible(true);
+        reconcile.setAccessible(true);
+        var current = List.of(interpreter.getRootProvider().getFiles(type));
+        assertEquals(current, retain.invoke(null, interpreter, base, false, getProject()));
+        assertSame(base, retain.invoke(null, interpreter, base, true, getProject()));
+        assertSame(base, retain.invoke(null, interpreter, base, false, null));
+        var missingRoot = base.subList(1, base.size());
+        assertSame(missingRoot, retain.invoke(null, interpreter, missingRoot, false, getProject()));
+        var newRoot = new java.util.ArrayList<>(base);
+        newRoot.add(sourceRoot);
+        assertSame(newRoot, retain.invoke(null, interpreter, newRoot, false, getProject()));
+        var model = interpreter.getSdkModificator();
+        for (var wanted : List.of(List.of(colorama), List.of(pygments), List.of(pygments), List.of())) {
+            @SuppressWarnings("unchecked")
+            var update = (com.intellij.util.Processor<com.intellij.openapi.projectRoots.SdkModificator>)
+                    reconcile.invoke(null, null, interpreter, wanted);
+            boolean changed = !List.of(model.getRoots(type)).stream().filter(f -> f.getParent() == root).toList().equals(wanted);
+            assertEquals(changed, update.process(model));
+            assertEquals(base.size() + wanted.size(), model.getRoots(type).length);
+            assertTrue(List.of(model.getRoots(type)).containsAll(wanted));
+        }
+        // PythonSdkAdditionalData stores virtual file pointers for the plugin lifetime.
+        // Exercise the explicit path rule without leaking a test pointer into that service.
+        var managed = helper.getDeclaredMethod("managed", com.intellij.openapi.vfs.VirtualFile.class, java.util.Set.class);
+        managed.setAccessible(true);
+        assertEquals(true, managed.invoke(null, colorama, java.util.Set.of()));
+        assertEquals(false, managed.invoke(null, colorama, java.util.Set.of(colorama)));
+        assertEquals(false, managed.invoke(null, sourceRoot, java.util.Set.of()));
+    }
+
     public void testNativeScriptAndModuleExecutionWithSelectedInterpreter() throws Exception {
         myFixture.addFileToProject("runtime sources/calculation.py", "def answer():\n    return 42\n");
         var script = myFixture.addFileToProject("runtime sources/application.py",

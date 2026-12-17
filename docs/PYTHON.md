@@ -74,12 +74,34 @@ their binary descriptions. Two interpreters can share identical binaries.
 The standalone builds scope this intermediate cache to the SDK output
 directory so a concurrent interpreter cannot mistake an in-progress mark
 for a failed generation. Each SDK retains its own warm cache, at the cost of
-some additional disk use when environments share binaries. This change
-covers distinct SDK directories. It does not repair previously generated
-files or serialize simultaneous work inside one directory.
+some additional disk use when environments share binaries. Updates targeting
+the same SDK wait for the other writer to finish. Closing the process
+releases the operating system lock.
+
+The local generator checks a checksum at the end of each built-in module
+description. The first update may rebuild older descriptions without this
+checksum. Later updates can recover a missing or truncated description
+from its own cache entry or regenerate it. This check covers built-in
+modules. Third-party extensions and remote state files use their existing
+freshness checks.
+
+Run `python installer/acceptance/check_skeletons.py <application-directory>`
+with the interpreter being tested to verify concurrent writers and recovery
+in a temporary directory.
 
 The packagers check the pinned helper before and after the edit. The SDK
 archive and plugin-only ZIP are unchanged by this step.
+
+### Bundled type stub paths
+
+The standalone build adapts the project SDK refresh in PythonCore 252.
+When the local interpreter paths are unchanged, KaryoForge keeps previously
+attached third-party type stubs until PythonCore computes the current set
+from its installed package snapshot. It then applies only additions and
+removals under the two bundled stub directories. Explicit user paths are
+preserved. A new skeleton directory or changed interpreter paths still
+trigger the platform's base path update. Interpreter setup without a project and
+remote SDK refresh keep their original code paths.
 
 ## Existing local environments
 
@@ -286,6 +308,14 @@ make test-python PYTHON_EXECUTABLE=".venv/Scripts/python.exe"
 On Linux/macOS, use `.venv/bin/python` instead. Runtime dependencies are pinned
 for repeatable acceptance, not installed by KaryoForge. `make test-ide` excludes
 the runtime suite; it does not silently choose the host Python executable.
+
+The separate PyPI test creates its own environment, installs and upgrades
+two SHA-256-pinned wheels without a pip cache, checks the native package list
+and imports, then removes the package. Run it explicitly with network access:
+
+```sh
+./gradlew test --tests '*PythonNetworkPackageTest' -PpythonNetworkTests=true -PpythonExecutable=/absolute/path/to/python
+```
 
 The runtime suite uses a disposable physical source directory containing spaces
 and a controlled child environment. It executes a script and module with an

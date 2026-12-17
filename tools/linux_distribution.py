@@ -27,6 +27,16 @@ WORK = ROOT / "build/linux"
 INSTALLER = ROOT / "installer/linux"
 OUTPUT = ROOT / "build/distributions"
 VM_OPTIONS = "etc/karyoforge/karyoforge64.vmoptions"
+# PythonCore loads native CatBoost on project open, even before an import is
+# requested. Its amd64 binary uses SSSE3, which older virtual CPUs can lack.
+# Keep the ordinary Python import chooser and leave local JVM conffiles intact.
+IMPORT_RANKING = "-Dquickfix.ranking.ml=[IN_EXPERIMENT|ENABLED|DISABLED*]"
+
+
+def launcher_arguments(arguments: list[str], selector: str) -> list[str]:
+    retained = [arg for arg in arguments if not arg.startswith(
+        ("-Didea.vendor.name=", "-Didea.paths.selector=", "-Dquickfix.ranking.ml="))]
+    return retained + ["-Didea.vendor.name=OpenKaryon", f"-Didea.paths.selector={selector}", IMPORT_RANKING]
 
 
 def read_json(path: Path) -> dict:
@@ -133,9 +143,7 @@ def stage(root: Path, inputs: dict, platform_archive: Path, python_archive: Path
     selector = "KaryoForge" + profile_version
     launch["startupWmClass"] = "jetbrains-karyoforge-"
     launch["bootClassPathJarNames"].insert(0, "karyoforge-branding.jar")
-    arguments = [arg for arg in launch["additionalJvmArguments"]
-                 if not arg.startswith(("-Didea.vendor.name=", "-Didea.paths.selector="))]
-    launch["additionalJvmArguments"] = arguments + ["-Didea.vendor.name=OpenKaryon", f"-Didea.paths.selector={selector}"]
+    launch["additionalJvmArguments"] = launcher_arguments(launch["additionalJvmArguments"], selector)
     product.update(name="KaryoForge", productVendor="OpenKaryon", envVarBaseName="KARYOFORGE",
                    dataDirectoryName=selector, svgIconPath="bin/karyoforge.svg")
     write_json(app / "product-info.json", product)
@@ -232,6 +240,8 @@ def check_package(archive: Path, inputs: dict) -> None:
         desktop = (root / "usr/share/applications/karyoforge.desktop").read_text(encoding="utf-8").splitlines()
         if (product["name"] != "KaryoForge" or product["productVendor"] != "OpenKaryon" or launch is None
                 or launch["bootClassPathJarNames"][0] != "karyoforge-branding.jar"
+                or [arg for arg in launch["additionalJvmArguments"]
+                    if arg.startswith("-Dquickfix.ranking.ml=")] != [IMPORT_RANKING]
                 or f'StartupWMClass={launch["startupWmClass"]}' not in desktop):
             raise ValueError("Linux desktop entry and branded launcher disagree")
         smoke(root, folder)

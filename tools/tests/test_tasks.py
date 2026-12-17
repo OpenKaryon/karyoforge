@@ -65,6 +65,23 @@ class TasksTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             TASKS.audit(self.root)
 
+    def test_pythoncore_package_is_limited_to_the_runtime_helper(self):
+        self.write_report(self.report())
+        helper = self.root / "installer/compatibility/LocalStubRoots.java"
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        code = "package com.jetbrains.python.sdk;\nfinal class LocalStubRoots {}\n"
+        helper.write_text(code, encoding="utf-8")
+        TASKS.audit(self.root)
+        copy = helper.with_name("Other.java")
+        copy.write_text(code, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Unexpected project package"):
+            TASKS.audit(self.root)
+        copy.unlink()
+        for invalid in (code.replace(".sdk;", ".other;"), code.replace("final", "public final")):
+            helper.write_text(invalid, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "compatibility helper"):
+                TASKS.audit(self.root)
+
     def test_inventory_requires_disclosed_projection_and_relative_fingerprints(self):
         report = self.report()
         report["identifierProjection"]["publicNamespace"] = "example.wrong"

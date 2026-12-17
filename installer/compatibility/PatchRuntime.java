@@ -12,6 +12,7 @@ import java.util.zip.*;
 import org.jetbrains.org.objectweb.asm.*;
 import org.jetbrains.org.objectweb.asm.commons.GeneratorAdapter;
 import org.jetbrains.org.objectweb.asm.commons.Method;
+import org.jetbrains.org.objectweb.asm.tree.*;
 
 public final class PatchRuntime {
     static final String ADVERTISER =
@@ -521,7 +522,8 @@ public final class PatchRuntime {
 
     // This synchronous Swing tree is already populated. TreeUtil.expandAll attempts a
     // platform read action, which is forbidden in launchOnShow's UI coroutine.
-    // Keep the original saved-state logic and the large-tree threshold intact.
+    // A deeply grouped 5,000-branch repository can take half a second on the EDT.
+    // Use the platform's compact initial view earlier. Restored tree state bypasses this code.
     static byte[] patchDashboard(byte[] input) throws Exception {
         if (!sha(input).equals("aa8aa641c0c62d2010bd99453581764ac2758094d28f64414d6ddd66d7d2f25b"))
             throw new IllegalStateException("Unexpected Git dashboard class");
@@ -529,12 +531,44 @@ public final class PatchRuntime {
         var writer = new ClassWriter(reader, ClassWriter.COMPUTE_FRAMES);
         var expand = new Method("karyoforgeExpandRows", "(Ljavax/swing/JTree;)V");
         int[] calls = {0};
+        int[] limits = {0};
+        int[] initial = {0};
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String signature, String[] exceptions) {
                 var original = super.visitMethod(access, name, desc, signature, exceptions);
+                if (name.equals("updateTree") && desc.equals("()V")) {
+                    // launchOnShow may run before Git has supplied any branches.
+                    // Keep the first restore pending until a group has children.
+                    return new MethodVisitor(Opcodes.ASM9, original) {
+                        @Override
+                        public void visitFieldInsn(int opcode, String owner, String field, String type) {
+                            if (opcode == Opcodes.PUTFIELD && owner.equals(reader.getClassName())
+                                    && field.equals("initialUpdateDone") && type.equals("Z")) {
+                                initial[0]++;
+                                // Preserve an already initialized tree even when a later filter is empty.
+                                super.visitVarInsn(Opcodes.ALOAD, 0);
+                                super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "isEmptyModel", "()Z", false);
+                                super.visitInsn(Opcodes.IXOR);
+                                super.visitVarInsn(Opcodes.ALOAD, 0);
+                                super.visitFieldInsn(Opcodes.GETFIELD, owner, field, type);
+                                super.visitInsn(Opcodes.IOR);
+                            }
+                            super.visitFieldInsn(opcode, owner, field, type);
+                        }
+                    };
+                }
                 if (!name.equals("initDefaultTreeExpandState") || !desc.equals("()V")) return original;
                 return new MethodVisitor(Opcodes.ASM9, original) {
+                    @Override
+                    public void visitIntInsn(int opcode, int operand) {
+                        if (opcode == Opcodes.SIPUSH && operand == 30_000) {
+                            limits[0]++;
+                            operand = 2_000;
+                        }
+                        super.visitIntInsn(opcode, operand);
+                    }
+
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String method, String descriptor, boolean itf) {
                         if (opcode == Opcodes.INVOKESTATIC && owner.equals("com/intellij/util/ui/tree/TreeUtil")
@@ -570,13 +604,68 @@ public final class PatchRuntime {
                 super.visitEnd();
             }
         }, 0);
-        if (calls[0] != 1) throw new IllegalStateException("Unexpected Git dashboard expansion");
+        if (calls[0] != 1 || limits[0] != 1 || initial[0] != 1)
+            throw new IllegalStateException("Unexpected Git dashboard expansion");
+        return writer.toByteArray();
+    }
+
+    static final String UPDATER = "com/jetbrains/python/sdk/PythonSdkUpdater";
+    static final String UPDATE_TASK = UPDATER + "$PyUpdateSdkTask.class";
+    static final String ROOTS = "com/jetbrains/python/sdk/LocalStubRoots";
+
+    // A project refresh can start synchronously when pip has changed sys.path.
+    // Keep the stub roots until the package snapshot is ready in the second phase.
+    static byte[] patchSdkRefresh(String name, byte[] input) throws Exception {
+        boolean task = name.equals(UPDATE_TASK);
+        if (!sha(input).equals(task ? "a1b7242eddb410a3e6d178f88c196b74469e83d2836b7c439c66e6e9d022a2c3"
+                                    : "64565e779ada6e7a6baaf563b2a2004cdb7d271aeedcd95921d165510d2ebbb8"))
+            throw new IllegalStateException("Unexpected SDK updater " + name);
+        var reader = new ClassReader(input);
+        var node = new ClassNode();
+        reader.accept(node, 0);
+        int changed = 0;
+        if (!task) {
+            var source = node.methods.stream().filter(m -> m.name.equals("updateSdkPaths")).findFirst().orElseThrow();
+            for (var insn : source.instructions.toArray()) {
+                if (insn instanceof MethodInsnNode call && call.owner.equals(UPDATER)
+                        && call.name.equals("buildSdkPaths")) {
+                    // Pass the returned list to the helper, with the original sdk, force flag and project.
+                    var code = new InsnList();
+                    code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                    code.add(new InsnNode(Opcodes.SWAP));
+                    code.add(new VarInsnNode(Opcodes.ILOAD, 7));
+                    code.add(new VarInsnNode(Opcodes.ALOAD, 2));
+                    code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ROOTS, "retainStubs",
+                            "(Lcom/intellij/openapi/projectRoots/Sdk;Ljava/util/List;ZLcom/intellij/openapi/project/Project;)Ljava/util/List;", false));
+                    source.instructions.insert(insn, code);
+                    changed++;
+                }
+            }
+        } else {
+            for (var method : node.methods) for (var insn : method.instructions.toArray()) {
+                if (!(insn instanceof MethodInsnNode call) || !call.owner.equals(UPDATER)) continue;
+                if (method.name.equals("addBundledPyiStubsToInterpreterPaths")
+                        && call.name.equals("changeSdkModificator")) {
+                    var code = new InsnList();
+                    code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+                    code.add(new VarInsnNode(Opcodes.ALOAD, 5));
+                    code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ROOTS, "reconcile",
+                            "(Lcom/intellij/util/Processor;Lcom/intellij/openapi/projectRoots/Sdk;"
+                                    + "Ljava/util/List;)Lcom/intellij/util/Processor;", false));
+                    method.instructions.insertBefore(insn, code);
+                    changed++;
+                }
+            }
+        }
+        if (changed != 1) throw new IllegalStateException("Unexpected SDK refresh call sites");
+        var writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
         return writer.toByteArray();
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2)
-            throw new IllegalArgumentException("Usage: PatchRuntime <original.jar> <output.jar>");
+        if (args.length < 2 || args.length > 3)
+            throw new IllegalArgumentException("Usage: PatchRuntime <original.jar> <output.jar> [LocalStubRoots.class]");
         Path input = Path.of(args[0]), output = Path.of(args[1]);
         if (Files.isSymbolicLink(input) || Files.exists(output, LinkOption.NOFOLLOW_LINKS))
             throw new IllegalArgumentException("Use an original file and a new output");
@@ -589,6 +678,8 @@ public final class PatchRuntime {
                 var python = new HashSet<>(ORIGINAL.keySet());
                 python.add(PANEL + ".class");
                 python.add(CONTROLLER);
+                python.add(UPDATER + ".class");
+                python.add(UPDATE_TASK);
                 yield python;
             }
             case "f1791ff550fc4f42e495c1f5ab65779661d002b3c55dc4183209c207345c7bc5" -> Set.of(ADVERTISER);
@@ -602,7 +693,9 @@ public final class PatchRuntime {
                 if (entry == null)
                     throw new IllegalStateException("Missing " + name);
                 byte[] bytes = read(source, entry);
-                if (name.equals(DASHBOARD))
+                if (name.equals(UPDATE_TASK) || name.equals(UPDATER + ".class"))
+                    replacements.put(name, patchSdkRefresh(name, bytes));
+                else if (name.equals(DASHBOARD))
                     replacements.put(name, patchDashboard(bytes));
                 else if (name.equals(CONTROLLER) || name.equals(PANEL + ".class"))
                     replacements.put(name, packageView(name, bytes));
@@ -619,6 +712,17 @@ public final class PatchRuntime {
             }
             try (ZipOutputStream target =
                             new ZipOutputStream(Files.newOutputStream(output, StandardOpenOption.CREATE_NEW))) {
+                if (entries.contains(UPDATE_TASK)) {
+                    byte[] helper = Files.readAllBytes(Path.of(args[2]));
+                    if (seen.contains(ROOTS + ".class") ||
+                            !sha(helper).equals("c3b218536218f0dbaab2fd0c60f852db92395d8ec5a21ad71032a5f2f9d92d07"))
+                        throw new IllegalStateException("Unexpected local SDK helper");
+                    var extra = new ZipEntry(ROOTS + ".class");
+                    extra.setTimeLocal(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+                    target.putNextEntry(extra);
+                    target.write(helper);
+                    target.closeEntry();
+                }
                 // The platform finds templates by enumerating the directory resource.
                 // The JDK ZIP writer does not recreate the vendor's directory index.
                 if (!entries.contains(DASHBOARD)) {

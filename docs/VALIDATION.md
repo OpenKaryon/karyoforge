@@ -1,10 +1,24 @@
 # Local validation evidence
 
-Updated: 2026-11-30 on Windows 11 x64. Current Windows native and GUI tests
+Updated 2026-12-17 on Windows 11 x64. Current Windows native and GUI tests
 use the bundled JBR 21.0.9+1-b1038.78.
-The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.1-SNAPSHOT`.
+The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.3-SNAPSHOT`.
 
-## Current regression and packaging acceptance
+## 0.1.3-SNAPSHOT
+
+The staged Windows application passed 36 packaged checks. The Git dashboard
+now waits for a populated tree before consuming the saved expansion and
+selection. A separate two-launch test with 5,000 local branches recovered
+the selected main branch, two editor tabs and the SQLite file binding.
+The Debian package passed both headless settings profiles. The Linux launcher
+disables the native Python import ranking model by default for compatibility
+with amd64 processors without SSSE3. All 90 tooling tests passed.
+
+These results cover the staged application and package verification. Clean
+Windows installer testing is a separate step. Earlier suite totals below
+apply to the builds on which they were recorded.
+
+## Cache recovery regression and packaging acceptance (2026-11-30)
 
 The cache-recovery product build passed 828 default native checks with no
 failures, errors or skips. Strict pinned-platform verification remains Compatible
