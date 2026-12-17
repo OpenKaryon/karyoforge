@@ -32,6 +32,7 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
     private final JButton discover = new JButton("Discover local kernels");
     private final JButton disconnect = new JButton("Use local kernel");
     private final JLabel serverStatus = new JLabel();
+    private final JLabel summary = new JLabel();
     private JupyterServerDialog.Selection remote;
     private final JComboBox<NotebookKernelSpec> kernels = new JComboBox<>();
     private List<NotebookKernelSpec> discovered = List.of();
@@ -48,6 +49,8 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
         super(new BorderLayout());
         this.project = project;
         this.file = file;
+        summary.putClientProperty("html.disable", true);
+        summary.getAccessibleContext().setAccessibleName("Notebook kernel selection");
         choices.getAccessibleContext().setAccessibleName("Notebook Python interpreter");
         choices.putClientProperty("html.disable", true);
         kernels.putClientProperty("html.disable", true);
@@ -171,10 +174,31 @@ public final class NotebookRuntimePanel extends JPanel implements Disposable {
             kernels.setEnabled(!useServer);
             serverStatus.setText(!useServer ? "" : serverConnection() == null ? "Reconnect to " + preferences().serverUrl(file.getUrl())
                     : "Server: " + remote.connection().base());
+            String caption;
+            String detail;
+            if (useServer) {
+                caption = serverConnection() == null ? "Reconnect to server" : "Server · " + remote.connection().base().getHost();
+                detail = serverStatus.getText();
+            } else if (!interpreter.available()) {
+                caption = "Select Python";
+                detail = interpreter.problem();
+            } else {
+                caption = displayedKernel.name().isEmpty() ? "Python · " + interpreter.description() : displayedKernel.displayName();
+                detail = displayedKernel + " · " + interpreter.executable();
+            }
+            summary.setText(caption);
+            summary.setToolTipText(com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(detail));
+            summary.getAccessibleContext().setAccessibleDescription(detail);
+            summary.setPreferredSize(null);
+            var size = summary.getPreferredSize();
+            size.width = Math.min(JBUI.scale(200), size.width);
+            summary.setPreferredSize(size);
             status.setText(useServer ? "" : interpreter.available()
                     ? "Dependencies not checked. Opening this file starts no Python process." : interpreter.problem());
         } finally { refreshing = false; }
     }
+
+    public JComponent selectionSummary() { return summary; }
 
     public NotebookInterpreter interpreter() { return NotebookInterpreter.resolve(project, file); }
 

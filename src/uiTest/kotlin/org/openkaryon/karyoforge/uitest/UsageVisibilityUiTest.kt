@@ -135,6 +135,7 @@ class UsageVisibilityUiTest {
                 }
                 assertFalse(windowAvailable("KaryoForge Databases")); assertFalse(windowAvailable("KaryoForge Remote"))
             }
+            openNotebookKernelSettings()
             ideFrame { button { byVisibleText("Shutdown kernel") }.click() }
             awaitCondition("Explicit kernel management stays available after all role changes", 2.minutes) {
                 notebookStatus().startsWith("Kernel session closed.") && !ui.button { byVisibleText("Shutdown kernel") }.isEnabled()

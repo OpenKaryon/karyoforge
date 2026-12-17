@@ -240,6 +240,40 @@ public final class NotebookCellEditingIntegrationTest extends BasePlatformTestCa
         } finally { Disposer.dispose(editor); }
     }
 
+    public void testCompactActionsExpandWithoutChangingTheNotebook() throws Exception {
+        var file = fixture("compact.ipynb", ORIGINAL);
+        var editor = new NotebookEditor(getProject(), file);
+        try {
+            var kernel = NotebookEditorIntegrationTest.components(editor.getComponent(), JPanel.class).stream()
+                    .filter(panel -> "Notebook kernel options".equals(panel.getAccessibleContext().getAccessibleName()))
+                    .findFirst().orElseThrow();
+            var settings = button(editor, "Notebook kernel settings");
+            assertFalse(kernel.isVisible());
+            assertFalse(button(editor, "Next cells").isVisible());
+            assertFalse(button(editor, "Previous cells").isVisible());
+            assertTrue(button(editor, "Run cell 1").isVisible());
+            assertFalse(button(editor, "Delete cell 1").isVisible());
+            var bar = (JPanel) kernel.getParent();
+            for (int width : new int[]{460, 1100, 1386}) {
+                org.openkaryon.karyoforge.NativePanelEvidence.capture(bar, "notebook", width);
+            }
+            settings.doClick(0);
+            assertTrue(kernel.isVisible());
+            org.openkaryon.karyoforge.NativePanelEvidence.capture(bar, "kernel", 1100);
+            org.openkaryon.karyoforge.NativePanelEvidence.capture(bar, "kernel", 460);
+            button(editor, "Cell 1 options").doClick(0);
+            assertTrue(button(editor, "Delete cell 1").isVisible());
+            assertTrue(button(editor, "Clear cell 1 outputs").isVisible());
+            assertFalse(button(editor, "Move cell 1 up").isEnabled());
+            button(editor, "Cell 1 options").doClick(0);
+            assertFalse(button(editor, "Clear cell 1 outputs").isVisible());
+            settings.doClick(0);
+            assertFalse(kernel.isVisible());
+            assertEquals(ORIGINAL, FileDocumentManager.getInstance().getDocument(file).getText());
+            assertFalse(editor.isModified());
+        } finally { Disposer.dispose(editor); }
+    }
+
     public void testToolbarWrapsAtNarrowWidthsAndWithLargerControls() {
         var editor = new NotebookEditor(getProject(), fixture("layout.ipynb", ORIGINAL));
         try {
@@ -248,6 +282,12 @@ public final class NotebookCellEditingIntegrationTest extends BasePlatformTestCa
                     .findFirst().orElseThrow();
             for (float scale : new float[]{1f, 1.5f}) {
                 for (var item : toolbar.getComponents()) item.setFont(item.getFont().deriveFont(13f * scale));
+                toolbar.setSize(1386, 1000);
+                toolbar.doLayout();
+                int centre = toolbar.getComponent(0).getY() + toolbar.getComponent(0).getHeight() / 2;
+                for (var item : toolbar.getComponents()) if (item.isVisible()) {
+                    assertTrue(item.getY() <= centre && centre < item.getY() + item.getHeight());
+                }
                 toolbar.setSize(460, 1000);
                 toolbar.doLayout();
                 int height = toolbar.getPreferredSize().height;

@@ -26,13 +26,22 @@ interface NotebookComboState { fun getSelectedItem(): String? }
 @Remote("javax.swing.JLabel")
 interface NotebookLabelState { fun getText(): String? }
 
+internal fun Driver.openNotebookKernelSettings() {
+    ideFrame {
+        if (button { byVisibleText("Kernel settings") }.present()) button { byVisibleText("Kernel settings") }.click()
+        button { byVisibleText("Hide kernel settings") }.shouldBe("Kernel controls are expanded", present, 1.minutes)
+    }
+}
+
 internal fun Driver.chooseNotebookPython(python: Path = VmIde.notebookPython) {
+    openNotebookKernelSettings()
     ideFrame { button { byVisibleText("Choose executable...") }.click() }
     selectFile(python)
     awaitCondition("The notebook shows the explicitly selected Python") { notebookUsesPython(python) }
 }
 
 internal fun Driver.notebookPythonChoice(): String {
+    openNotebookKernelSettings()
     var result = ""
     ideFrame {
         val choice = comboBox { byAccessibleName("Notebook Python interpreter") }

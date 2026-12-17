@@ -111,11 +111,9 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         var toolbar = actions();
         toolbar.add(runAll);
         toolbar.add(stopKernel);
-        toolbar.add(restartKernel);
-        toolbar.add(shutdownKernel);
-        toolbar.add(previous);
-        toolbar.add(pageLabel);
-        toolbar.add(next);
+        var settings = new JButton("Kernel settings");
+        settings.getAccessibleContext().setAccessibleName("Notebook kernel settings");
+        toolbar.add(settings);
         toolbar.add(addCellButton("Add Code", CellType.CODE));
         toolbar.add(addCellButton("Add Markdown", CellType.MARKDOWN));
         toolbar.add(addCellButton("Add Raw", CellType.RAW));
@@ -129,14 +127,32 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         restartKernel.addActionListener(event -> execution.restart());
         shutdownKernel.addActionListener(event -> execution.shutdown("Kernel session closed. Run explicitly to open another session."));
         runtime = new org.openkaryon.karyoforge.notebook.runtime.NotebookRuntimePanel(project, file);
+        toolbar.add(runtime.selectionSummary(), 3);
+        toolbar.add(previous);
+        toolbar.add(pageLabel);
+        toolbar.add(next);
+        var kernelPanel = new JPanel(new BorderLayout());
+        var lifecycle = actions();
+        lifecycle.add(restartKernel);
+        lifecycle.add(shutdownKernel);
+        kernelPanel.add(runtime, BorderLayout.CENTER);
+        kernelPanel.add(lifecycle, BorderLayout.SOUTH);
+        kernelPanel.getAccessibleContext().setAccessibleName("Notebook kernel options");
+        kernelPanel.setVisible(false);
+        settings.addActionListener(event -> {
+            kernelPanel.setVisible(!kernelPanel.isVisible());
+            settings.setText(kernelPanel.isVisible() ? "Hide kernel settings" : "Kernel settings");
+            component.revalidate();
+            component.repaint();
+        });
         Disposer.register(this, runtime);
         pythonCells = new NotebookPythonCells(project, file, runtime, () -> {
             if (!disposed && !dirty && notebook != null) render();
         });
         Disposer.register(this, pythonCells);
         var header = new JPanel(new BorderLayout());
-        header.add(runtime, BorderLayout.NORTH);
-        header.add(toolbar, BorderLayout.CENTER);
+        header.add(toolbar, BorderLayout.NORTH);
+        header.add(kernelPanel, BorderLayout.CENTER);
         component.add(header, BorderLayout.NORTH);
         component.add(page, BorderLayout.CENTER);
         var footer = new JPanel(new BorderLayout());
@@ -240,6 +256,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         int end = Math.min(size, pageStart + PAGE_SIZE);
         previous.setEnabled(pageStart > 0);
         next.setEnabled(end < size);
+        previous.setVisible(size > PAGE_SIZE);
+        next.setVisible(size > PAGE_SIZE);
         pageLabel.setText(size == 0 ? "No cells" : "Cells " + (pageStart + 1) + "–" + end + " of " + size);
         for (int index = pageStart; index < end; index++) {
             NotebookDocument.Cell cell = notebook.cellAt(index);
@@ -435,6 +453,8 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
         cells.removeAll();
         previous.setEnabled(false);
         next.setEnabled(false);
+        previous.setVisible(false);
+        next.setVisible(false);
         pageLabel.setText("Notebook source retained");
         updateEditingButtons();
         var text = new JTextArea(message);
@@ -490,25 +510,29 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             if (edit("Change notebook cell type", model -> model.setCellType(cell.id(), kinds[choice]), true)) focusCell(cell.id());
         });
         controls.add(type);
+        var more = cellButton("More", "Show move, delete and output actions for this cell");
+        more.getAccessibleContext().setAccessibleName("Cell " + (index + 1) + " options");
+        controls.add(more);
+        var extra = new ArrayList<JButton>();
         var up = cellButton("↑", "Move up");
         up.getAccessibleContext().setAccessibleName("Move cell " + (index + 1) + " up");
         up.setEnabled(canWrite() && cell.isEditable() && index > 0);
         up.addActionListener(event -> {
             if (edit("Move notebook cell", model -> model.moveCell(cell.id(), model.indexOf(cell.id()) - 1), true)) focusCell(cell.id());
         });
-        controls.add(up);
+        extra.add(up);
         var down = cellButton("↓", "Move down");
         down.getAccessibleContext().setAccessibleName("Move cell " + (index + 1) + " down");
         down.setEnabled(canWrite() && cell.isEditable() && index + 1 < notebook.cells().size());
         down.addActionListener(event -> {
             if (edit("Move notebook cell", model -> model.moveCell(cell.id(), model.indexOf(cell.id()) + 1), true)) focusCell(cell.id());
         });
-        controls.add(down);
+        extra.add(down);
         var delete = cellButton("Delete", "Delete cell");
         delete.getAccessibleContext().setAccessibleName("Delete cell " + (index + 1));
         delete.setEnabled(canWrite() && cell.isDeletable());
         delete.addActionListener(event -> edit("Delete notebook cell", model -> model.removeCell(cell.id()), true));
-        controls.add(delete);
+        extra.add(delete);
         if (cell.type() == CellType.CODE) {
             var run = new JButton("Run cell");
             run.getAccessibleContext().setAccessibleName("Run cell " + (index + 1));
@@ -526,8 +550,20 @@ public final class NotebookEditor extends UserDataHolderBase implements Document
             clear.addActionListener(event -> {
                 if (edit("Clear notebook outputs", model -> model.clearOutputs(cell.id()), true)) focusCell(cell.id());
             });
-            controls.add(clear);
+            extra.add(clear);
         }
+        for (var item : extra) {
+            item.setVisible(false);
+            controls.add(item);
+        }
+        more.addActionListener(event -> {
+            boolean expand = !extra.getFirst().isVisible();
+            for (var item : extra) item.setVisible(expand);
+            more.setText(expand ? "Less" : "More");
+            more.setToolTipText(expand ? "Hide additional cell actions" : "Show move, delete and output actions for this cell");
+            controls.revalidate();
+            controls.repaint();
+        });
         return controls;
     }
 

@@ -47,6 +47,30 @@ public final class NotebookRemoteServerTest extends TestCase {
         }
     }
 
+    public void testLongUnicodeServerPathUsesTheRequestedDirectory() throws Exception {
+        String root = "owned-work/fixture-" + java.util.UUID.randomUUID();
+        String path = root + "/данные проекта".repeat(22) + "/результаты";
+        assertTrue(path.length() > 260);
+        var setup = new RemoteNotebookKernel(connection("", ""));
+        try {
+            setup.start();
+            assertEquals("ok", setup.execute("from pathlib import Path\nfolder = Path('" + path + "')\n"
+                    + "folder.mkdir(parents=True)\n(folder / 'marker').write_text('fixture-ready')").status());
+            try {
+                var kernel = new RemoteNotebookKernel(connection("", path.replace('/', '\\')));
+                try {
+                    kernel.start();
+                    var result = kernel.execute("from pathlib import Path\nprint(Path('marker').read_text())");
+                    assertEquals(result.outputs().toString(), "ok", result.status());
+                    assertTrue(result.outputs().toString().contains("fixture-ready"));
+                } finally { kernel.close(); awaitClosed(kernel); }
+            } finally {
+                assertEquals("ok", setup.execute("(folder / 'marker').unlink()\n"
+                        + "while folder != Path('owned-work'):\n    folder.rmdir()\n    folder = folder.parent").status());
+            }
+        } finally { setup.close(); awaitClosed(setup); }
+    }
+
     public void testExistingKernelSurvivesDetachAndReconnect() throws Exception {
         try (var client = new JupyterServerClient(connection("", ""))) {
             var configuration = new JsonObject();

@@ -65,6 +65,7 @@ class NotebookCellEditingUiTest {
                 x { contains(byVisibleText("Clear this cell's outputs before converting")) }
                     .shouldBe("Conversion preserves existing saved results", present, 2.minutes)
                 assertEquals(original, file.readText())
+                button { byAccessibleName("Cell 1 options") }.click()
                 button { byAccessibleName("Clear cell 1 outputs") }.click()
                 comboBox { byAccessibleName("Cell 1 type") }.selectItemContains("Markdown")
                 x { byAccessibleName("Markdown cell 1 source") }.shouldBe("The cell changes to Markdown after explicit output clearing", present, 2.minutes)
@@ -73,8 +74,10 @@ class NotebookCellEditingUiTest {
                 raw.shouldBe("A new Raw cell is editable", present, 2.minutes)
                 raw.click()
                 ui.pasteText("raw-note")
+                button { byAccessibleName("Cell 2 options") }.click()
                 button { byAccessibleName("Move cell 2 up") }.click()
                 x { byAccessibleName("Raw cell 1 source") }.shouldBe("The new cell moves without losing its source", present, 2.minutes)
+                button { byAccessibleName("Cell 1 options") }.click()
                 button { byAccessibleName("Delete cell 1") }.click()
                 invokeAction("SaveAll")
                 awaitCondition("The explicit deletion is saved") { !file.readText().contains("raw-note") && file.readText() != original }
@@ -87,6 +90,7 @@ class NotebookCellEditingUiTest {
             }
             openOwnedFile(locked)
             ideFrame {
+                button { byAccessibleName("Cell 1 options") }.click()
                 assertFalse(button { byAccessibleName("Delete cell 1") }.isEnabled())
                 assertFalse(comboBox { byAccessibleName("Cell 1 type") }.isEnabled())
             }

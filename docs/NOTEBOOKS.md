@@ -27,6 +27,13 @@ markup is displayed literally. Code cells can execute in a local or explicitly c
 
 ## Local interpreter and kernel selection
 
+The toolbar shows the current runtime next to **Run All** and **Stop**.
+Open **Kernel settings** to select an interpreter, local kernel or Jupyter
+server, check dependencies, restart or shut down the kernel. Hiding these
+settings leaves the running session intact. Open **More** on an individual
+cell for move, delete and output actions. Expanding or hiding the controls
+does not edit the file.
+
 The notebook header can follow the owning module's cached Python SDK, select an
 existing local Python SDK, choose a local executable, or explicitly select no
 interpreter. Selection is stored per notebook URL in the project's workspace
