@@ -72,7 +72,7 @@
         <fileTypeOverrider implementation="org.openkaryon.karyoforge.data.preview.LogPreviewProvider$TextType"/>
         <fileEditorProvider implementation="org.openkaryon.karyoforge.data.preview.LogPreviewProvider"/>
         <fileTypeOverrider implementation="org.openkaryon.karyoforge.notebook.editor.NotebookJsonType" order="first"/>
-        <fileEditorProvider implementation="org.openkaryon.karyoforge.notebook.editor.NotebookEditorProvider" order="first"/>
+        <fileEditorProvider fileType="JSON" implementation="org.openkaryon.karyoforge.notebook.editor.NotebookEditorProvider" order="first"/>
         <applicationConfigurable parentId="tools" id="org.openkaryon.karyoforge.settings"
                                  displayName="KaryoForge"
                                  instance="org.openkaryon.karyoforge.settings.EditingSettingsConfigurable"/>

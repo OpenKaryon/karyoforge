@@ -75,7 +75,7 @@ the build origin separately.
 Install an archive built for your system with APT. For a development build:
 
 ```sh
-sudo apt install ./build/distributions/karyoforge_0.1.3~snapshot_amd64.deb
+sudo apt install ./build/distributions/karyoforge_0.1.4~snapshot_amd64.deb
 karyoforge
 ```
 

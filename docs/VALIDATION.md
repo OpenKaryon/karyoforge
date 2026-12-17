@@ -2,7 +2,18 @@
 
 Updated 2026-12-17 on Windows 11 x64. Current Windows native and GUI tests
 use the bundled JBR 21.0.9+1-b1038.78.
-The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.3-SNAPSHOT`.
+The public plugin ID is `org.openkaryon.karyoforge`, version `0.1.4-SNAPSHOT`.
+
+## 0.1.4-SNAPSHOT
+
+The platform filters Markdown and notebook editors by file type before
+running their provider checks. Notebook files still use the JSON document
+model and require the ipynb extension. Both editor suites passed (12 tests).
+The DEB opened Python, Markdown and notebook files on a fresh Linux profile
+and again after restart under Xvfb. Both runs checked the visible editor
+and the IDE log. The staged application passed all 36 packaged checks,
+and 9,215 installer files matched the staging tree and uninstall manifest.
+The installer wizard on a clean Windows system remains a separate check.
 
 ## 0.1.3-SNAPSHOT
 

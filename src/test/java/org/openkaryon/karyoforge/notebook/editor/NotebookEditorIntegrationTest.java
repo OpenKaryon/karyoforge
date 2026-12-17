@@ -6,6 +6,7 @@ import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorPolicy;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
+import com.intellij.openapi.fileEditor.ex.FileEditorProviderManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -32,7 +33,13 @@ public final class NotebookEditorIntegrationTest extends BasePlatformTestCase {
         assertTrue(provider.accept(getProject(), file));
         assertEquals("JSON", file.getFileType().getName());
         assertEquals(source, FileDocumentManager.getInstance().getDocument(file).getText());
-        assertFalse(provider.accept(getProject(), fixture("ordinary.json", "{}")));
+        var manager = FileEditorProviderManager.getInstance();
+        assertTrue(manager.getProviderList(getProject(), file).contains(provider));
+        for (String name : List.of("ordinary.json", "ordinary.py", "ordinary.md")) {
+            var other = fixture(name, "{}");
+            assertFalse(provider.accept(getProject(), other));
+            assertFalse(manager.getProviderList(getProject(), other).contains(provider));
+        }
     }
 
     public void testRegisteredNotebookProvidesTheNativeTextEditorContractForProjectRestore() throws Exception {
