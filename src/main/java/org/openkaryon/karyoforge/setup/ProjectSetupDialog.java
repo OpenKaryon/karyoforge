@@ -7,10 +7,13 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.ui.components.*;
+import com.intellij.ui.DocumentAdapter;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.text.JTextComponent;
 import java.awt.*;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,6 +27,7 @@ public final class ProjectSetupDialog extends DialogWrapper {
     private final boolean initialOffer;
     final JBCheckBox offer = new JBCheckBox("Offer project setup when opening projects");
     final List<ChoiceRow> choices = new ArrayList<>();
+    private JComponent content;
     private List<String> applied = List.of();
     record ChoiceRow(JBCheckBox selected, Supplier<ProjectSetupApplier.Choice> value) {}
     public ProjectSetupDialog(Project project, ProjectAssessment.Result result) {
@@ -33,6 +37,7 @@ public final class ProjectSetupDialog extends DialogWrapper {
     }
     public List<String> applied() { return applied; }
     @Override protected JComponent createCenterPanel() {
+        if (content != null) return content;
         var rows = column();
         if (result.items().isEmpty()) rows.add(text("No supported project technologies were found in the inspected file names."));
         for (var item : result.items()) {
@@ -62,29 +67,92 @@ public final class ProjectSetupDialog extends DialogWrapper {
         panel.add(text("Checked items are applied only with Apply Selected. Nothing is installed or downloaded. Explicit assessment checks Python versions and kernel packages. Language-server choices affect application settings; interpreter choices affect the selected modules."), BorderLayout.NORTH);
         var scroll = new JBScrollPane(rows); scroll.setMinimumSize(new Dimension(JBUI.scale(480), JBUI.scale(160)));
         panel.add(scroll, BorderLayout.CENTER); panel.add(offer, BorderLayout.SOUTH);
-        panel.setPreferredSize(new Dimension(JBUI.scale(780), JBUI.scale(530))); return panel;
+        panel.setPreferredSize(new Dimension(JBUI.scale(780), JBUI.scale(530)));
+        content = panel;
+        return panel;
     }
     private void python(ProjectAssessment.Item item, JPanel section) {
         var selected = check("Configure Python", !item.interpreters().isEmpty()); section.add(selected);
-        var picker = new JComboBox<>(item.interpreters().toArray(SetupPython.Candidate[]::new));
+        var candidates = new java.util.LinkedHashMap<String, SetupPython.Candidate>();
+        for (var candidate : item.interpreters()) candidates.putIfAbsent(candidate.executable().toString(), candidate);
+        // The editable value must remain a path, even after editing a discovered interpreter.
+        var picker = new JComboBox<>(candidates.keySet().toArray(String[]::new));
+        picker.setPrototypeDisplayValue("m".repeat(34));
         picker.setEditable(true);
         picker.getAccessibleContext().setAccessibleName("Setup Python interpreter");
-        ((JComponent) picker.getEditor().getEditorComponent()).getAccessibleContext().setAccessibleName("Setup Python executable");
+        var editor = (JTextComponent) picker.getEditor().getEditorComponent();
+        editor.getAccessibleContext().setAccessibleName("Setup Python executable");
+        var info = new JBLabel();
+        info.putClientProperty("html.disable", true);
+        info.getAccessibleContext().setAccessibleName("Setup Python details");
+        Runnable refresh = () -> {
+            String path = editor.getText();
+            var candidate = candidates.get(path);
+            info.setText(path.isBlank() ? "Choose an executable." : candidate == null
+                    ? "Custom path · Not checked" : details(candidate));
+        };
+        editor.getDocument().addDocumentListener(new DocumentAdapter() {
+            @Override protected void textChanged(DocumentEvent event) { refresh.run(); }
+        });
+        refresh.run();
         var browse = new JButton("Browse Python..."); browse.addActionListener(unused -> choose("Choose Python Executable", file -> {
-            var candidate = new SetupPython.Candidate(file, SetupPython.Source.PATH, null); picker.addItem(candidate); picker.setSelectedItem(candidate); selected.setSelected(true);
+            picker.setSelectedItem(file.toString()); selected.setSelected(true);
         }));
-        section.add(row(picker, browse)); var modules = new ArrayList<ProjectAssessment.ModuleState>();
+        var line = new JPanel(new BorderLayout(JBUI.scale(6), 0));
+        line.setAlignmentX(Component.LEFT_ALIGNMENT);
+        line.add(picker, BorderLayout.CENTER);
+        line.add(browse, BorderLayout.EAST);
+        section.add(line);
+        section.add(info);
+        var modules = item.modules();
         var moduleChecks = new ArrayList<JBCheckBox>();
-        for (var module : item.modules()) { var box = check("Use Python for module " + module.module().getName(), true); section.add(box); moduleChecks.add(box); modules.add(module); }
+        var count = new JBLabel();
+        count.getAccessibleContext().setAccessibleName("Setup Python module count");
+        var all = new JButton("Select all");
+        var none = new JButton("Clear selection");
+        if (modules.size() > 1) section.add(row(count, all, none));
+        Runnable update = () -> {
+            long total = moduleChecks.stream().filter(AbstractButton::isSelected).count();
+            count.setText(total + " of " + modules.size() + " modules selected");
+            all.setEnabled(selected.isSelected() && total < modules.size());
+            none.setEnabled(selected.isSelected() && total > 0);
+        };
+        for (var module : modules) {
+            String title = "Use Python for module " + module.module().getName();
+            String sdk = module.sdkName() == null ? "No SDK" : module.sdkName();
+            var box = check(title + " · " + (module.inherited() ? "Inherited: " : "") + sdk, true);
+            box.getAccessibleContext().setAccessibleName(title);
+            box.setEnabled(selected.isSelected());
+            box.addActionListener(event -> update.run());
+            section.add(box);
+            moduleChecks.add(box);
+        }
+        all.addActionListener(event -> { moduleChecks.forEach(box -> box.setSelected(true)); update.run(); });
+        none.addActionListener(event -> { moduleChecks.forEach(box -> box.setSelected(false)); update.run(); });
+        selected.addItemListener(event -> {
+            moduleChecks.forEach(box -> box.setEnabled(selected.isSelected()));
+            update.run();
+        });
+        update.run();
         choices.add(new ChoiceRow(selected, () -> {
-            Object value = picker.getEditor().getItem();
-            Path executable = value instanceof SetupPython.Candidate candidate ? candidate.executable()
-                    : value instanceof String text && !text.isBlank() ? Path.of(text) : null;
-            if (executable == null) throw new IllegalArgumentException("Choose a Python interpreter or uncheck Configure Python.");
+            if (editor.getText().isBlank()) throw new IllegalArgumentException("Choose a Python interpreter or uncheck Configure Python.");
+            Path executable = Path.of(editor.getText());
             var chosen = new ArrayList<ProjectAssessment.ModuleState>();
             for (int i = 0; i < modules.size(); i++) if (moduleChecks.get(i).isSelected()) chosen.add(modules.get(i));
             return new ProjectSetupApplier.PythonChoice(executable, chosen);
         }));
+    }
+    private static String details(SetupPython.Candidate candidate) {
+        String origin = switch (candidate.source()) {
+            case PROJECT_ENVIRONMENT -> "Project environment";
+            case CONFIGURED -> "Configured SDK";
+            case PATH -> "PATH";
+            case LAUNCHER -> "Python launcher";
+        };
+        var probe = candidate.probe();
+        if (probe == null) return origin + " · Version and kernel unverified";
+        return "Python " + probe.version() + " · " + origin + (probe.jupyterReady()
+                ? " · Jupyter kernel ready" : " · Jupyter kernel dependencies missing");
     }
     private void server(ProjectAssessment.Item item, JPanel section) {
         if (!ProjectAssessment.SERVERS.containsKey(item.kind().pack()) && item.executables().isEmpty()) return;

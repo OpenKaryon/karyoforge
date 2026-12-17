@@ -4,14 +4,18 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.roots.ProjectRootManager;
+import com.intellij.openapi.util.SystemInfo;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.testFramework.fixtures.TempDirTestFixture;
 import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl;
 import com.jetbrains.python.sdk.PythonSdkUtil;
+import org.openkaryon.karyoforge.languages.python.PythonInterpreters;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -37,6 +41,45 @@ public final class SetupPythonRuntimeIntegrationTest extends BasePlatformTestCas
         ProjectSetupApplier.apply(getProject(), List.of(new ProjectSetupApplier.PythonChoice(python(), List.of(current))));
         assertSame(assigned, PythonSdkUtil.findPythonSdk(getModule()));
     }
+    public void testMissingAndRelocatedVenvRequireExplicitReassignment() throws Exception {
+        Path root = myFixture.getTempDirFixture().findOrCreateDir("migration test").toNioPath();
+        Path original = root.resolve(".venv");
+        Path relocated = root.resolve("venv");
+        String relative = SystemInfo.isWindows ? "Scripts/python.exe" : "bin/python3";
+        var tools = new SetupTools(Map.of(), root, SystemInfo.isWindows);
+        assertNotNull(SetupPython.capture(python(), List.of("-I", "-m", "venv", "--without-pip", original.toString()), () -> {}));
+        var roots = ModuleRootManager.getInstance(getModule());
+        var projectSdk = ProjectRootManager.getInstance(getProject()).getProjectSdk();
+        var initial = new ProjectAssessment.ModuleState(getModule(), roots.getSdk());
+        ProjectSetupApplier.apply(getProject(), List.of(new ProjectSetupApplier.PythonChoice(original.resolve(relative), List.of(initial))));
+        var assigned = roots.getSdk();
+        assertNotNull(assigned);
+        var draft = new ProjectAssessment.ModuleState(getModule(), assigned);
+        Path outside = Files.move(original, root.resolve("unavailable"));
+        assertEquals(PythonInterpreters.Status.UNREADY, PythonInterpreters.status(getModule()));
+        assertFalse(SetupPython.quick(List.of(root), tools, () -> {}).stream().anyMatch(c -> c.executable().startsWith(original)));
+        try {
+            ProjectSetupApplier.apply(getProject(), List.of(new ProjectSetupApplier.PythonChoice(original.resolve(relative), List.of(draft))));
+            fail("The selected environment disappeared");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("was not found"));
+        }
+        Files.move(outside, relocated);
+        var candidate = SetupPython.quick(List.of(root), tools, () -> {}).stream()
+                .filter(c -> c.source() == SetupPython.Source.PROJECT_ENVIRONMENT).findFirst().orElseThrow();
+        assertEquals(relocated.resolve(relative), candidate.executable());
+        assertSame(assigned, roots.getSdk());
+        var current = new ProjectAssessment.ModuleState(getModule(), roots.getSdk());
+        ProjectSetupApplier.apply(getProject(), List.of(new ProjectSetupApplier.PythonChoice(candidate.executable(), List.of(current))));
+        assertEquals(PythonInterpreters.Status.READY, PythonInterpreters.status(getModule()));
+        assertSame(projectSdk, ProjectRootManager.getInstance(getProject()).getProjectSdk());
+        Path home = Path.of(roots.getSdk().getHomePath());
+        assertEquals(candidate.executable(), home);
+        var prefix = SetupPython.capture(home, List.of("-I", "-c", "import sys; print(sys.prefix)"), () -> {});
+        assertNotNull(prefix);
+        assertTrue(Files.isSameFile(relocated, Path.of(prefix.strip())));
+    }
+
     public void testCancellationTerminatesOnlyTheProbeProcessCreatedByThisRequest() throws Exception {
         Path marker = myFixture.getTempDirFixture().findOrCreateDir("probe cancellation").toNioPath().resolve("owned-pid.txt"); var checks = new AtomicInteger();
         String code = "import os,time;from pathlib import Path;Path(" + quote(marker) + ").write_text(str(os.getpid()));time.sleep(30)";

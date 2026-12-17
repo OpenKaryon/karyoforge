@@ -4,7 +4,6 @@ import com.intellij.execution.RunManager;
 import com.intellij.execution.configurations.ConfigurationTypeUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.ui.EditorNotifications;
 import com.intellij.util.execution.ParametersListUtil;
 import org.openkaryon.karyoforge.languages.nextflow.NextflowServerSettings;
@@ -75,8 +74,8 @@ public final class ProjectSetupApplier {
                 for (var state : python.modules()) {
                     var module = state.module();
                     if (module.isDisposed() || module.getProject() != project || !modules.add(module)
-                            || ModuleRootManager.getInstance(module).getSdk() != state.sdk()
-                            || ModuleRootManager.getInstance(module).isSdkInherited() != state.inherited()
+                            || !ProjectAssessment.acceptsPythonSdk(module)
+                            || !state.isCurrent()
                             || PythonInterpreters.status(module) == PythonInterpreters.Status.READY
                             && ExistingPythonEnvironments.registered(python.executable()) != com.jetbrains.python.sdk.PythonSdkUtil.findPythonSdk(module))
                         throw new IllegalArgumentException("Module interpreter choices changed. Reopen project setup.");

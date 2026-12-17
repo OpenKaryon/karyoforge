@@ -90,6 +90,49 @@ public final class BuildImportDefaultsIntegrationTest extends BasePlatformTestCa
         assertEquals(AutoReloadType.ALL, tracking.getAutoReloadType());
     }
 
+    public void testClosingPreservesExistingOptOutAndManualReloadChange() {
+        linking.setEnabledAutoLink(false);
+        defaults.apply();
+        tracking.setAutoReloadType(AutoReloadType.ALL);
+        defaults.restoreBeforeSave();
+        defaults.restoreBeforeSave();
+        assertFalse(linking.isEnabledAutoLink());
+        assertEquals(AutoReloadType.ALL, tracking.getAutoReloadType());
+        assertNull(defaults.getState().previousAutoLink);
+        assertNull(defaults.getState().previousAutoReload);
+        assertTrue(preferences.requiresExplicitImport());
+    }
+
+    public void testClosingDoesNotTriggerPendingBuild() {
+        Registry.get("external.system.auto.import.disabled").setValue(false, getTestRootDisposable());
+        AutoImportProjectTracker.Companion.enableAutoReloadInTests(getTestRootDisposable());
+        var tracker = (AutoImportProjectTracker) ExternalSystemProjectTracker.getInstance(getProject());
+        tracker.setDispatcherMergingSpan(0);
+        var file = myFixture.addFileToProject("pending.build", "value = 1\n").getVirtualFile();
+        var build = new TrackedBuild(file.getPath());
+        tracking.setAutoReloadType(AutoReloadType.ALL);
+        defaults.apply();
+        tracker.register(build, getTestRootDisposable());
+        tracker.activate(build.getProjectId());
+        tracker.markDirty(build.getProjectId());
+        tracker.scheduleChangeProcessing();
+        PlatformTestUtil.waitForAlarm(500);
+        assertEquals(0, build.reloads.get());
+        defaults.restoreBeforeSave();
+        assertEquals(AutoReloadType.ALL, tracking.getAutoReloadType());
+        assertTrue(linking.isEnabledAutoLink());
+        // Simulate cancellation after the final save. The project is still open.
+        PlatformTestUtil.waitWithEventsDispatching("Restore the policy after a cancelled close",
+                () -> tracking.getAutoReloadType() == AutoReloadType.NONE, 5);
+        assertFalse(linking.isEnabledAutoLink());
+        PlatformTestUtil.waitForAlarm(500);
+        assertEquals(0, build.reloads.get());
+        tracker.scheduleProjectRefresh();
+        PlatformTestUtil.waitWithEventsDispatching("Explicit refresh remains available",
+                () -> build.reloads.get() == 1, 5);
+        assertTrue(build.explicitReload);
+    }
+
     public void testSettingsSavePreferenceOnlyOnApply() {
         var page = new BuildImportConfigurable();
         try {

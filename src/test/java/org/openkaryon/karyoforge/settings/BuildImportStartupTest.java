@@ -1,11 +1,13 @@
 package org.openkaryon.karyoforge.settings;
 
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings;
 import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTrackerSettings.AutoReloadType;
 import com.intellij.openapi.externalSystem.autolink.ExternalSystemUnlinkedProjectSettings;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.project.ex.ProjectManagerEx;
 import com.intellij.openapi.startup.StartupActivity;
 import com.intellij.openapi.util.JDOMUtil;
@@ -39,6 +41,37 @@ public final class BuildImportStartupTest extends HeavyPlatformTestCase {
             BuildImportPreferences.getInstance().loadState(previous);
         } finally {
             super.tearDown();
+        }
+    }
+
+    public void testNormalCloseDoesNotExportImportPolicyToOtherIdes() throws Exception {
+        var directory = createTempDirectory().toPath();
+        var idea = Files.createDirectories(directory.resolve(".idea"));
+        var misc = idea.resolve("misc.xml");
+        Files.writeString(misc, """
+                <project version="4"><component name="OtherSettings"><option name="keep" value="Ω"/></component></project>
+                """);
+        var observation = checkAtStartup(directory);
+        for (int i = 0; i < 2; i++) {
+            observation.set(null);
+            var project = open(directory);
+            try {
+                assertPolicyBeforeStartup(observation);
+                PlatformTestUtil.saveProject(project, true);
+                assertTrue(Files.readString(misc).contains("UnlinkedProjectSettings"));
+                // Unit-test mode installs a no-op SaveAndSyncHandler. Drive the real
+                // message bus, then persist the state explicitly as the desktop does.
+                ApplicationManager.getApplication().getMessageBus().syncPublisher(ProjectManager.TOPIC)
+                        .projectClosingBeforeSave(project);
+                assertTrue(ExternalSystemUnlinkedProjectSettings.getInstance(project).isEnabledAutoLink());
+                assertNull(project.getService(ProjectBuildImportDefaults.class).getState().previousAutoReload);
+                PlatformTestUtil.saveProject(project, true);
+            } finally {
+                ProjectManagerEx.getInstanceEx().forceCloseProject(project);
+            }
+            String saved = Files.readString(misc);
+            assertTrue(saved, saved.contains("Ω"));
+            assertFalse(saved, saved.contains("UnlinkedProjectSettings"));
         }
     }
 

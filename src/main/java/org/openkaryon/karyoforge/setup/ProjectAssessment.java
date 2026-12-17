@@ -9,6 +9,10 @@ import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.roots.ModuleJdkOrderEntry;
+import com.intellij.openapi.roots.ProjectRootManager;
+import com.jetbrains.python.sdk.PythonSdkType;
+import com.jetbrains.python.sdk.PythonSdkUtil;
 import org.openkaryon.karyoforge.languages.nextflow.NextflowServerSettings;
 import org.openkaryon.karyoforge.languages.packs.LanguagePack;
 import org.openkaryon.karyoforge.languages.packs.LanguagePackSettings;
@@ -22,8 +26,27 @@ import java.util.*;
 /** Read-only evidence and existing native state. Explicit assessment may probe Python; passive offers do not. */
 public final class ProjectAssessment {
     public enum State { READY, ACTIONABLE, MANUAL, INFO }
-    public record ModuleState(Module module, Sdk sdk, boolean inherited) {
-        public ModuleState(Module module, Sdk sdk) { this(module, sdk, ModuleRootManager.getInstance(module).isSdkInherited()); }
+    public record ModuleState(Module module, Sdk sdk, boolean inherited, String sdkName) {
+        public ModuleState(Module module, Sdk sdk) {
+            this(module, sdk, ModuleRootManager.getInstance(module).isSdkInherited(), bindingName(module, sdk));
+        }
+
+        private static String bindingName(Module module, Sdk sdk) {
+            // Distinct unresolved references both return null from getSdk().
+            if (sdk != null) return sdk.getName();
+            var roots = ModuleRootManager.getInstance(module);
+            if (roots.isSdkInherited()) return ProjectRootManager.getInstance(module.getProject()).getProjectSdkName();
+            for (var entry : roots.getOrderEntries()) {
+                if (entry instanceof ModuleJdkOrderEntry binding) return binding.getJdkName();
+            }
+            return null;
+        }
+
+        boolean isCurrent() {
+            var roots = ModuleRootManager.getInstance(module);
+            return roots.getSdk() == sdk && roots.isSdkInherited() == inherited
+                    && Objects.equals(sdkName, bindingName(module, sdk));
+        }
     }
     public record Server(String executable, List<String> arguments) { public Server { arguments = List.copyOf(arguments); } }
     static final Map<LanguagePack, Server> SERVERS = Map.of(
@@ -101,19 +124,58 @@ public final class ProjectAssessment {
         }
         check.run(); return new Result(items, scan);
     }
+    // An unresolved SDK still carries a binding in the project files, e.g. after a machine change.
+    static boolean acceptsPythonSdk(Module module) {
+        var roots = ModuleRootManager.getInstance(module);
+        var sdk = roots.getSdk();
+        if (sdk != null) return PythonSdkUtil.isPythonSdk(sdk);
+        if (roots.isSdkInherited()) {
+            var project = ProjectRootManager.getInstance(module.getProject());
+            return project.getProjectSdkName() == null
+                    || PythonSdkType.getInstance().getName().equals(project.getProjectSdkTypeName());
+        }
+        for (var entry : roots.getOrderEntries()) {
+            if (entry instanceof ModuleJdkOrderEntry binding) {
+                return PythonSdkType.getInstance().getName().equals(binding.getJdkTypeName());
+            }
+        }
+        return true;
+    }
+
     private static Item python(Project project, ProjectScan.Match evidence, List<SetupPython.Candidate> candidates) {
-        var modules = ReadAction.compute(() -> {
-            var result = new ArrayList<ModuleState>();
-            for (Module module : ModuleManager.getInstance(project).getModules()) if (!module.isDisposed() && PythonInterpreters.status(module) != PythonInterpreters.Status.READY)
-                result.add(new ModuleState(module, ModuleRootManager.getInstance(module).getSdk()));
-            return result;
+        return ReadAction.compute(() -> {
+            var modules = new ArrayList<ModuleState>();
+            int ready = 0;
+            boolean protectedSdk = false;
+            for (Module module : ModuleManager.getInstance(project).getModules()) {
+                if (module.isDisposed()) continue;
+                if (!acceptsPythonSdk(module)) {
+                    protectedSdk = true;
+                } else if (PythonInterpreters.status(module) == PythonInterpreters.Status.READY) {
+                    ready++;
+                } else {
+                    modules.add(new ModuleState(module, ModuleRootManager.getInstance(module).getSdk()));
+                }
+            }
+            State state;
+            String status;
+            if (!modules.isEmpty()) {
+                state = candidates.isEmpty() ? State.MANUAL : State.ACTIONABLE;
+                status = "Choose an existing Python interpreter for the selected modules.";
+            } else if (ready > 0) {
+                state = State.READY;
+                status = "Python interpreters are ready.";
+            } else if (protectedSdk) {
+                state = State.INFO;
+                status = "To replace an SDK explicitly, use Choose Python Interpreter.";
+            } else {
+                state = State.MANUAL;
+                status = "This project has no module to assign an interpreter to.";
+            }
+            if (protectedSdk) status += " Modules with other SDKs are excluded from Python setup.";
+            return item(ProjectKind.PYTHON, evidence, state, status, candidates, modules,
+                    List.of(), List.of(), List.of(), List.of(), null, "");
         });
-        boolean anyModules = ReadAction.compute(() -> ModuleManager.getInstance(project).getModules().length > 0);
-        State state = !anyModules ? State.MANUAL : modules.isEmpty() ? State.READY : candidates.isEmpty() ? State.MANUAL : State.ACTIONABLE;
-        String status = !anyModules ? "This project has no module to assign an interpreter to."
-                : modules.isEmpty() ? "The project modules already have ready Python interpreters."
-                : "Choose an existing Python interpreter for the selected modules. Existing ready interpreters are preserved.";
-        return item(ProjectKind.PYTHON, evidence, state, status, candidates, modules, List.of(), List.of(), List.of(), List.of(), null, "");
     }
     private static Item pack(Project project, Path root, ProjectKind kind, ProjectScan.Match evidence, SetupTools tools) {
         LanguagePack pack = kind.pack(); var profile = LanguagePackSettings.getInstance().profile(pack);

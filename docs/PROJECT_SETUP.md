@@ -28,6 +28,13 @@ If a limit is reached, the dialog states that evidence is partial.
 
 ## Interpreter and server choices
 
+The editable field contains only the executable path. The line below shows
+the discovery source, detected Python version and kernel package check when
+available. Editing a path does not run it. An unrecognized value is marked
+as unchecked. Module rows show the existing SDK name and inheritance, even
+when the previous interpreter is unavailable. Use **Select all** or **Clear
+selection** to change the draft for several eligible modules at once.
+
 Python candidates include marked `.venv`, `venv`, `env` and `.env` directories
 under project/module roots, local registered SDKs and PATH. Existing Conda prefixes
 are recognized by `conda-meta`; their Python executable can be at the prefix root
@@ -41,10 +48,17 @@ and output overflow terminate that owned process. Terminal escape sequences do
 not bypass raw-output accounting. Several candidates may be probed in one
 assessment. Passive startup assessment uses process-free discovery instead.
 
-Choose an interpreter and the modules to configure. Ready module SDKs are
-preserved. Applying uses PythonCore's SDK initialization and reuses a registered
-SDK for the same invocation path. Changed SDK selections or inheritance settings
-invalidate an older draft. See [Python development](PYTHON.md) for the existing
+Choose an interpreter and the modules to configure. Batch setup skips modules
+with ready Python interpreters or a different SDK, including inherited JDKs
+and JDK references that cannot be resolved on this machine. A missing Python
+environment can still be replaced. To deliberately change a single module's
+SDK, use **Choose Python Interpreter**.
+
+Applying uses PythonCore's SDK initialization and reuses a registered
+SDK for the same invocation path. Changes to SDK selection, inheritance or the
+name of an unresolved SDK invalidate an older draft. If a virtual environment
+moves, reopen setup and select a working interpreter at the new location.
+See [Python development](PYTHON.md) for the existing
 module interpreter, environment and editor workflows.
 
 Go, Rust, C/C++, C#, Fortran, Haskell, Julia, WDL and CWL can offer known installed
