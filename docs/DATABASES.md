@@ -20,6 +20,13 @@ including the selected driver, TLS trust file and SSH configuration. Renaming
 a profile keeps that entry. Changing the destination or removing the profile
 clears its prior entry. Database settings contain no passwords.
 
+When moving a profile, keep the application settings and the project's SQL
+file bindings together. Review local paths and enter credentials again on the
+new machine. If two saved entries share an ID, neither is available to editors.
+The conflicting entries stay in the settings file for recovery. Back up
+`karyoforge-databases.xml` with the IDE closed and restore a known good copy,
+or create fresh profiles and explicitly rebind the affected SQL files.
+
 SQLite opens an existing file read-only by default and verifies the
 connection's query-only setting. Select a table or view and choose **Show
 Rows**, or enter a SELECT or WITH query. **Run SQL** and Ctrl+Enter run one
@@ -62,6 +69,12 @@ session owner and offers **Retry Driver Cleanup** for that source. The retry
 works on retired connections and temporary connection tests.
 
 ## SQL editor
+
+In the editor toolbar, check the selected profile, access mode and destination
+before choosing **Run statement** or **Explain**. Both use the selection or
+the statement at the caret. Hover over a shortened destination for the full
+address or local path. Profiles sharing a name include a short identifier in
+the picker. Opening the picker does not make a connection.
 
 **Open SQL Console** opens a native editor tab bound to its data source.
 Choose a saved **Data Source** above the editor to switch the console without
@@ -223,8 +236,20 @@ make test-postgresql POSTGRES_DRIVER="/path/to/postgresql-42.7.14.jar" OPENSSH_E
 
 ## MySQL
 
-Choose **Add Server Source → MySQL**, a loopback endpoint and a verified
-MySQL Connector/J 26.7.0 JAR. The connection verifies the server's transaction
+Choose **Add Server Source → MySQL** and a verified MySQL Connector/J 26.7.0
+JAR. For a remote server, enable **Verify server TLS certificate and host name**
+and select the issuing CA certificate or CA bundle (X.509, up to 1 MiB).
+Enter the host name covered by the server certificate. The driver uses
+`VERIFY_IDENTITY` with a temporary trust store containing only the selected CAs.
+Missing or invalid certificates stop the connection. The saved profile contains
+the CA path. Select the file again if that path changes on another computer.
+Changing the CA path requires entering the password again.
+
+Existing local profiles keep their loopback-only mode without TLS. The MySQL
+dialog also accepts verified TLS on loopback. SSH forwarding in this version
+is available for PostgreSQL.
+
+The connection verifies the server's transaction
 access mode and SQL quoting mode. By default it opens read-only. A writable
 profile supports transaction-safe SQL with explicit **Commit** or
 **Rollback**. The table grid remains a read-only view. A read-only connection
@@ -234,7 +259,7 @@ The catalog shows tables and views in the selected database. **Inspect**
 uses declared keys, columns and the server's SHOW CREATE definition.
 Use EXPLAIN SELECT or EXPLAIN WITH for a query plan. The SQL console accepts
 one statement and refuses session changes, executable comments and
-implicit-commit commands. Direct connections use loopback without TLS.
+implicit-commit commands.
 
 The owned test fixture runs MySQL 8.4.11 with Connector/J 26.7.0
 (SHA-256 `69084713593a4aa8d07c383619b9639276f08bccf8faf1c562178147d389b1e1`).

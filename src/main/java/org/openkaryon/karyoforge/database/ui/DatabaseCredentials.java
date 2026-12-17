@@ -56,7 +56,10 @@ final class DatabaseCredentials {
                             ssh.knownHosts(), ssh.target(), ssh.targetPort());
                 }
             }
-            case MysqlSource mysql -> append(identity, mysql.host(), mysql.port(), mysql.database());
+            case MysqlSource mysql -> {
+                append(identity, mysql.host(), mysql.port(), mysql.database());
+                if (mysql.verifiedTls()) append(identity, mysql.caFile());
+            }
             case ClickHouseSource click -> append(identity, "127.0.0.1", click.port(), click.database());
             default -> throw new IllegalArgumentException("This data source does not accept a database password.");
         }

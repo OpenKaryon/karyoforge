@@ -24,7 +24,6 @@ import java.util.Map;
 
 import static org.openkaryon.karyoforge.database.ui.DatabaseSessionPanel.button;
 import static org.openkaryon.karyoforge.database.ui.DatabaseSessionPanel.controls;
-import static org.openkaryon.karyoforge.database.ui.DatabaseSessionPanel.literalListRenderer;
 
 /** Selects among independent source workspaces in this project. */
 final class DatabasesPanel extends JPanel implements Disposable {
@@ -56,12 +55,16 @@ final class DatabasesPanel extends JPanel implements Disposable {
         editorBridge = project.getService(DatabaseEditorBridge.class);
         editorBridge.attach(this);
         profiles.getAccessibleContext().setAccessibleName("Database data sources");
-        profiles.setRenderer(literalListRenderer());
         empty.getAccessibleContext().setAccessibleName("Database status");
         empty.putClientProperty("html.disable", true);
         toolbar.add(controls(profiles, add, addDuck, addServer, edit, remove, limits), BorderLayout.NORTH);
         add(toolbar, BorderLayout.NORTH);
         add(viewer, BorderLayout.CENTER);
+        if (sources.hasConflicts()) {
+            var warning = new JBLabel("Duplicate data source IDs. Restore the profiles or create new sources and rebind SQL files.");
+            warning.setToolTipText("Conflicting entries are kept in karyoforge-databases.xml and cannot be selected.");
+            add(warning, BorderLayout.SOUTH);
+        }
         profiles.addActionListener(event -> {
             if (!refreshing) showSelectedSource();
         });
@@ -77,6 +80,8 @@ final class DatabasesPanel extends JPanel implements Disposable {
         refreshing = true;
         try {
             profiles.setModel(new DefaultComboBoxModel<>(options.toArray(DatabaseSources.Profile[]::new)));
+            DatabaseSourcePresentation.configure(profiles, options);
+            if (sources.hasConflicts() && sources.profile(preferred) == null) profiles.setSelectedIndex(-1);
             for (var profile : options) {
                 if (profile.id().equals(preferred)) {
                     profiles.setSelectedItem(profile);

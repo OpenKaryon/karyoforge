@@ -1,6 +1,7 @@
 package org.openkaryon.karyoforge.database.core;
 
 import org.junit.Test;
+import org.openkaryon.karyoforge.database.ui.TransferredDatabaseProfile;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -33,7 +34,7 @@ public final class PostgresqlSshJdbcSessionTest {
                 envPath(knownHosts), "127.0.0.1", 5432);
         var source = new PostgresqlSource("Owned SSH database", dbHost, 5432, "karyoforge_acceptance", "postgres",
                 Path.of(System.getProperty("karyoforge.database.postgresql.driver")), false, envPath("KARYOFORGE_TEST_PG_CA"), route);
-        var session = new JdbcSession(source);
+        var session = TransferredDatabaseProfile.reopen(source);
         char[] password = System.getenv("KARYOFORGE_TEST_PG_PASSWORD").toCharArray();
         try {
             session.connect(password);

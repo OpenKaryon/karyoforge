@@ -17,6 +17,7 @@ import org.openkaryon.karyoforge.database.core.SshForwarding;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -26,8 +27,11 @@ import java.util.UUID;
 @State(name = "org.openkaryon.karyoforge.database.sources", storages = @Storage("karyoforge-databases.xml"))
 public final class DatabaseSources implements PersistentStateComponent<DatabaseSources.Snapshot> {
     private final LinkedHashMap<String, Profile> profiles = new LinkedHashMap<>();
+    private final List<Entry> ambiguous = new ArrayList<>();
 
     synchronized List<Profile> profiles() { return List.copyOf(profiles.values()); }
+
+    synchronized boolean hasConflicts() { return !ambiguous.isEmpty(); }
 
     synchronized Profile profile(String id) { return profiles.get(id); }
 
@@ -83,20 +87,36 @@ public final class DatabaseSources implements PersistentStateComponent<DatabaseS
                     row.port = mysql.port();
                     row.database = mysql.database();
                     row.user = mysql.user();
+                    if (mysql.verifiedTls()) row.caFile = mysql.caFile().toString();
                 }
             }
             state.entries.add(row);
         }
+        // Keep conflicting entries for manual recovery without making them selectable.
+        state.entries.addAll(ambiguous);
         return state;
     }
 
     @Override public synchronized void loadState(@NotNull Snapshot state) {
         profiles.clear();
+        ambiguous.clear();
         if (state.entries == null) return;
+        var seen = new HashSet<String>();
+        var conflicts = new HashSet<String>();
+        for (var entry : state.entries) {
+            if (entry == null || entry.id == null) continue;
+            String key = entry.id.toLowerCase(java.util.Locale.ROOT);
+            if (!seen.add(key)) conflicts.add(key);
+        }
         for (var entry : state.entries) {
             if (entry == null || entry.id == null) continue;
             try {
                 String id = UUID.fromString(entry.id).toString();
+                if (!id.equalsIgnoreCase(entry.id)) continue;
+                if (conflicts.contains(id)) {
+                    ambiguous.add(entry);
+                    continue;
+                }
                 DatabaseSource source = switch (entry.kind == null ? "sqlite" : entry.kind) {
                     case "sqlite" -> new SqliteSource(entry.name, Path.of(entry.database), Path.of(entry.driver), entry.writable);
                     case "duckdb" -> new DuckDbSource(entry.name, Path.of(entry.database), Path.of(entry.driver), entry.writable);
@@ -106,12 +126,13 @@ public final class DatabaseSources implements PersistentStateComponent<DatabaseS
                     case "clickhouse" -> new ClickHouseSource(entry.name, entry.port, entry.database, entry.user, Path.of(entry.driver));
                     case "mysql", "mariadb" -> new MysqlSource(entry.name, entry.host, entry.port, entry.database, entry.user,
                             Path.of(entry.driver), entry.writable,
-                            "mariadb".equals(entry.kind) ? MysqlSource.Variant.MARIADB : MysqlSource.Variant.MYSQL);
+                            "mariadb".equals(entry.kind) ? MysqlSource.Variant.MARIADB : MysqlSource.Variant.MYSQL,
+                            entry.caFile == null ? null : Path.of(entry.caFile));
                     default -> throw new IllegalArgumentException("Unknown database source.");
                 };
                 ResultLimits limits = entry.resultLimits == null ? ResultLimits.DEFAULT : entry.resultLimits.value();
                 var timeouts = entry.resultLimits == null ? DatabaseTimeouts.DEFAULT : entry.resultLimits.timeouts(source);
-                profiles.putIfAbsent(id, new Profile(id, source, limits, timeouts));
+                profiles.put(id, new Profile(id, source, limits, timeouts));
             } catch (IllegalArgumentException | NullPointerException invalid) {
                 // A malformed saved profile must not prevent valid profiles from loading.
             }

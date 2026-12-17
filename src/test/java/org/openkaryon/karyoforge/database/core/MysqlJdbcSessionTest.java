@@ -1,6 +1,7 @@
 package org.openkaryon.karyoforge.database.core;
 
 import org.junit.Test;
+import org.openkaryon.karyoforge.database.ui.TransferredDatabaseProfile;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -88,15 +89,36 @@ public final class MysqlJdbcSessionTest {
         }
     }
 
+    @Test public void verifiesTlsIdentityAndRejectsMismatchedHostOrAuthorityWithoutFallback() {
+        org.junit.Assume.assumeTrue(variant() == MysqlSource.Variant.MYSQL);
+        Path ca = Path.of(System.getenv("KARYOFORGE_TEST_MYSQL_CA"));
+        Path other = Path.of(System.getenv("KARYOFORGE_TEST_MYSQL_OTHER_CA"));
+        String check = "SELECT VARIABLE_VALUE FROM performance_schema.session_status WHERE VARIABLE_NAME='Ssl_cipher'";
+        try (var session = open(false, "localhost", ca)) {
+            assertFalse(scalar(session, check).isBlank());
+            assertEquals("205", scalar(session, "SELECT count(*) FROM samples"));
+        }
+        assertThrows(DatabaseProblem.class, () -> open(false, "localhost", other));
+        assertThrows(DatabaseProblem.class, () -> open(false, "127.0.0.1", ca));
+        assertThrows(DatabaseProblem.class, () -> open(false, "localhost", ca.resolveSibling("missing.pem")));
+        try (var retry = open(false, "localhost", ca)) {
+            assertFalse(scalar(retry, check).isBlank());
+        }
+    }
+
     private static MysqlSource.Variant variant() {
         return MysqlSource.Variant.valueOf(System.getenv("KARYOFORGE_TEST_MYSQL_VARIANT"));
     }
 
     private static JdbcSession open(boolean writable) {
-        var source = new MysqlSource("Owned " + variant().title(), "127.0.0.1", Integer.parseInt(System.getenv("KARYOFORGE_TEST_MYSQL_PORT")),
+        return open(writable, "127.0.0.1", null);
+    }
+
+    private static JdbcSession open(boolean writable, String host, Path ca) {
+        var source = new MysqlSource("Owned " + variant().title(), host, Integer.parseInt(System.getenv("KARYOFORGE_TEST_MYSQL_PORT")),
                 "karyoforge_acceptance", System.getenv("KARYOFORGE_TEST_MYSQL_USER"),
-                Path.of(System.getProperty("karyoforge.database.mysql.driver")), writable, variant());
-        var session = new JdbcSession(source);
+                Path.of(System.getProperty("karyoforge.database.mysql.driver")), writable, variant(), ca);
+        var session = ca == null ? new JdbcSession(source) : TransferredDatabaseProfile.reopen(source);
         char[] password = System.getenv("KARYOFORGE_TEST_MYSQL_PASSWORD").toCharArray();
         try {
             session.connect(password);

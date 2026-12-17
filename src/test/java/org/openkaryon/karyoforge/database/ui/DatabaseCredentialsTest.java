@@ -1,6 +1,7 @@
 package org.openkaryon.karyoforge.database.ui;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import org.openkaryon.karyoforge.database.core.MysqlSource;
 import org.openkaryon.karyoforge.database.core.PostgresqlSource;
 
 import java.nio.file.Path;
@@ -8,6 +9,31 @@ import java.util.Arrays;
 import java.util.UUID;
 
 public final class DatabaseCredentialsTest extends BasePlatformTestCase {
+    public void testMysqlTlsAuthorityIsPartOfThePasswordDestination() {
+        String id = UUID.randomUUID().toString();
+        Path driver = Path.of(getProject().getBasePath()).resolve("mysql.jar");
+        var plain = mysql(id, driver, null);
+        var secured = mysql(id, driver, driver.resolveSibling("ca.pem"));
+        var changed = mysql(id, driver, driver.resolveSibling("unrelated.pem"));
+        assertFalse(DatabaseCredentials.sameDestination(plain, secured));
+        assertFalse(DatabaseCredentials.sameDestination(secured, changed));
+        char[] testPassword = "local test credential".toCharArray();
+        try {
+            DatabaseCredentials.remember(secured, testPassword);
+            assertTrue(Arrays.equals(testPassword, DatabaseCredentials.recall(secured)));
+            assertEquals(0, DatabaseCredentials.recall(plain).length);
+            assertEquals(0, DatabaseCredentials.recall(changed).length);
+        } finally {
+            Arrays.fill(testPassword, '\0');
+            DatabaseCredentials.forget(secured);
+        }
+    }
+
+    private static DatabaseSources.Profile mysql(String id, Path driver, Path ca) {
+        return new DatabaseSources.Profile(id, new MysqlSource("MySQL", "127.0.0.1", 3306,
+                "owned", "fixture", driver, false, MysqlSource.Variant.MYSQL, ca));
+    }
+
     public void testRememberedPasswordFollowsTheDestinationAndCanBeCleared() {
         String id = UUID.randomUUID().toString();
         Path driver = Path.of(getProject().getBasePath()).resolve("owned-driver.jar");

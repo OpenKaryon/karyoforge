@@ -3,7 +3,12 @@ package org.openkaryon.karyoforge.database.core;
 import org.openkaryon.karyoforge.database.driver.PinnedJdbcBundle;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.PreparedStatement;
@@ -13,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
 
 final class MysqlFamilyBackend implements JdbcBackend {
     private static final PinnedJdbcBundle.Jar MYSQL_CONNECTOR = new PinnedJdbcBundle.Jar("mysql-connector-j-26.7.0.jar", 2_613_206,
@@ -60,7 +66,6 @@ final class MysqlFamilyBackend implements JdbcBackend {
     @Override public Connection connect(Driver driver, char[] password) throws SQLException {
         var properties = new Properties();
         properties.setProperty("user", source.user());
-        properties.setProperty("password", password == null ? "" : new String(password));
         properties.setProperty("connectTimeout", Integer.toString(timeouts.connectSeconds() * 1000));
         properties.setProperty("socketTimeout", Integer.toString((timeouts.querySeconds() + 5) * 1000));
         properties.setProperty("allowMultiQueries", "false");
@@ -73,17 +78,19 @@ final class MysqlFamilyBackend implements JdbcBackend {
             mysqlProperties(properties);
         }
         try {
+            properties.setProperty("password", password == null ? "" : new String(password));
             return driver.connect(source.jdbcUrl(), properties);
         } finally {
             properties.clear();
         }
     }
 
-    private static void mysqlProperties(Properties properties) {
+    private void mysqlProperties(Properties properties) {
         properties.setProperty("allowLoadLocalInfile", "false");
         properties.setProperty("allowUrlInLocalInfile", "false");
-        properties.setProperty("allowPublicKeyRetrieval", "true");
-        properties.setProperty("sslMode", "DISABLED");
+        properties.setProperty("allowPublicKeyRetrieval", Boolean.toString(!source.verifiedTls()));
+        properties.setProperty("sslMode", source.verifiedTls() ? "VERIFY_IDENTITY" : "DISABLED");
+        if (source.verifiedTls()) configureTrust(properties);
         properties.setProperty("fallbackToSystemKeyStore", "false");
         properties.setProperty("fallbackToSystemTrustStore", "false");
         properties.setProperty("readOnlyPropagatesToServer", "true");
@@ -92,6 +99,35 @@ final class MysqlFamilyBackend implements JdbcBackend {
                 "authentication_oci_client,authentication_kerberos_client,authentication_ldap_sasl_client,"
                 + "authentication_webauthn_client,authentication_openid_connect_client,mysql_clear_password");
         properties.setProperty("logger", "com.mysql.cj.log.NullLogger");
+    }
+
+    private void configureTrust(Properties properties) {
+        // Connector/J expects a Java trust store. Keep only the selected CAs,
+        // beside the session's private driver copy, including for query cancellation.
+        var ca = source.caFile();
+        try {
+            if (!Files.isRegularFile(ca) || Files.size(ca) > 1024 * 1024) throw new IOException();
+            var store = KeyStore.getInstance("PKCS12");
+            store.load(null, null);
+            try (var input = Files.newInputStream(ca)) {
+                for (var cert : CertificateFactory.getInstance("X.509").generateCertificates(input)) {
+                    if (!(cert instanceof X509Certificate x509) || x509.getBasicConstraints() < 0) throw new IOException();
+                    x509.checkValidity();
+                    store.setCertificateEntry("ca-" + store.size(), cert);
+                }
+            }
+            if (store.size() == 0) throw new IOException();
+            String password = UUID.randomUUID().toString();
+            var file = bundle.createTrustStore();
+            try (var output = Files.newOutputStream(file)) {
+                store.store(output, password.toCharArray());
+            }
+            properties.setProperty("trustCertificateKeyStoreUrl", file.toUri().toASCIIString());
+            properties.setProperty("trustCertificateKeyStoreType", "PKCS12");
+            properties.setProperty("trustCertificateKeyStorePassword", password);
+        } catch (IOException | GeneralSecurityException invalid) {
+            throw new DatabaseProblem("Choose a readable MySQL CA file containing valid X.509 CA certificates (up to 1 MiB).");
+        }
     }
 
     @Override public void initialize(Connection connection) throws SQLException {

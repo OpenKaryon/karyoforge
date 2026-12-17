@@ -10,6 +10,7 @@ import re
 import secrets
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 from postgres_fixture import docker
@@ -49,6 +50,30 @@ DELIMITER ;
     subprocess.run(["docker", "exec", "-i", "--env", "MYSQL_PWD", container, client,
                     "--user=root", "--database=" + DATABASE], env={**os.environ, "MYSQL_PWD": root_password},
                    input=sql, text=True, encoding="utf-8", check=True, timeout=30)
+
+
+def provision_tls(container: str, directory: Path, root_password: str) -> dict[str, str]:
+    # Replace the owned server's auto-generated certificate with one for localhost only.
+    setup = r"""
+set -eu
+cd /var/lib/mysql
+openssl req -new -key server-key.pem -subj '/CN=localhost' -out server.req
+printf '%s\n' 'subjectAltName=DNS:localhost' 'extendedKeyUsage=serverAuth' > extensions
+openssl x509 -req -in server.req -CA ca.pem -CAkey ca-key.pem -CAcreateserial \
+    -days 2 -sha256 -extfile extensions -out server-cert.pem
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Unrelated fixture CA' \
+    -addext 'basicConstraints=critical,CA:TRUE' -keyout other.key -out other.pem >/dev/null 2>&1
+"""
+    docker("exec", "-u", "mysql", container, "sh", "-c", setup)
+    docker("exec", "--env", "MYSQL_PWD", container, "mysql", "--user=root", "--execute",
+           "ALTER INSTANCE RELOAD TLS; GRANT SELECT ON performance_schema.session_status TO 'karyoforge_query'@'%';",
+           env={**os.environ, "MYSQL_PWD": root_password})
+    for name in ("ca.pem", "other.pem"):
+        # Docker Desktop's archive API may not see files inside a tmpfs mount.
+        pem = docker("exec", "-u", "mysql", container, "cat", f"/var/lib/mysql/{name}")
+        (directory / name).write_bytes((pem + "\n").encode("ascii"))
+    return {"KARYOFORGE_TEST_MYSQL_CA": str(directory / "ca.pem"),
+            "KARYOFORGE_TEST_MYSQL_OTHER_CA": str(directory / "other.pem")}
 
 
 def main() -> int:
@@ -93,8 +118,11 @@ def main() -> int:
         tests = {**os.environ, "KARYOFORGE_TEST_MYSQL_PORT": binding.group(1),
                  "KARYOFORGE_TEST_MYSQL_USER": USER, "KARYOFORGE_TEST_MYSQL_PASSWORD": user_password,
                  "KARYOFORGE_TEST_MYSQL_VARIANT": prefix}
-        print(f"Running JDBC acceptance on the owned {name} container.", flush=True)
-        return subprocess.run(gradle_command(ROOT, tasks), cwd=ROOT, env=tests, check=False).returncode
+        with TemporaryDirectory(prefix="karyoforge-mysql-certs-") as directory:
+            if args.engine == "mysql":
+                tests.update(provision_tls(container, Path(directory), root_password))
+            print(f"Running JDBC acceptance on the owned {name} container.", flush=True)
+            return subprocess.run(gradle_command(ROOT, tasks), cwd=ROOT, env=tests, check=False).returncode
     finally:
         docker("stop", "--time", "5", container)
 

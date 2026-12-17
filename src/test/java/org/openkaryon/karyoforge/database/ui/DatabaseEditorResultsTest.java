@@ -147,9 +147,15 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
             var header = provider.collectNotificationData(getProject(), switched).apply(opened[0]);
             var selector = find(header, JComboBox.class, item -> true);
             assertEquals(first, ((DatabaseSources.Profile) selector.getSelectedItem()).id());
+            var destination = find(header, JLabel.class,
+                    item -> "SQL destination".equals(item.getAccessibleContext().getAccessibleName()));
+            assertTrue(destination.getText(), destination.getText().contains(firstDatabase.toString()));
+            assertTrue(find(header, JButton.class, item -> item.getText().equals("Run statement")).isEnabled());
+            assertTrue(find(header, JButton.class, item -> item.getText().equals("Explain")).isEnabled());
             var previousStatus = find(panel, JLabel.class,
                     item -> "Database status".equals(item.getAccessibleContext().getAccessibleName()));
             selector.setSelectedItem(sources.profiles().getLast());
+            assertTrue(destination.getText(), destination.getText().contains(secondDatabase.toString()));
             await(() -> previousStatus.getText().startsWith("Stopped paging."));
 
             assertEquals(second, switched.binding().sourceId());
@@ -203,9 +209,25 @@ public final class DatabaseEditorResultsTest extends BasePlatformTestCase {
         var a = myFixture.addFileToProject("a.sql", query).getVirtualFile();
         var b = myFixture.addFileToProject("b.sql", query).getVirtualFile();
         try {
-            manager.openFile(a, true);
+            var opened = manager.openFile(a, true);
             manager.openFile(b, true);
-            bridge.bindFile(a, first);
+            var header = DatabaseConsoleSourceBar.create(getProject(), a, opened[0]);
+            var run = find(header, JButton.class, item -> item.getText().equals("Run statement"));
+            var mode = find(header, JLabel.class, item -> "SQL access mode".equals(item.getAccessibleContext().getAccessibleName()));
+            assertFalse(run.isEnabled());
+            var selector = find(header, JComboBox.class, item -> true);
+            selector.setSelectedItem(sources.profile(first));
+            assertTrue(run.isEnabled());
+            assertEquals("Read-only", mode.getText());
+            var destination = find(header, JLabel.class,
+                    item -> "SQL destination".equals(item.getAccessibleContext().getAccessibleName()));
+            assertTrue(destination.getToolTipText().contains(firstDatabase.toString()));
+            for (int width : new int[]{460, 1100}) {
+                header.setSize(width, 300);
+                header.doLayout();
+                assertTrue(destination.getX() + destination.getWidth() <= width);
+                org.openkaryon.karyoforge.NativePanelEvidence.capture(header, "sql", width);
+            }
             bridge.bindFile(b, second);
             bridge.editorSelected(a);
             connect(panel);

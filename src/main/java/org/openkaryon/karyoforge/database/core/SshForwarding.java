@@ -6,8 +6,8 @@ import java.nio.file.Path;
 public record SshForwarding(String host, int port, String user, Path executable, Path identity, Path knownHosts,
                             String target, int targetPort) {
     public SshForwarding {
-        host = PostgresqlSource.validateHost(host, true);
-        target = PostgresqlSource.validateHost(target, true);
+        host = DatabaseSource.validatedHost(host, true, "SSH");
+        target = DatabaseSource.validatedHost(target, true, "forwarding");
         if (target.equalsIgnoreCase("localhost")) target = "127.0.0.1";
         if (port < 1 || port > 65535 || targetPort < 1 || targetPort > 65535) {
             throw new IllegalArgumentException("Enter SSH and forwarding ports between 1 and 65535.");

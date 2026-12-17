@@ -2,7 +2,12 @@ package org.openkaryon.karyoforge.database.ui;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.TempDirTestFixture;
+import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl;
+import com.intellij.util.xmlb.XmlSerializer;
 import org.openkaryon.karyoforge.database.core.DatabaseTimeouts;
+import org.openkaryon.karyoforge.database.core.MysqlSource;
+import org.openkaryon.karyoforge.database.core.PostgresqlSource;
 import org.openkaryon.karyoforge.database.core.ResultLimits;
 import org.openkaryon.karyoforge.database.core.SqliteSource;
 
@@ -14,6 +19,74 @@ import java.awt.Container;
 import java.nio.file.Path;
 
 public final class DatabaseWorkspacesTest extends BasePlatformTestCase {
+    @Override protected TempDirTestFixture createTempDirTestFixture() { return new TempDirTestFixtureImpl(); }
+
+    public void testSqlBindingsSurviveXmlTransferWithoutFallingBackToAnotherSource() {
+        var root = Path.of(getProject().getBasePath());
+        var sources = new DatabaseSources();
+        var pg = sources.save(null, new PostgresqlSource("Lab", "pg.example", 5432, "demo", "alice",
+                root.resolve("pg.jar"), false, root.resolve("postgres.pem")));
+        var mysql = sources.save(null, new MysqlSource("Lab", "mysql.example", 3306, "demo", "bob",
+                root.resolve("mysql.jar"), false, MysqlSource.Variant.MYSQL, root.resolve("mysql.pem")));
+        var first = myFixture.addFileToProject("one/analysis.sql", "SELECT 1").getVirtualFile();
+        var second = myFixture.addFileToProject("two/analysis.sql", "SELECT 2").getVirtualFile();
+        var bindings = new SqlFileBindings();
+        bindings.bind(first, pg);
+        bindings.bind(second, mysql);
+        var workspace = XmlSerializer.serialize(bindings.getState());
+        var text = com.intellij.openapi.util.JDOMUtil.writeElement(workspace);
+        assertFalse(text.contains("SELECT"));
+        assertFalse(text.contains("alice"));
+        assertFalse(text.contains("mysql.pem"));
+        var restored = new SqlFileBindings();
+        restored.loadState(XmlSerializer.deserialize(workspace, SqlFileBindings.Snapshot.class));
+        var connections = new DatabaseSources();
+        var profiles = XmlSerializer.serialize(sources.getState());
+        connections.loadState(XmlSerializer.deserialize(profiles, DatabaseSources.Snapshot.class));
+        var picker = new com.intellij.openapi.ui.ComboBox<>(connections.profiles().toArray(DatabaseSources.Profile[]::new));
+        DatabaseSourcePresentation.configure(picker, connections.profiles());
+        var list = new javax.swing.JList<DatabaseSources.Profile>();
+        var renderer = picker.getRenderer();
+        var pgLabel = ((javax.swing.JLabel) renderer.getListCellRendererComponent(list, connections.profile(pg), 0, false, false)).getText();
+        var mysqlLabel = ((javax.swing.JLabel) renderer.getListCellRendererComponent(list, connections.profile(mysql), 1, false, false)).getText();
+        assertTrue(pgLabel, pgLabel.contains("pg.example:5432/demo · TLS"));
+        assertTrue(mysqlLabel, mysqlLabel.contains("mysql.example:3306/demo · TLS"));
+        assertFalse(pgLabel.contains("alice"));
+        assertFalse(mysqlLabel.contains("bob"));
+        assertEquals(sources.profile(pg), connections.profile(restored.find(first).sourceId()));
+        assertEquals(sources.profile(mysql), connections.profile(restored.find(second).sourceId()));
+        connections.remove(mysql);
+        assertNull(connections.profile(restored.find(second).sourceId()));
+        assertNotNull(connections.profile(restored.find(first).sourceId()));
+    }
+
+    public void testDuplicateSourceIdsDoNotPreselectAnotherConnection() {
+        var sources = ApplicationManager.getApplication().getService(DatabaseSources.class);
+        var baseline = sources.getState();
+        var root = Path.of(getProject().getBasePath());
+        try {
+            var copy = new DatabaseSources();
+            var a = copy.save(null, new SqliteSource("A", root.resolve("a.db"), root.resolve("driver.jar")));
+            copy.save(null, new SqliteSource("B", root.resolve("b.db"), root.resolve("driver.jar")));
+            copy.save(null, new SqliteSource("C", root.resolve("c.db"), root.resolve("driver.jar")));
+            var state = copy.getState();
+            state.entries.get(1).id = a;
+            sources.loadState(state);
+            var panel = new DatabasesPanel(getProject());
+            try {
+                var picker = find(panel, JComboBox.class, "Database data sources");
+                assertEquals(1, picker.getItemCount());
+                assertNull(picker.getSelectedItem());
+                picker.setSelectedIndex(0);
+                assertEquals("C", picker.getSelectedItem().toString());
+            } finally {
+                panel.dispose();
+            }
+        } finally {
+            sources.loadState(baseline);
+        }
+    }
+
     public void testSwitchingSourcesKeepsIndependentEditorsAndRemembersTheSelection() {
         var sources = ApplicationManager.getApplication().getService(DatabaseSources.class);
         var baseline = sources.getState();

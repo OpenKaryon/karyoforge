@@ -19,8 +19,9 @@ public final class DatabaseProblem extends RuntimeException {
             if (state.startsWith("28")) return new DatabaseProblem(engine + " rejected the selected credentials.");
             if (state.equals("3D000")) return new DatabaseProblem("The selected " + engine + " database does not exist.");
             if (state.startsWith("08")) {
-                if (source instanceof PostgresqlSource postgres && postgres.verifiedTls()) {
-                    return new DatabaseProblem("Could not connect to PostgreSQL or verify its TLS identity.");
+                if (source instanceof PostgresqlSource postgres && postgres.verifiedTls()
+                        || source instanceof MysqlSource mysql && mysql.verifiedTls()) {
+                    return new DatabaseProblem("Could not connect to " + engine + " or verify its TLS identity.");
                 }
                 return new DatabaseProblem("Could not reach the selected " + engine + " database.");
             }

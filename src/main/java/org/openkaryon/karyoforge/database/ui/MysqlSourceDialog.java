@@ -22,6 +22,8 @@ final class MysqlSourceDialog extends DialogWrapper {
     private final JBTextField database = new JBTextField(28);
     private final JBTextField user = new JBTextField(28);
     private final TextFieldWithBrowseButton driver = new TextFieldWithBrowseButton();
+    private final JBCheckBox tls = new JBCheckBox("Verify server TLS certificate and host name");
+    private final TextFieldWithBrowseButton ca = new TextFieldWithBrowseButton();
     private final JBCheckBox writable = new JBCheckBox("Allow writes (manual Commit and Rollback)");
 
     private final MysqlSource.Variant variant;
@@ -33,7 +35,11 @@ final class MysqlSourceDialog extends DialogWrapper {
         setOKButtonText("Save");
         driver.addBrowseFolderListener(project, FileChooserDescriptorFactory.singleFile()
                 .withTitle("Choose " + this.variant.connector()).withFileFilter(file -> "jar".equalsIgnoreCase(file.getExtension())));
+        ca.addBrowseFolderListener(project, FileChooserDescriptorFactory.singleFile().withTitle("Choose the MySQL CA Certificate"));
+        tls.addActionListener(event -> ca.setEnabled(tls.isSelected()));
         if (existing != null) {
+            tls.setSelected(existing.verifiedTls());
+            if (existing.verifiedTls()) ca.setText(existing.caFile().toString());
             name.setText(existing.name());
             host.setText(existing.host());
             port.setText(Integer.toString(existing.port()));
@@ -42,17 +48,19 @@ final class MysqlSourceDialog extends DialogWrapper {
             driver.setText(existing.driver().toString());
             writable.setSelected(existing.writable());
         }
+        ca.setEnabled(tls.isSelected());
         init();
     }
 
     MysqlSource source() {
         try {
             return new MysqlSource(name.getText(), host.getText(), Integer.parseInt(port.getText().strip()),
-                    database.getText(), user.getText(), Path.of(driver.getText().strip()), writable.isSelected(), variant);
+                    database.getText(), user.getText(), Path.of(driver.getText().strip()), writable.isSelected(), variant,
+                    tls.isSelected() ? Path.of(ca.getText().strip()) : null);
         } catch (NumberFormatException invalid) {
             throw new IllegalArgumentException("Enter a valid database port.");
         } catch (java.nio.file.InvalidPathException invalid) {
-            throw new IllegalArgumentException("Choose a valid Connector/J path.");
+            throw new IllegalArgumentException("Choose valid local paths for the JDBC JAR and CA certificate.");
         }
     }
 
@@ -66,17 +74,18 @@ final class MysqlSourceDialog extends DialogWrapper {
     }
 
     @Override protected JComponent createCenterPanel() {
-        return FormBuilder.createFormBuilder()
+        var form = FormBuilder.createFormBuilder()
                 .addLabeledComponent("Name", name)
-                .addLabeledComponent("Loopback host", host)
+                .addLabeledComponent(variant == MysqlSource.Variant.MYSQL ? "Host" : "Loopback host", host)
                 .addLabeledComponent("Port", port)
                 .addLabeledComponent("Database", database)
                 .addLabeledComponent("User", user)
-                .addLabeledComponent(variant.connector(), driver)
-                .addComponent(writable)
+                .addLabeledComponent(variant.connector(), driver);
+        if (variant == MysqlSource.Variant.MYSQL) form.addComponent(tls).addLabeledComponent("CA certificate", ca);
+        return form.addComponent(writable)
                 .addComponent(new JBLabel(variant == MysqlSource.Variant.MARIADB
                         ? "Keep the two verified SLF4J 2.0.17 JARs beside the MariaDB driver."
-                        : "Saving the source does not open a connection."))
+                        : "Connections without TLS use loopback. Saving the source does not connect."))
                 .getPanel();
     }
 

@@ -12,6 +12,7 @@ import java.util.List;
 public final class PinnedJdbcBundle implements AutoCloseable {
     private final Path stage;
     private final List<Path> staged = new ArrayList<>();
+    private Path trustStore;
 
     private PinnedJdbcBundle(Path stage) { this.stage = stage; }
 
@@ -37,6 +38,12 @@ public final class PinnedJdbcBundle implements AutoCloseable {
     }
 
     public List<Path> paths() { return List.copyOf(staged); }
+
+    public Path createTrustStore() throws IOException {
+        if (trustStore != null) throw new IOException("The JDBC trust store already exists.");
+        trustStore = Files.createTempFile(stage, "ca-", ".p12");
+        return trustStore;
+    }
 
     public static void verify(Path source, Jar expected) throws IOException { copyVerified(source, null, expected); }
 
@@ -75,6 +82,7 @@ public final class PinnedJdbcBundle implements AutoCloseable {
     }
 
     @Override public void close() throws IOException {
+        if (trustStore != null) Files.deleteIfExists(trustStore);
         for (Path copy : staged) Files.deleteIfExists(copy);
         Files.deleteIfExists(stage);
     }
